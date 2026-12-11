@@ -9,6 +9,9 @@
 	import Notes from './layers/Notes.svelte';
 	import PositionBand from './layers/PositionBand.svelte';
 	import Mutes from './layers/Mutes.svelte';
+	import RouteMarker from './layers/RouteMarker.svelte';
+	import RoutePath from './layers/RoutePath.svelte';
+	import type { FretPos } from '../theory/notes.ts';
 	import type { Position } from '../theory/positions.ts';
 	import type { LabelMode } from './types';
 	import type { BoardNote } from '../theory/scales.ts';
@@ -31,6 +34,10 @@
 		describeAs?: 'scale' | 'chord';
 		/** Accessible name of the board. */
 		name?: string;
+		/** Notes in playing order, joined by a line (arpeggio route). */
+		route?: readonly FretPos[];
+		/** The note being played now, ringed. */
+		step?: FretPos | null;
 	}
 
 	let {
@@ -42,7 +49,9 @@
 		muted = [],
 		outText = 'fekvésen kívül',
 		describeAs = 'scale',
-		name
+		name,
+		route = [],
+		step = null
 	}: Props = $props();
 
 	const inPosition = $derived(
@@ -81,7 +90,9 @@
 		<Strings {g} />
 		<FretNumbers {g} />
 		<Mutes {g} strings={muted} />
+		<RoutePath {g} {route} />
 		<Notes {g} {notes} {label} {highlight} {inPosition} {outText} {describeAs} {onhover} />
+		<RouteMarker {g} at={step} />
 	</svg>
 </div>
 

@@ -103,3 +103,34 @@ test('the string view shows close triads by default, full voicings and the octav
 	await expect(cards.filter({ hasText: 'Alaphelyzet' }).first()).toContainText('x-1');
 	await expect(cards.filter({ hasText: 'Kvint fordítás' }).first()).toContainText('x-');
 });
+
+test('the arpeggio page walks a position step by step, and keeps it in the URL', async ({
+	page
+}) => {
+	await page.goto('/arpeggios');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('C');
+	const steps = page
+		.getByRole('list', { name: 'A bejárás hangjai sorrendben' })
+		.getByRole('button');
+	// From the root (8–12): C E G C E G C E up, then back down.
+	await expect(steps).toHaveCount(15);
+	await expect(steps.nth(0)).toHaveAttribute('aria-current', 'step');
+	await page.getByRole('button', { name: 'Következő hang' }).click();
+	await expect(steps.nth(1)).toHaveAttribute('aria-current', 'step');
+	await expect(page.getByText('2 / 15')).toBeVisible();
+
+	await page.getByText('Tercről').click();
+	await expect(page).toHaveURL(/pos=2/);
+	await expect(steps.nth(0)).toHaveAttribute('aria-current', 'step');
+	await expect(steps.nth(0)).toHaveAccessibleName(/E \(3\), E \(6\.\) húr, üres/);
+
+	await page
+		.getByRole('group', { name: 'A fekvés helye a nyakon' })
+		.getByText('12–16. bund')
+		.click();
+	await expect(page).toHaveURL(/oct=1/);
+	await expect(steps.nth(0)).toHaveAccessibleName(/E \(6\.\) húr, 12\. bund/);
+
+	await page.reload();
+	await expect(steps.nth(0)).toHaveAccessibleName(/12\. bund/);
+});

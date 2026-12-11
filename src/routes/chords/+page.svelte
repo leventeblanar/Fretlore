@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
+	import { QUALITY_GROUPS } from '#lib/catalog.ts';
 	import Fretboard from '#lib/fretboard/Fretboard.svelte';
 	import {
 		BASS_STRINGS,
@@ -14,7 +15,7 @@
 		type InversionFilter,
 		type StringMode
 	} from '#lib/state/chord-selection.ts';
-	import { ADDED_TONES, QUALITIES, buildChord, chordOnBoard } from '#lib/theory/chords.ts';
+	import { ADDED_TONES, buildChord, chordOnBoard } from '#lib/theory/chords.ts';
 	import type { Position } from '#lib/theory/positions.ts';
 	import { STANDARD } from '#lib/theory/tuning.ts';
 	import {
@@ -200,17 +201,6 @@
 
 	const nameFor = (pc: number) => rootName(pc, sel.quality);
 
-	const qualityGroups = [
-		{ label: 'Hármashangzatok', ids: ['maj', 'm', 'dim', 'aug', 'sus2', 'sus4'] },
-		{ label: 'Négyeshangzatok', ids: ['7', 'maj7', 'm7', 'mMaj7', 'm7b5', 'dim7', '6', 'm6'] }
-	].map((g) => ({
-		label: g.label,
-		options: g.ids.flatMap((id) => {
-			const q = QUALITIES.find((x) => x.id === id);
-			return q ? [{ value: q.id, label: q.label }] : [];
-		})
-	}));
-
 	const viewOptions: { value: ChordView; label: string }[] = [
 		{ value: 'region', label: 'Fekvés szerint' },
 		{ value: 'string', label: 'Húr szerint' }
@@ -350,7 +340,7 @@
 
 		<Card title="Akkord">
 			<div class="chord-controls">
-				<Select label="Akkordtípus" groups={qualityGroups} bind:value={sel.quality} />
+				<Select label="Akkordtípus" groups={QUALITY_GROUPS} bind:value={sel.quality} />
 				<div class="field">
 					<span class="field-label" id="added-label">Hozzáadott hangok</span>
 					{#if close}

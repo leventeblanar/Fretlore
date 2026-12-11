@@ -1,3 +1,5 @@
+import { QUALITIES } from './theory/chords.ts';
+
 /** The scales offered on the Scales page: tonal name → Hungarian labels. */
 export interface ScaleInfo {
 	/** Name tonal understands. */
@@ -38,3 +40,18 @@ export const SCALE_GROUPS: readonly { label: string; options: readonly ScaleInfo
 ];
 
 export const SCALES: readonly ScaleInfo[] = SCALE_GROUPS.flatMap((g) => g.options);
+
+/** Chord qualities in the Chords and Arpeggios pickers, grouped as optgroups. */
+export const QUALITY_GROUPS: readonly {
+	label: string;
+	options: { value: string; label: string }[];
+}[] = [
+	{ label: 'Hármashangzatok', ids: ['maj', 'm', 'dim', 'aug', 'sus2', 'sus4'] },
+	{ label: 'Négyeshangzatok', ids: ['7', 'maj7', 'm7', 'mMaj7', 'm7b5', 'dim7', '6', 'm6'] }
+].map((g) => ({
+	label: g.label,
+	options: g.ids.flatMap((id) => {
+		const q = QUALITIES.find((x) => x.id === id);
+		return q ? [{ value: q.id, label: q.label }] : [];
+	})
+}));
