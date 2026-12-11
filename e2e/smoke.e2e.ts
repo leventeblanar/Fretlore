@@ -65,7 +65,7 @@ test('a position near the nut can be shown an octave higher', async ({ page }) =
 test('the chords page offers the open C chord first', async ({ page }) => {
 	await page.goto('/chords');
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('C');
-	const voicings = page.getByRole('group', { name: 'Fogások' });
+	const voicings = page.getByRole('group', { name: 'Fogások', exact: true });
 	await expect(voicings.locator('label').first()).toContainText('x-3-2-0-1-0');
 	await expect(voicings.locator('label.selected')).toContainText('Alaphelyzet');
 });
@@ -74,7 +74,9 @@ test('an unplayable chord offers the nearest region that works', async ({ page }
 	await page.goto('/chords?q=m7b5&add=9,11&region=3');
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cm7b5(9,11)');
 	await page.getByRole('button', { name: /Ugrás ide/ }).click();
-	await expect(page.getByRole('group', { name: 'Fogások' }).locator('label')).not.toHaveCount(0);
+	await expect(
+		page.getByRole('group', { name: 'Fogások', exact: true }).locator('label')
+	).not.toHaveCount(0);
 	await expect(page).not.toHaveURL(/region=3/);
 });
 
@@ -84,7 +86,7 @@ test('the string view shows every inversion with the bass on the chosen string',
 	await page.goto('/chords');
 	await page.getByRole('group', { name: 'Fogások keresése' }).getByText('Húr szerint').click();
 	await expect(page).toHaveURL(/view=string/);
-	const cards = page.getByRole('group', { name: 'Fogások' }).locator('label');
+	const cards = page.getByRole('group', { name: 'Fogások', exact: true }).locator('label');
 	await expect(cards.filter({ hasText: 'Alaphelyzet' }).first()).toContainText('x-3-');
 	await expect(cards.filter({ hasText: '1. fordítás' }).first()).toContainText('x-7-');
 	await expect(cards.filter({ hasText: '2. fordítás' }).first()).toContainText('x-10-');
