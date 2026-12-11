@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { intervalFamily, intervalLabel, scaleDegrees, scaleOnBoard } from './scales';
+import { intervalFamily, intervalLabel, scaleDegrees, scaleOnBoard, tonicName } from './scales';
 import { STANDARD } from './tuning';
 
 describe('intervalLabel', () => {
@@ -106,5 +106,20 @@ describe('intervalFamily', () => {
 			'other',
 			'other'
 		]);
+	});
+});
+
+describe('tonicName', () => {
+	it('picks the spelling with fewer accidentals', () => {
+		expect(tonicName(1, 'major')).toBe('Db');
+		expect(tonicName(1, 'aeolian')).toBe('C#');
+		expect(tonicName(3, 'major')).toBe('Eb');
+		expect(tonicName(8, 'aeolian')).toBe('G#');
+		expect(tonicName(10, 'major')).toBe('Bb');
+		expect(tonicName(9, 'harmonic minor')).toBe('A');
+	});
+
+	it('goes with sharps on a tie (F# major vs Gb major)', () => {
+		expect(tonicName(6, 'major')).toBe('F#');
 	});
 });

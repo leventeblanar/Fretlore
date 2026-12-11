@@ -1,22 +1,35 @@
 <script lang="ts">
 	import Fretboard from '#lib/fretboard/Fretboard.svelte';
 	import type { LabelMode } from '#lib/fretboard/types.ts';
-	import { scaleDegrees, scaleOnBoard } from '#lib/theory/scales.ts';
+	import { scalePositions } from '#lib/theory/positions.ts';
+	import { scaleDegrees, scaleOnBoard, tonicName } from '#lib/theory/scales.ts';
 	import { STANDARD } from '#lib/theory/tuning.ts';
 	import Card from '#lib/ui/Card.svelte';
+	import KeyWheel from '#lib/ui/KeyWheel.svelte';
+	import PositionPicker from '#lib/ui/PositionPicker.svelte';
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
+	import Select from '#lib/ui/Select.svelte';
+	import { SCALE_GROUPS, SCALES } from './catalog';
 
-	// Fixed for now; the key and scale pickers come in the next v0.1 step.
-	const tonic = 'A';
-	const scale = 'harmonic minor';
-	const scaleLabel = 'harmonikus moll';
-
-	const degrees = scaleDegrees(tonic, scale);
-
+	let tonicPc = $state(9); // A
+	let scale = $state('harmonic minor');
+	let position = $state(0); // 0 = whole neck
 	let frets = $state(24);
 	let label = $state<LabelMode>('interval');
 
+	const info = $derived(SCALES.find((s) => s.id === scale) ?? SCALES[0]);
+	const tonic = $derived(tonicName(tonicPc, scale));
+	const degrees = $derived(scaleDegrees(tonic, scale));
 	const notes = $derived(scaleOnBoard(tonic, scale, STANDARD, frets));
+	const positions = $derived(scalePositions(tonic, scale, STANDARD));
+	const active = $derived(positions[position - 1] ?? null);
+
+	// A pentatonic has 5 positions: fall back to the whole neck if the old one is gone.
+	$effect(() => {
+		if (position > positions.length) position = 0;
+	});
+
+	const nameFor = (pc: number) => tonicName(pc, scale);
 
 	const fretOptions = [
 		{ value: 22, label: '22' },
@@ -29,6 +42,11 @@
 		{ value: 'degree', label: 'Fok' }
 	];
 
+	const scaleGroups = SCALE_GROUPS.map((g) => ({
+		label: g.label,
+		options: g.options.map((s) => ({ value: s.id, label: s.label }))
+	}));
+
 	const legend = [
 		{ family: 'root', text: 'Alaphang' },
 		{ family: 'third', text: 'Terc' },
@@ -37,14 +55,14 @@
 	] as const;
 </script>
 
-<svelte:head><title>Skálák · Fretlore</title></svelte:head>
+<svelte:head><title>{tonic} {info?.title} · Fretlore</title></svelte:head>
 
 <div class="page">
 	<Card variant="panel">
 		<div class="hero">
 			<div>
 				<p class="eyebrow">Skála</p>
-				<h1>{tonic} {scaleLabel}</h1>
+				<h1>{tonic} {info?.title}</h1>
 				<p class="formula">{degrees.map((d) => d.interval).join('  ')}</p>
 			</div>
 			<div class="controls">
@@ -59,27 +77,43 @@
 			</div>
 		</div>
 
-		<Fretboard {frets} {notes} {label} />
+		<Fretboard {frets} {notes} {label} {active} />
 
 		<ul class="legend" aria-label="Jelmagyarázat">
 			{#each legend as item (item.family)}
 				<li><span class="swatch {item.family}" aria-hidden="true"></span>{item.text}</li>
 			{/each}
+			{#if active}
+				<li><span class="swatch out" aria-hidden="true"></span>Fekvésen kívül</li>
+			{/if}
 			<li class="hint">Vidd az egeret egy hangra: az összes ugyanilyen hang kiemelődik.</li>
 		</ul>
+
+		<div class="positions">
+			<PositionPicker {positions} bind:value={position} />
+		</div>
 	</Card>
 
-	<Card title="Skálafokok">
-		<ol class="degrees">
-			{#each degrees as d (d.degree)}
-				<li class:root={d.degree === 1}>
-					<span class="degree">{d.degree}. fok</span>
-					<span class="note">{d.note}</span>
-					<span class="interval">{d.interval}</span>
-				</li>
-			{/each}
-		</ol>
-	</Card>
+	<div class="grid">
+		<Card title="Hangnem">
+			<KeyWheel bind:value={tonicPc} name={nameFor} />
+		</Card>
+
+		<Card title="Skála">
+			<div class="scale">
+				<Select label="Skálatípus" groups={scaleGroups} bind:value={scale} />
+				<ol class="degrees" aria-label="Skálafokok">
+					{#each degrees as d (d.degree)}
+						<li class:root={d.degree === 1}>
+							<span class="degree">{d.degree}. fok</span>
+							<span class="note">{d.note}</span>
+							<span class="interval">{d.interval}</span>
+						</li>
+					{/each}
+				</ol>
+			</div>
+		</Card>
+	</div>
 </div>
 
 <style>
@@ -169,14 +203,36 @@
 		box-shadow: inset 0 0 0 1.5px var(--note-tone-outline);
 	}
 
+	.swatch.out {
+		background: var(--note-out);
+		box-shadow: inset 0 0 0 1.5px var(--note-out-outline);
+	}
+
 	.legend .hint {
 		margin-left: auto;
 		color: var(--color-text-muted);
 	}
 
+	.positions {
+		margin-top: var(--space-5);
+		padding-top: var(--space-4);
+		border-top: 1px solid var(--color-border);
+	}
+
+	.grid {
+		display: grid;
+		grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr);
+		gap: var(--space-4);
+	}
+
+	.scale {
+		display: grid;
+		gap: var(--space-4);
+	}
+
 	.degrees {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
 		gap: var(--space-3);
 		margin: 0;
 		padding: 0;
@@ -218,6 +274,12 @@
 	.root .note,
 	.root .interval {
 		color: var(--color-primary);
+	}
+
+	@media (max-width: 900px) {
+		.grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 
 	@media (hover: none) {

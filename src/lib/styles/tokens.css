@@ -62,6 +62,10 @@
 	--note-tone-label: var(--color-text);
 	/* Dark label on the colored (root, third, seventh) markers */
 	--note-on-color: var(--color-on-primary);
+	/* Notes outside the active position */
+	--note-out: #2e2530;
+	--note-out-outline: #54465a;
+	--note-out-label: #a8999f;
 	--iv-teal: #83c8ba;
 	--iv-lavender: #c9a7ea;
 

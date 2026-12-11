@@ -9,10 +9,14 @@
 		label: LabelMode;
 		/** Pitch class under the pointer: every note with it lights up. */
 		highlight: number | null;
+		/** Keys ('string-fret') of the active position; null = no position, all in color. */
+		inPosition: ReadonlySet<string> | null;
 		onhover: (pc: number | null) => void;
 	}
 
-	let { g, notes, label, highlight, onhover }: Props = $props();
+	let { g, notes, label, highlight, inPosition, onhover }: Props = $props();
+
+	const isOut = (n: BoardNote) => inPosition !== null && !inPosition.has(`${n.string}-${n.fret}`);
 
 	const stringCount = $derived(g.strings.length);
 
@@ -26,7 +30,8 @@
 	function describe(n: BoardNote): string {
 		// Strings are numbered the guitarist's way: 1 = high E, 6 = low E.
 		const fret = n.fret === 0 ? 'üres húr' : `${n.fret}. bund`;
-		return `${n.name}, ${n.degree}. fok (${n.interval}), ${stringCount - n.string}. húr, ${fret}`;
+		const where = isOut(n) ? ', fekvésen kívül' : '';
+		return `${n.name}, ${n.degree}. fok (${n.interval}), ${stringCount - n.string}. húr, ${fret}${where}`;
 	}
 </script>
 
@@ -35,6 +40,7 @@
 		<g
 			class="note {intervalFamily(n.interval)}"
 			class:lit={n.pc === highlight}
+			class:out={isOut(n)}
 			transform="translate({g.noteX(n.fret)} {g.stringY(n.string)})"
 			role="listitem"
 			aria-label={describe(n)}
@@ -93,6 +99,16 @@
 	.third text,
 	.seventh text {
 		fill: var(--note-on-color);
+	}
+
+	/* Outside the active position: grey, no interval color. */
+	.note.out circle {
+		fill: var(--note-out);
+		stroke: var(--note-out-outline);
+	}
+
+	.note.out text {
+		fill: var(--note-out-label);
 	}
 
 	/* Hover: the same note everywhere on the board lights up, the rest steps back. */

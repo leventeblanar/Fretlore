@@ -7,6 +7,8 @@
 	import Strings from './layers/Strings.svelte';
 	import FretNumbers from './layers/FretNumbers.svelte';
 	import Notes from './layers/Notes.svelte';
+	import PositionBand from './layers/PositionBand.svelte';
+	import type { Position } from '../theory/positions.ts';
 	import type { LabelMode } from './types';
 	import type { BoardNote } from '../theory/scales.ts';
 
@@ -18,18 +20,41 @@
 		/** The notes to show, e.g. from scaleOnBoard(). */
 		notes?: readonly BoardNote[];
 		label?: LabelMode;
+		/** Highlighted position: its notes stay in color, the rest turns grey. */
+		active?: Position | null;
 	}
 
-	let { frets = 24, compression = 0.3, notes = [], label = 'interval' }: Props = $props();
+	let {
+		frets = 24,
+		compression = 0.3,
+		notes = [],
+		label = 'interval',
+		active = null
+	}: Props = $props();
+
+	const inPosition = $derived(
+		active ? new Set(active.notes.map((n) => `${n.string}-${n.fret}`)) : null
+	);
 
 	let highlight = $state<number | null>(null);
 	const onhover = (pc: number | null) => (highlight = pc);
 
 	const g = $derived(createGeometry({ frets, compression }));
+
+	// On narrow screens the board scrolls: bring the active position into view.
+	let scroller = $state<HTMLDivElement>();
+	$effect(() => {
+		if (!scroller || !active || scroller.scrollWidth <= scroller.clientWidth) return;
+		const scale = scroller.scrollWidth / g.width;
+		const left = active.minFret === 0 ? 0 : (g.fretX[active.minFret - 1] ?? 0);
+		const right = g.fretX[active.maxFret] ?? g.width;
+		const center = ((left + right) / 2) * scale;
+		scroller.scrollTo({ left: center - scroller.clientWidth / 2, behavior: 'smooth' });
+	});
 </script>
 
 <!-- Scrolls sideways on narrow screens instead of shrinking the board. -->
-<div class="scroller">
+<div class="scroller" bind:this={scroller}>
 	<svg
 		viewBox="0 0 {g.width} {g.height}"
 		role="group"
@@ -39,9 +64,10 @@
 		<Inlays {g} />
 		<Frets {g} />
 		<Nut {g} />
+		<PositionBand {g} position={active} />
 		<Strings {g} />
 		<FretNumbers {g} />
-		<Notes {g} {notes} {label} {highlight} {onhover} />
+		<Notes {g} {notes} {label} {highlight} {inPosition} {onhover} />
 	</svg>
 </div>
 

@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { scalePositions } from './positions';
+import { STANDARD } from './tuning';
+
+const fretsOnString = (notes: { string: number; fret: number }[], s: number) =>
+	notes.filter((n) => n.string === s).map((n) => n.fret);
+
+describe('scalePositions', () => {
+	it('gives the five classic A minor pentatonic boxes, box 1 at frets 5–8', () => {
+		const boxes = scalePositions('A', 'minor pentatonic', STANDARD);
+		expect(boxes).toHaveLength(5);
+		const box1 = boxes[0]?.notes ?? [];
+		expect([0, 1, 2, 3, 4, 5].map((s) => fretsOnString(box1, s))).toEqual([
+			[5, 8],
+			[5, 7],
+			[5, 7],
+			[5, 7],
+			[5, 8],
+			[5, 8]
+		]);
+		expect([boxes[0]?.minFret, boxes[0]?.maxFret]).toEqual([5, 8]);
+	});
+
+	it('builds C major 3 notes per string from C on the 8th fret', () => {
+		const pos1 = scalePositions('C', 'major', STANDARD)[0]?.notes ?? [];
+		expect([0, 1, 2, 3, 4, 5].map((s) => fretsOnString(pos1, s))).toEqual([
+			[8, 10, 12],
+			[8, 10, 12],
+			[9, 10, 12],
+			[9, 10, 12],
+			[10, 12, 13],
+			[10, 12, 13]
+		]);
+	});
+
+	it('starts position n on degree n of the scale, on the low E string', () => {
+		// A harmonic minor on low E: A=5, B=7, C=8, D=10, E=0, F=1, G#=4.
+		const starts = scalePositions('A', 'harmonic minor', STANDARD).map((p) => p.notes[0]?.fret);
+		expect(starts).toEqual([5, 7, 8, 10, 0, 1, 4]);
+	});
+
+	it('keeps every position playable: 3 notes per string, small span, on the board', () => {
+		for (const scale of ['major', 'harmonic minor', 'melodic minor', 'locrian']) {
+			for (const tonic of ['C', 'F#', 'Bb', 'E']) {
+				for (const p of scalePositions(tonic, scale, STANDARD)) {
+					expect(p.notes).toHaveLength(18);
+					expect(p.minFret).toBeGreaterThanOrEqual(0);
+					expect(p.maxFret).toBeLessThanOrEqual(22);
+					expect(p.maxFret - p.minFret).toBeLessThanOrEqual(7);
+				}
+			}
+		}
+	});
+});

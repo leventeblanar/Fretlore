@@ -65,3 +65,33 @@ export function intervalFamily(interval: string): IntervalFamily {
 	if (number === '7') return 'seventh';
 	return 'other';
 }
+
+const SPELLINGS: readonly (readonly string[])[] = [
+	['C'],
+	['C#', 'Db'],
+	['D'],
+	['D#', 'Eb'],
+	['E'],
+	['F'],
+	['F#', 'Gb'],
+	['G'],
+	['G#', 'Ab'],
+	['A'],
+	['A#', 'Bb'],
+	['B']
+];
+
+function accidentals(tonic: string, scale: string): number {
+	return Scale.get(`${tonic} ${scale}`).notes.join('').replace(/[^#b]/g, '').length;
+}
+
+/**
+ * How to spell the tonic of a pitch class for a scale: the spelling with fewer
+ * sharps and flats in the scale wins (Db major, but C# minor). Ties go to sharps.
+ */
+export function tonicName(pc: number, scale: string): string {
+	const options = SPELLINGS[((pc % 12) + 12) % 12] ?? ['C'];
+	return options.reduce((best, name) =>
+		accidentals(name, scale) < accidentals(best, scale) ? name : best
+	);
+}
