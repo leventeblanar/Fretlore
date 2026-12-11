@@ -357,9 +357,9 @@ Az alap a v0.1: egy szép, arányos fretboard egy skálával. Minden későbbi v
 
 ### A v0.1 első feladatai sorban
 
-- [ ] SvelteKit váz, adapter-static, fontok, `tokens.css`
-- [ ] `geometry.ts` a bundképlettel és a `compression` paraméterrel, tesztekkel
-- [ ] `Fretboard.svelte` a rétegekkel: fa, inlay-ek, bundok, nyereg, húrok
-- [ ] `notes.ts`, `scales.ts` és `scaleOnBoard` tesztekkel (A harmonikus moll)
-- [ ] Skálák oldal: hangnemválasztó, skálatípus, címkemód
-- [ ] CI és első deploy egy preview URL-re
+- [x] SvelteKit váz, adapter-static, fontok, `tokens.css`
+- [x] `geometry.ts` a bundképlettel és a `compression` paraméterrel, tesztekkel
+- [x] `Fretboard.svelte` a rétegekkel: fa, inlay-ek, bundok, nyereg, húrok
+- [x] `notes.ts`, `scales.ts` és `scaleOnBoard` tesztekkel (A harmonikus moll)
+- [ ] Skálák oldal: hangnemválasztó, skálatípus, címkemód (a címkemód és a 22/24 bund kész)
+- [x] CI és első deploy egy preview URL-re

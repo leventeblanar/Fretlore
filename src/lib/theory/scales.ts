@@ -1,4 +1,6 @@
 import { Interval, Scale } from 'tonal';
+import { boardPositions, pitchClass, type BoardPos } from './notes.ts';
+import type { Tuning } from './tuning.ts';
 
 export interface ScaleDegree {
 	/** 1-based scale degree. */
@@ -29,4 +31,37 @@ export function scaleDegrees(tonic: string, scale: string): ScaleDegree[] {
 		note,
 		interval: intervalLabel(s.intervals[i] ?? '1P')
 	}));
+}
+
+export interface BoardNote extends BoardPos {
+	/** Spelled for the scale: 'G#' in A harmonic minor, never 'Ab'. */
+	name: string;
+	/** Guitarist interval label from the tonic: '1', 'b3', '7'. */
+	interval: string;
+	degree: number;
+}
+
+/** Every position on the board that belongs to the scale, with its name, interval and degree. */
+export function scaleOnBoard(
+	tonic: string,
+	scale: string,
+	tuning: Tuning,
+	maxFret: number
+): BoardNote[] {
+	const byPc = new Map(scaleDegrees(tonic, scale).map((d) => [pitchClass(d.note), d]));
+	return boardPositions(tuning, maxFret).flatMap((pos) => {
+		const d = byPc.get(pos.pc);
+		return d ? [{ ...pos, name: d.note, interval: d.interval, degree: d.degree }] : [];
+	});
+}
+
+/** Which color family an interval belongs to; the same on every page. */
+export type IntervalFamily = 'root' | 'third' | 'seventh' | 'other';
+
+export function intervalFamily(interval: string): IntervalFamily {
+	const number = interval.replace(/^[b#]+/, '');
+	if (number === '1') return 'root';
+	if (number === '3') return 'third';
+	if (number === '7') return 'seventh';
+	return 'other';
 }

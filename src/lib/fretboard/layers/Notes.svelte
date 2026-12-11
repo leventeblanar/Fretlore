@@ -1,0 +1,111 @@
+<script lang="ts">
+	import { intervalFamily, type BoardNote } from '../../theory/scales.ts';
+	import type { BoardGeometry } from '../geometry';
+	import type { LabelMode } from '../types';
+
+	interface Props {
+		g: BoardGeometry;
+		notes: readonly BoardNote[];
+		label: LabelMode;
+		/** Pitch class under the pointer: every note with it lights up. */
+		highlight: number | null;
+		onhover: (pc: number | null) => void;
+	}
+
+	let { g, notes, label, highlight, onhover }: Props = $props();
+
+	const stringCount = $derived(g.strings.length);
+
+	function text(n: BoardNote): string {
+		if (label === 'name') return n.name;
+		if (label === 'interval') return n.interval;
+		if (label === 'degree') return String(n.degree);
+		return '';
+	}
+
+	function describe(n: BoardNote): string {
+		// Strings are numbered the guitarist's way: 1 = high E, 6 = low E.
+		const fret = n.fret === 0 ? 'üres húr' : `${n.fret}. bund`;
+		return `${n.name}, ${n.degree}. fok (${n.interval}), ${stringCount - n.string}. húr, ${fret}`;
+	}
+</script>
+
+<g class="notes" class:dimmed={highlight !== null} role="list" aria-label="Skálahangok">
+	{#each notes as n (`${n.string}-${n.fret}`)}
+		<g
+			class="note {intervalFamily(n.interval)}"
+			class:lit={n.pc === highlight}
+			transform="translate({g.noteX(n.fret)} {g.stringY(n.string)})"
+			role="listitem"
+			aria-label={describe(n)}
+			onpointerenter={() => onhover(n.pc)}
+			onpointerleave={() => onhover(null)}
+		>
+			<circle r="17" />
+			{#if label !== 'none'}
+				<text dy="0.5">{text(n)}</text>
+			{/if}
+		</g>
+	{/each}
+</g>
+
+<style>
+	.note {
+		cursor: default;
+		transition: opacity var(--duration);
+	}
+
+	circle {
+		fill: var(--note-tone);
+		stroke: var(--note-tone-outline);
+		stroke-width: 1.5;
+		transition:
+			stroke var(--duration),
+			stroke-width var(--duration);
+	}
+
+	text {
+		fill: var(--note-tone-label);
+		font-family: var(--font-ui);
+		font-size: 16px;
+		font-weight: 650;
+		text-anchor: middle;
+		dominant-baseline: middle;
+		pointer-events: none;
+	}
+
+	.root circle {
+		fill: var(--note-root);
+		stroke: var(--note-root);
+	}
+
+	.third circle {
+		fill: var(--iv-teal);
+		stroke: var(--iv-teal);
+	}
+
+	.seventh circle {
+		fill: var(--iv-lavender);
+		stroke: var(--iv-lavender);
+	}
+
+	.root text,
+	.third text,
+	.seventh text {
+		fill: var(--note-on-color);
+	}
+
+	/* Hover: the same note everywhere on the board lights up, the rest steps back. */
+	.dimmed .note {
+		opacity: 0.35;
+	}
+
+	.dimmed .note.lit {
+		opacity: 1;
+	}
+
+	.lit circle {
+		stroke: var(--color-focus);
+		stroke-width: 3.5;
+	}
+</style>

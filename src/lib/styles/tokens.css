@@ -60,6 +60,8 @@
 	--note-tone: #4a3450;
 	--note-tone-outline: #9c84a0;
 	--note-tone-label: var(--color-text);
+	/* Dark label on the colored (root, third, seventh) markers */
+	--note-on-color: var(--color-on-primary);
 	--iv-teal: #83c8ba;
 	--iv-lavender: #c9a7ea;
 

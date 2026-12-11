@@ -18,7 +18,7 @@ test('the navigation reaches every section', async ({ page }) => {
 
 test('the fret count can be switched between 24 and 22', async ({ page }) => {
 	await page.goto('/scales');
-	const board = page.getByRole('img', { name: /Gitár fogólap/ });
+	const board = page.getByRole('group', { name: /Gitár fogólap/ });
 	await expect(board).toHaveAttribute('aria-label', /24 bund/);
 	await page.getByRole('group', { name: 'Bundok száma' }).getByText('22').click();
 	await expect(board).toHaveAttribute('aria-label', /22 bund/);
