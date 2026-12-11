@@ -8,6 +8,7 @@
 	import FretNumbers from './layers/FretNumbers.svelte';
 	import Notes from './layers/Notes.svelte';
 	import PositionBand from './layers/PositionBand.svelte';
+	import Mutes from './layers/Mutes.svelte';
 	import type { Position } from '../theory/positions.ts';
 	import type { LabelMode } from './types';
 	import type { BoardNote } from '../theory/scales.ts';
@@ -22,6 +23,14 @@
 		label?: LabelMode;
 		/** Highlighted position: its notes stay in color, the rest turns grey. */
 		active?: Position | null;
+		/** Strings marked as not played (×), for chord voicings. */
+		muted?: readonly number[];
+		/** Read out for notes outside `active`. */
+		outText?: string;
+		/** Read out for each note: scale degree, or just the interval for chords. */
+		describeAs?: 'scale' | 'chord';
+		/** Accessible name of the board. */
+		name?: string;
 	}
 
 	let {
@@ -29,7 +38,11 @@
 		compression = 0.3,
 		notes = [],
 		label = 'interval',
-		active = null
+		active = null,
+		muted = [],
+		outText = 'fekvésen kívül',
+		describeAs = 'scale',
+		name
 	}: Props = $props();
 
 	const inPosition = $derived(
@@ -58,7 +71,7 @@
 	<svg
 		viewBox="0 0 {g.width} {g.height}"
 		role="group"
-		aria-label="Gitár fogólap, {g.frets} bund, standard hangolás"
+		aria-label={name ?? `Gitár fogólap, ${g.frets} bund, standard hangolás`}
 	>
 		<Wood {g} />
 		<Inlays {g} />
@@ -67,7 +80,8 @@
 		<PositionBand {g} position={active} />
 		<Strings {g} />
 		<FretNumbers {g} />
-		<Notes {g} {notes} {label} {highlight} {inPosition} {onhover} />
+		<Mutes {g} strings={muted} />
+		<Notes {g} {notes} {label} {highlight} {inPosition} {outText} {describeAs} {onhover} />
 	</svg>
 </div>
 

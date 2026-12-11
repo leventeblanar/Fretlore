@@ -22,7 +22,7 @@
 
 	const nav = [
 		{ href: '/scales', label: 'Skálák', icon: AudioLines, soon: false },
-		{ href: '/chords', label: 'Akkordok', icon: LayoutGrid, soon: true },
+		{ href: '/chords', label: 'Akkordok', icon: LayoutGrid, soon: false },
 		{ href: '/arpeggios', label: 'Arpeggiók', icon: Spline, soon: true },
 		{ href: '/progressions', label: 'Progressziók', icon: ListOrdered, soon: true }
 	] as const;

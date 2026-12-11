@@ -13,13 +13,15 @@ export interface ScaleDegree {
 
 /**
  * Converts a tonal interval ('3m', '7M', '4A') into the label guitarists use
- * ('b3', '7', '#4'), relative to the major scale.
+ * ('b3', '7', '#4'), relative to the major scale. With `compound`, chord
+ * extensions keep their number: '9m' → 'b9' instead of 'b2'.
  */
-export function intervalLabel(name: string): string {
+export function intervalLabel(name: string, compound = false): string {
 	const { num, alt, empty } = Interval.get(name);
 	if (empty) throw new Error(`unknown interval: ${name}`);
 	const accidental = alt < 0 ? 'b'.repeat(-alt) : '#'.repeat(alt);
-	return accidental + String(((num - 1) % 7) + 1);
+	// Scales fold everything into one octave; chords keep 9, 11 and 13.
+	return accidental + String(compound ? num : ((num - 1) % 7) + 1);
 }
 
 /** The degrees of a scale, e.g. scaleDegrees('A', 'harmonic minor'). */

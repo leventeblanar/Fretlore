@@ -61,3 +61,19 @@ test('a position near the nut can be shown an octave higher', async ({ page }) =
 	await expect(page).toHaveURL(/oct=1/);
 	await expect(page.locator('g.note:not(.out)[aria-label*="üres húr"]')).toHaveCount(0);
 });
+
+test('the chords page offers the open C chord first', async ({ page }) => {
+	await page.goto('/chords');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('C');
+	const voicings = page.getByRole('group', { name: 'Fogások' });
+	await expect(voicings.locator('label').first()).toContainText('x-3-2-0-1-0');
+	await expect(voicings.locator('label.selected')).toContainText('Alaphelyzet');
+});
+
+test('an unplayable chord offers the nearest region that works', async ({ page }) => {
+	await page.goto('/chords?q=m7b5&add=9,11&region=3');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cm7b5(9,11)');
+	await page.getByRole('button', { name: /Ugrás ide/ }).click();
+	await expect(page.getByRole('group', { name: 'Fogások' }).locator('label')).not.toHaveCount(0);
+	await expect(page).not.toHaveURL(/region=3/);
+});

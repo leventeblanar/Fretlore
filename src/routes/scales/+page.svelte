@@ -234,7 +234,9 @@
 
 	.control {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
+		min-width: 0;
 		gap: var(--space-3);
 		font-size: 13px;
 		font-weight: 500;

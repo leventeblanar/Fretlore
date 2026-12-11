@@ -11,10 +11,12 @@
 		highlight: number | null;
 		/** Keys ('string-fret') of the active position; null = no position, all in color. */
 		inPosition: ReadonlySet<string> | null;
+		outText: string;
+		describeAs: 'scale' | 'chord';
 		onhover: (pc: number | null) => void;
 	}
 
-	let { g, notes, label, highlight, inPosition, onhover }: Props = $props();
+	let { g, notes, label, highlight, inPosition, outText, describeAs, onhover }: Props = $props();
 
 	const isOut = (n: BoardNote) => inPosition !== null && !inPosition.has(`${n.string}-${n.fret}`);
 
@@ -30,8 +32,12 @@
 	function describe(n: BoardNote): string {
 		// Strings are numbered the guitarist's way: 1 = high E, 6 = low E.
 		const fret = n.fret === 0 ? 'üres húr' : `${n.fret}. bund`;
-		const where = isOut(n) ? ', fekvésen kívül' : '';
-		return `${n.name}, ${n.degree}. fok (${n.interval}), ${stringCount - n.string}. húr, ${fret}${where}`;
+		const where = isOut(n) ? `, ${outText}` : '';
+		const what =
+			describeAs === 'chord'
+				? `${n.name} (${n.interval})`
+				: `${n.name}, ${n.degree}. fok (${n.interval})`;
+		return `${what}, ${stringCount - n.string}. húr, ${fret}${where}`;
 	}
 </script>
 

@@ -4,9 +4,9 @@ import { STANDARD } from './tuning';
 
 describe('intervalLabel', () => {
 	it('writes intervals the way guitarists read them', () => {
-		expect(['1P', '2M', '3m', '3M', '4A', '5d', '6m', '7m', '7M', '7d'].map(intervalLabel)).toEqual(
-			['1', '2', 'b3', '3', '#4', 'b5', 'b6', 'b7', '7', 'bb7']
-		);
+		expect(
+			['1P', '2M', '3m', '3M', '4A', '5d', '6m', '7m', '7M', '7d'].map((i) => intervalLabel(i))
+		).toEqual(['1', '2', 'b3', '3', '#4', 'b5', 'b6', 'b7', '7', 'bb7']);
 	});
 
 	it('rejects nonsense', () => {

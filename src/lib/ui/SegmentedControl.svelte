@@ -36,7 +36,9 @@
 <style>
 	.segmented {
 		display: inline-flex;
+		flex-wrap: wrap;
 		gap: 2px;
+		max-width: 100%;
 		margin: 0;
 		padding: 3px;
 		border: 1px solid var(--color-border-strong);
@@ -52,6 +54,7 @@
 		font-size: 13px;
 		font-weight: 600;
 		text-align: center;
+		white-space: nowrap;
 		cursor: pointer;
 		transition:
 			background-color var(--duration),
