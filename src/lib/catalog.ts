@@ -47,7 +47,10 @@ export const QUALITY_GROUPS: readonly {
 	options: { value: string; label: string }[];
 }[] = [
 	{ label: 'Hármashangzatok', ids: ['maj', 'm', 'dim', 'aug', 'sus2', 'sus4'] },
-	{ label: 'Négyeshangzatok', ids: ['7', 'maj7', 'm7', 'mMaj7', 'm7b5', 'dim7', '6', 'm6'] }
+	{
+		label: 'Négyeshangzatok',
+		ids: ['7', 'maj7', 'm7', 'mMaj7', 'm7b5', 'dim7', 'maj7#5', '6', 'm6']
+	}
 ].map((g) => ({
 	label: g.label,
 	options: g.ids.flatMap((id) => {

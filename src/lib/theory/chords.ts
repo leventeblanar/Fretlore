@@ -43,6 +43,12 @@ export const QUALITIES: readonly ChordQuality[] = [
 	{ id: 'dim', symbol: 'dim', label: 'Szűkített', intervals: ['1P', '3m', '5d'] },
 	{ id: 'dim7', symbol: 'dim7', label: 'Szűkített szeptim', intervals: ['1P', '3m', '5d', '7d'] },
 	{ id: 'aug', symbol: 'aug', label: 'Bővített', intervals: ['1P', '3M', '5A'] },
+	{
+		id: 'maj7#5',
+		symbol: 'maj7#5',
+		label: 'Bővített nagy szeptim (maj7#5)',
+		intervals: ['1P', '3M', '5A', '7M']
+	},
 	{ id: '6', symbol: '6', label: 'Dúr szext (6)', intervals: ['1P', '3M', '5P', '6M'] },
 	{ id: 'm6', symbol: 'm6', label: 'Moll szext (m6)', intervals: ['1P', '3m', '5P', '6M'] },
 	{ id: 'sus2', symbol: 'sus2', label: 'sus2', intervals: ['1P', '2M', '5P'] },

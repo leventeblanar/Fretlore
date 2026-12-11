@@ -24,7 +24,7 @@
 		{ href: '/scales', label: 'Skálák', icon: AudioLines, soon: false },
 		{ href: '/chords', label: 'Akkordok', icon: LayoutGrid, soon: false },
 		{ href: '/arpeggios', label: 'Arpeggiók', icon: Spline, soon: false },
-		{ href: '/progressions', label: 'Progressziók', icon: ListOrdered, soon: true }
+		{ href: '/progressions', label: 'Progressziók', icon: ListOrdered, soon: false }
 	] as const;
 
 	const current = $derived(nav.find((item) => page.url.pathname === item.href));

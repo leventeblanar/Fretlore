@@ -144,3 +144,45 @@ test('the arpeggio page walks a position step by step, and keeps it in the URL',
 	await page.reload();
 	await expect(steps.nth(0)).toHaveAccessibleName(/12\. bund/);
 });
+
+test('the progressions page walks every degree of A harmonic minor', async ({ page }) => {
+	await page.goto('/progressions');
+	const tiles = page.getByRole('list', { name: 'A progresszió akkordjai' }).getByRole('button');
+	await expect(tiles).toHaveCount(7);
+	await expect(tiles.locator('.tile-numeral')).toHaveText([
+		'i',
+		'ii°',
+		'III+',
+		'iv',
+		'V',
+		'VI',
+		'vii°'
+	]);
+	const heading = page.getByRole('heading', { level: 1 });
+	await expect(heading).toHaveText(/i\s+Am/);
+
+	// Step through all seven chords and back to the first.
+	const symbols = ['Bdim', 'Caug', 'Dm', 'E', 'F', 'G#dim', 'Am'];
+	for (const symbol of symbols) {
+		await page.getByRole('button', { name: 'Következő akkord' }).click();
+		await expect(heading).toContainText(symbol);
+	}
+
+	await page.getByRole('group', { name: 'Akkordok mérete' }).getByText('Négyeshangzat').click();
+	await expect(page).toHaveURL(/chords=7/);
+	await expect(tiles.nth(2)).toContainText('Cmaj7#5');
+
+	await page
+		.getByRole('group', { name: 'Progresszió', exact: true })
+		.getByText('iiø7 – V7 – i(maj7)')
+		.click();
+	await expect(tiles).toHaveCount(3);
+	await tiles.nth(1).click();
+	await expect(page).toHaveURL(/prog=2-5-1&step=2/);
+	await expect(heading).toContainText('E7');
+
+	// Playing moves on through the arpeggio and into the next chord.
+	await page.getByRole('button', { name: 'Lejátszás' }).click();
+	await expect(heading).toContainText('Am(maj7)', { timeout: 10_000 });
+	await page.getByRole('button', { name: 'Szünet' }).click();
+});
