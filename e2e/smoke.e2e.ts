@@ -48,7 +48,7 @@ test('the key and scale pickers update the title and the spelling', async ({ pag
 test('a shared link restores the view, and changes go back into the URL', async ({ page }) => {
 	await page.goto('/scales?key=G&scale=major&sys=caged&pos=E&label=name');
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('G dúr');
-	const positions = page.getByRole('group', { name: 'Fekvés' });
+	const positions = page.getByRole('group', { name: 'Fekvés', exact: true });
 	await expect(positions.locator('label.selected')).toContainText('E forma');
 	await positions.getByText('C forma').click();
 	await expect(page).toHaveURL(/[?&]pos=C(&|$)/);
