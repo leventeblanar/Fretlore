@@ -14,9 +14,18 @@
 		outText: string;
 		describeAs: 'scale' | 'chord';
 		onhover: (pc: number | null) => void;
+		/** When set, every note is a button that calls it (the arpeggio variant editor). */
+		onselect?: ((n: BoardNote) => void) | undefined;
 	}
 
-	let { g, notes, label, highlight, inPosition, outText, describeAs, onhover }: Props = $props();
+	let { g, notes, label, highlight, inPosition, outText, describeAs, onhover, onselect }: Props =
+		$props();
+
+	function onkeydown(e: KeyboardEvent, n: BoardNote) {
+		if (e.key !== 'Enter' && e.key !== ' ') return;
+		e.preventDefault();
+		onselect?.(n);
+	}
 
 	const isOut = (n: BoardNote) => inPosition !== null && !inPosition.has(`${n.string}-${n.fret}`);
 
@@ -41,29 +50,57 @@
 	}
 </script>
 
-<g class="notes" class:dimmed={highlight !== null} role="list" aria-label="Skálahangok">
-	{#each notes as n (`${n.string}-${n.fret}`)}
-		<g
-			class="note {intervalFamily(n.interval)}"
-			class:lit={n.pc === highlight}
-			class:out={isOut(n)}
-			transform="translate({g.noteX(n.fret)} {g.stringY(n.string)})"
-			role="listitem"
-			aria-label={describe(n)}
-			onpointerenter={() => onhover(n.pc)}
-			onpointerleave={() => onhover(null)}
-		>
-			<circle r="17" />
-			{#if label !== 'none'}
-				<text dy="0.5">{text(n)}</text>
-			{/if}
-		</g>
-	{/each}
-</g>
+{#snippet dot(n: BoardNote)}
+	<circle r="17" />
+	{#if label !== 'none'}
+		<text dy="0.5">{text(n)}</text>
+	{/if}
+{/snippet}
+
+{#if onselect}
+	<!-- Editor: every note is a button. -->
+	<g class="notes" class:dimmed={highlight !== null} role="group" aria-label="Kattintható hangok">
+		{#each notes as n (`${n.string}-${n.fret}`)}
+			<g
+				class="note selectable {intervalFamily(n.interval)}"
+				class:lit={n.pc === highlight}
+				class:out={isOut(n)}
+				transform="translate({g.noteX(n.fret)} {g.stringY(n.string)})"
+				role="button"
+				tabindex="0"
+				aria-label={describe(n)}
+				onclick={() => onselect(n)}
+				onkeydown={(e) => onkeydown(e, n)}
+				onpointerenter={() => onhover(n.pc)}
+				onpointerleave={() => onhover(null)}
+			>
+				{@render dot(n)}
+			</g>
+		{/each}
+	</g>
+{:else}
+	<g class="notes" class:dimmed={highlight !== null} role="list" aria-label="Skálahangok">
+		{#each notes as n (`${n.string}-${n.fret}`)}
+			<g
+				class="note {intervalFamily(n.interval)}"
+				class:lit={n.pc === highlight}
+				class:out={isOut(n)}
+				transform="translate({g.noteX(n.fret)} {g.stringY(n.string)})"
+				role="listitem"
+				aria-label={describe(n)}
+				onpointerenter={() => onhover(n.pc)}
+				onpointerleave={() => onhover(null)}
+			>
+				{@render dot(n)}
+			</g>
+		{/each}
+	</g>
+{/if}
 
 <style>
 	.note {
 		cursor: default;
+		outline: none;
 		transition: opacity var(--duration);
 	}
 
@@ -131,6 +168,16 @@
 	}
 
 	.lit circle {
+		stroke: var(--color-focus);
+		stroke-width: 3.5;
+	}
+
+	.note.selectable {
+		cursor: pointer;
+	}
+
+	.note.selectable:hover circle,
+	.note.selectable:focus-visible circle {
 		stroke: var(--color-focus);
 		stroke-width: 3.5;
 	}

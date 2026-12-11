@@ -112,6 +112,8 @@ test('the arpeggio page walks a position step by step, and keeps it in the URL',
 	await page.goto('/arpeggios');
 	expect((await sample).status()).toBe(200);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('C');
+	// The variant editor only exists on the dev server.
+	await expect(page.getByText('Saját változatok')).toHaveCount(0);
 	const steps = page
 		.getByRole('list', { name: 'A bejárás hangjai sorrendben' })
 		.getByRole('button');

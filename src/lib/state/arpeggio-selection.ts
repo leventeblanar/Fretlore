@@ -1,6 +1,6 @@
 /**
  * What the Arpeggios page shows, and how it is written to and read from the URL,
- * e.g. /arpeggios?root=Fs&q=m7&pos=3&oct=1, or /arpeggios?pos=all for the whole neck.
+ * e.g. /arpeggios?root=Fs&q=m7&pos=3&oct=1&alt=2, or /arpeggios?pos=all for the whole neck.
  * Defaults are left out of the URL; anything invalid falls back to its default.
  */
 import type { LabelMode } from '../fretboard/types.ts';
@@ -16,6 +16,8 @@ export interface ArpeggioSelection {
 	position: string;
 	/** Show the position 12 frets higher, when it fits. */
 	octave: boolean;
+	/** Recorded variant of the position: '1' = the first one; '' = the generated route. */
+	variant: string;
 	label: Extract<LabelMode, 'name' | 'interval'>;
 }
 
@@ -24,6 +26,7 @@ export const DEFAULT_ARPEGGIO_SELECTION: Readonly<ArpeggioSelection> = {
 	quality: 'maj',
 	position: '1',
 	octave: false,
+	variant: '',
 	label: 'interval'
 };
 
@@ -46,6 +49,8 @@ export function parseArpeggioSelection(params: Pick<URLSearchParams, 'get'>): Ar
 	else if (pos && /^[1-4]$/.test(pos)) sel.position = pos;
 
 	if (params.get('oct') === '1') sel.octave = true;
+	const alt = params.get('alt');
+	if (alt && /^[1-9]\d?$/.test(alt) && sel.position) sel.variant = alt;
 	if (params.get('label') === 'name') sel.label = 'name';
 	return sel;
 }
@@ -57,6 +62,7 @@ export function serializeArpeggioSelection(sel: ArpeggioSelection): URLSearchPar
 	if (sel.quality !== d.quality) params.set('q', sel.quality);
 	if (sel.position !== d.position) params.set('pos', sel.position || 'all');
 	if (sel.octave && sel.position) params.set('oct', '1');
+	if (sel.variant && sel.position) params.set('alt', sel.variant);
 	if (sel.label !== d.label) params.set('label', sel.label);
 	return params;
 }

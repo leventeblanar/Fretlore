@@ -31,7 +31,7 @@ const files = new Map<number, Promise<ArrayBuffer | null>>();
 function fetchFile(midi: number): Promise<ArrayBuffer | null> {
 	let file = files.get(midi);
 	if (!file) {
-		const url = asset(`/sounds/guitar/${midi}.mp3` as Parameters<typeof asset>[0]);
+		const url = asset(`sounds/guitar/${midi}.mp3` as Parameters<typeof asset>[0]);
 		file = fetch(url)
 			.then((r) => (r.ok ? r.arrayBuffer() : null))
 			.catch(() => null);

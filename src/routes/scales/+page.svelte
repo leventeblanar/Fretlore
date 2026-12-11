@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { replaceState } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { SCALE_GROUPS, SCALES } from '#lib/catalog.ts';
 	import Fretboard from '#lib/fretboard/Fretboard.svelte';
 	import type { LabelMode } from '#lib/fretboard/types.ts';
@@ -56,10 +56,11 @@
 		const query = serializeSelection(sel).toString();
 		if (!ready) return;
 		const search = query ? `?${query}` : '';
-		if (search === page.url.search) return;
-		// Same page, only the query changes; page.url.pathname already includes the base path.
+		if (search === location.search) return;
+		// Same page, only the query changes (shallow: no navigation, no load, no scroll);
+		// page.url.pathname already includes the base path.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		void replaceState(`${page.url.pathname}${search}`, {});
+		void goto(`${page.url.pathname}${search}`, { shallow: true, replace: true });
 	});
 
 	const nameFor = (pc: number) => tonicName(pc, sel.scale);

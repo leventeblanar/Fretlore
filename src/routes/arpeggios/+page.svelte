@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { replaceState } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Pause from '@lucide/svelte/icons/pause';
@@ -11,6 +11,7 @@
 	import VolumeX from '@lucide/svelte/icons/volume-x';
 	import { play, preload, stopAll } from '#lib/audio/guitar.ts';
 	import { QUALITY_GROUPS } from '#lib/catalog.ts';
+	import variantData from '#lib/data/arpeggio-variants.json';
 	import Fretboard from '#lib/fretboard/Fretboard.svelte';
 	import {
 		DEFAULT_ARPEGGIO_SELECTION,
@@ -19,9 +20,17 @@
 		type ArpeggioSelection
 	} from '#lib/state/arpeggio-selection.ts';
 	import { rootName } from '#lib/state/chord-selection.ts';
+	import {
+		applyVariant,
+		parseVariants,
+		toVariantRoute,
+		variantsFor,
+		type ArpeggioVariant
+	} from '#lib/theory/arpeggio-variants.ts';
 	import { arpeggioPositions, upAndDown } from '#lib/theory/arpeggios.ts';
 	import { buildChord, chordOnBoard } from '#lib/theory/chords.ts';
-	import { midiAt } from '#lib/theory/notes.ts';
+	import { midiAt, type FretPos } from '#lib/theory/notes.ts';
+	import type { BoardNote } from '#lib/theory/scales.ts';
 	import { shiftPosition } from '#lib/theory/positions.ts';
 	import { STANDARD } from '#lib/theory/tuning.ts';
 	import Card from '#lib/ui/Card.svelte';
@@ -31,6 +40,8 @@
 	import Select from '#lib/ui/Select.svelte';
 
 	const FRETS = 24;
+	/** The variant editor only exists on the dev server (pnpm dev). */
+	const dev = import.meta.env.DEV;
 
 	let sel = $state<ArpeggioSelection>({ ...DEFAULT_ARPEGGIO_SELECTION });
 
@@ -39,8 +50,23 @@
 	const notes = $derived(chordOnBoard(chord, STANDARD, FRETS));
 	const positions = $derived(arpeggioPositions(chord, STANDARD));
 	const base = $derived(positions.find((p) => p.id === sel.position) ?? null);
-	const upper = $derived(base && base.maxFret + 12 <= FRETS ? shiftPosition(base, 12) : null);
-	const active = $derived(sel.octave && upper ? upper : base);
+
+	// Recorded variants of this position (src/lib/data/arpeggio-variants.json), in every key.
+	let allVariants = $state<ArpeggioVariant[]>(parseVariants(variantData));
+	const variants = $derived(base ? variantsFor(allVariants, sel.quality, base.id) : []);
+	const variant = $derived(variants[Number(sel.variant) - 1] ?? null);
+	const shape = $derived(base && variant ? applyVariant(variant, base) : base);
+	const upper = $derived(shape && shape.maxFret + 12 <= FRETS ? shiftPosition(shape, 12) : null);
+	const shown = $derived(sel.octave && upper ? upper : shape);
+
+	// Variant editor (dev server only): click the notes of a new route on the board.
+	let recording = $state(false);
+	let draft = $state<FretPos[]>([]);
+	let draftName = $state('');
+	let draftNote = $state('');
+	let saveError = $state('');
+	const editing = $derived(dev && recording && shown !== null);
+	const active = $derived(editing && shown ? { ...shown, notes: draft } : shown);
 
 	// The route: up through the position and back down. `step` is where we are on it.
 	const walk = $derived(active ? upAndDown(active.notes) : []);
@@ -84,7 +110,7 @@
 
 	onDestroy(stopAll);
 
-	const current = $derived(walk[step] ?? null);
+	const current = $derived(editing ? (draft.at(-1) ?? null) : (walk[step] ?? null));
 	const noteAt = (n: { string: number; fret: number }) =>
 		notes.find((x) => x.string === n.string && x.fret === n.fret);
 
@@ -95,11 +121,70 @@
 		sing(step);
 	};
 
-	// Keep the selection consistent: a position only if this chord has it, an octave only if it fits.
+	// Keep the selection consistent: a position only if this chord has it, a variant only if
+	// recorded, an octave only if it fits.
 	$effect(() => {
 		if (sel.position && !base) sel.position = DEFAULT_ARPEGGIO_SELECTION.position;
+		if (sel.variant && !variant) sel.variant = '';
 		if (sel.octave && !upper) sel.octave = false;
 	});
+
+	function startRecording() {
+		playing = false;
+		stopAll();
+		sel.variant = '';
+		draft = [];
+		draftName = '';
+		draftNote = '';
+		saveError = '';
+		recording = true;
+	}
+
+	function pick(n: BoardNote) {
+		if (draft.some((d) => d.string === n.string && d.fret === n.fret)) return;
+		draft = [...draft, { string: n.string, fret: n.fret }];
+		if (sound) void play(midiAt(STANDARD, n));
+	}
+
+	async function store(next: ArpeggioVariant[]): Promise<boolean> {
+		saveError = '';
+		try {
+			const res = await fetch('/__fretlore/arpeggio-variants', {
+				method: 'PUT',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify(next)
+			});
+			if (!res.ok) throw new Error(await res.text());
+			allVariants = next;
+			return true;
+		} catch (e) {
+			saveError = `Nem sikerült menteni: ${e instanceof Error ? e.message : String(e)}`;
+			return false;
+		}
+	}
+
+	async function save() {
+		if (!base || !shown || draft.length < 2) return;
+		const name = draftName.trim() || `v${variants.length + 1}`;
+		const note = draftNote.trim();
+		const entry: ArpeggioVariant = {
+			quality: sel.quality,
+			position: base.id,
+			name,
+			...(note ? { note } : {}),
+			// Relative to the position as shown (maybe 12 frets up): the same shape in every key.
+			route: toVariantRoute(draft, shown)
+		};
+		const next = [...allVariants, entry];
+		if (!(await store(next))) return;
+		recording = false;
+		draft = [];
+		sel.variant = String(variantsFor(next, sel.quality, base.id).length);
+	}
+
+	async function remove(v: ArpeggioVariant) {
+		if (await store(allVariants.filter((x) => x !== v))) sel.variant = '';
+	}
 
 	// URL state: read once in the browser (the page is prerendered), then keep the URL in step.
 	let ready = false;
@@ -111,10 +196,11 @@
 		const query = serializeArpeggioSelection(sel).toString();
 		if (!ready) return;
 		const search = query ? `?${query}` : '';
-		if (search === page.url.search) return;
-		// Same page, only the query changes; page.url.pathname already includes the base path.
+		if (search === location.search) return;
+		// Same page, only the query changes (shallow: no navigation, no load, no scroll);
+		// page.url.pathname already includes the base path.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		void replaceState(`${page.url.pathname}${search}`, {});
+		void goto(`${page.url.pathname}${search}`, { shallow: true, replace: true });
 	});
 
 	const nameFor = (pc: number) => rootName(pc, sel.quality);
@@ -124,10 +210,15 @@
 	const where = (n: { string: number; fret: number }) =>
 		`${STRING_LABELS[n.string] ?? ''} húr, ${n.fret === 0 ? 'üres' : `${n.fret}. bund`}`;
 
+	const variantOptions = $derived([
+		{ value: '', label: 'Alap' },
+		...variants.map((v, i) => ({ value: String(i + 1), label: v.name }))
+	]);
+
 	const octaveOptions = $derived(
-		base && upper
+		shape && upper
 			? [
-					{ value: 'low', label: range(base) },
+					{ value: 'low', label: range(shape) },
 					{ value: 'high', label: range(upper) }
 				]
 			: []
@@ -191,6 +282,7 @@
 			{active}
 			route={active?.notes ?? []}
 			step={current}
+			onselect={editing ? pick : undefined}
 			describeAs="chord"
 			name="Gitár fogólap, {chord.symbol} arpeggio{active ? `, ${active.label}` : ''}"
 		/>
@@ -208,6 +300,17 @@
 
 		<div class="positions">
 			<PositionPicker {positions} bind:value={sel.position} />
+			{#if variants.length && !editing}
+				<div class="control">
+					<span aria-hidden="true">Változat</span>
+					<SegmentedControl
+						label="A fekvés változatai"
+						options={variantOptions}
+						bind:value={sel.variant}
+					/>
+					{#if variant?.note}<span class="variant-note">{variant.note}</span>{/if}
+				</div>
+			{/if}
 			{#if octaveOptions.length}
 				<div class="control">
 					<span aria-hidden="true">Hol a nyakon</span>
@@ -222,7 +325,12 @@
 	</Card>
 
 	<Card title="Bejárás">
-		{#if active && current}
+		{#if editing}
+			<p class="hint">
+				Kattints a fogólapon a hangokra a lejátszás sorrendjében, mélyről felfelé; visszafelé
+				magától megy. A fekvésen kívüli (szürke) hangok is választhatók.
+			</p>
+		{:else if active && current}
 			<div class="walk">
 				<div class="transport">
 					<button type="button" class="icon" aria-label="Előző hang" onclick={() => go(-1)}>
@@ -299,6 +407,68 @@
 			</div>
 		{:else}
 			<p class="empty">Válassz egy fekvést, és lépésenként végigvezet rajta.</p>
+		{/if}
+
+		{#if dev && base}
+			<section class="editor" aria-label="Változatszerkesztő">
+				<h3>Saját változatok <span>csak fejlesztői módban látszik</span></h3>
+				{#if recording}
+					<p class="count">{draft.length} hang felvéve</p>
+					<div class="fields">
+						<label>
+							<span>Név</span>
+							<input bind:value={draftName} placeholder="v{variants.length + 1}" />
+						</label>
+						<label class="wide">
+							<span>Megjegyzés</span>
+							<input bind:value={draftNote} placeholder="pl. kisujjas nyújtás a G húron" />
+						</label>
+					</div>
+					<div class="actions">
+						<button
+							type="button"
+							class="secondary"
+							disabled={!draft.length}
+							onclick={() => (draft = draft.slice(0, -1))}
+						>
+							Visszavonás
+						</button>
+						<button
+							type="button"
+							class="secondary"
+							onclick={() => {
+								recording = false;
+								draft = [];
+							}}
+						>
+							Elvetés
+						</button>
+						<button type="button" class="primary" disabled={draft.length < 2} onclick={save}>
+							Mentés
+						</button>
+					</div>
+				{:else}
+					<ul class="variant-list">
+						{#each variants as v (v)}
+							<li>
+								<strong>{v.name}</strong>
+								{#if v.note}<span>{v.note}</span>{/if}
+								<button type="button" class="secondary" onclick={() => remove(v)}>Törlés</button>
+							</li>
+						{/each}
+					</ul>
+					<button type="button" class="secondary" onclick={startRecording}>
+						+ Új változat: {base.label.toLowerCase()} ({sel.quality === 'maj'
+							? 'dúr'
+							: chord.quality.label.toLowerCase()})
+					</button>
+					<p class="hint">
+						A mentés a <code>src/lib/data/arpeggio-variants.json</code> fájlba ír, a fekvés kezdőbundjához
+						képest, így minden hangnemben működik. Commit és push után élesben is megjelenik.
+					</p>
+				{/if}
+				{#if saveError}<p class="error">{saveError}</p>{/if}
+			</section>
 		{/if}
 	</Card>
 
@@ -630,6 +800,112 @@
 	.tones .root .note,
 	.tones .root .interval {
 		color: var(--color-primary);
+	}
+
+	.variant-note {
+		font-weight: 400;
+		color: var(--color-text-secondary);
+	}
+
+	.editor {
+		display: grid;
+		gap: var(--space-3);
+		margin-top: var(--space-5);
+		padding-top: var(--space-4);
+		border-top: 1px dashed var(--color-border);
+	}
+
+	.editor h3 {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--space-3);
+		font-size: 15px;
+	}
+
+	.editor h3 span {
+		font-size: 12px;
+		font-weight: 500;
+		color: var(--color-text-muted);
+	}
+
+	.editor .count {
+		font-family: var(--font-ui);
+	}
+
+	.fields,
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-3);
+	}
+
+	.fields label {
+		display: grid;
+		gap: var(--space-1);
+		font-size: 13px;
+		font-weight: 500;
+		color: var(--color-text-muted);
+	}
+
+	.fields .wide {
+		flex: 1 1 280px;
+	}
+
+	input {
+		min-height: 40px;
+		padding: var(--space-2) var(--space-3);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
+		background: var(--color-surface-raised);
+		color: var(--color-text);
+		font: inherit;
+	}
+
+	input:focus-visible {
+		outline: 2px solid var(--color-focus);
+		outline-offset: 1px;
+	}
+
+	.secondary {
+		justify-self: start;
+		min-height: 36px;
+		padding: var(--space-1) var(--space-3);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
+		background: var(--color-surface-raised);
+		color: var(--color-text);
+		font-weight: 600;
+		transition: background-color var(--duration);
+	}
+
+	.secondary:hover:not(:disabled) {
+		background: var(--color-surface-hover);
+	}
+
+	button:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+
+	.variant-list {
+		display: grid;
+		gap: var(--space-2);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.variant-list li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-3);
+		color: var(--color-text-secondary);
+	}
+
+	.error {
+		color: var(--color-danger);
 	}
 
 	@media (max-width: 900px) {

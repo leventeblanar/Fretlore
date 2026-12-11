@@ -38,6 +38,8 @@
 		route?: readonly FretPos[];
 		/** The note being played now, ringed. */
 		step?: FretPos | null;
+		/** Makes every note a button (the arpeggio variant editor). */
+		onselect?: ((n: BoardNote) => void) | undefined;
 	}
 
 	let {
@@ -51,7 +53,8 @@
 		describeAs = 'scale',
 		name,
 		route = [],
-		step = null
+		step = null,
+		onselect
 	}: Props = $props();
 
 	const inPosition = $derived(
@@ -91,7 +94,17 @@
 		<FretNumbers {g} />
 		<Mutes {g} strings={muted} />
 		<RoutePath {g} {route} />
-		<Notes {g} {notes} {label} {highlight} {inPosition} {outText} {describeAs} {onhover} />
+		<Notes
+			{g}
+			{notes}
+			{label}
+			{highlight}
+			{inPosition}
+			{outText}
+			{describeAs}
+			{onhover}
+			{onselect}
+		/>
 		<RouteMarker {g} at={step} />
 	</svg>
 </div>
