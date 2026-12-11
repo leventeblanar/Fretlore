@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scalePositions } from './positions';
+import { scalePositions, shiftPosition } from './positions';
 import { STANDARD } from './tuning';
 
 const fretsOnString = (notes: { string: number; fret: number }[], s: number) =>
@@ -36,6 +36,9 @@ describe('scalePositions', () => {
 	it('starts position n on degree n of the scale, on the low E string', () => {
 		// A harmonic minor on low E: A=5, B=7, C=8, D=10, E=0, F=1, G#=4.
 		const starts = scalePositions('A', 'harmonic minor', STANDARD).map((p) => p.notes[0]?.fret);
+		expect(scalePositions('A', 'harmonic minor', STANDARD).map((p) => p.label)[0]).toBe(
+			'1. fekvés'
+		);
 		expect(starts).toEqual([5, 7, 8, 10, 0, 1, 4]);
 	});
 
@@ -50,5 +53,15 @@ describe('scalePositions', () => {
 				}
 			}
 		}
+	});
+});
+
+describe('shiftPosition', () => {
+	it('moves a shape up an octave, fret by fret', () => {
+		const open = scalePositions('A', 'major', STANDARD)[4];
+		expect([open?.minFret, open?.maxFret]).toEqual([0, 5]);
+		const up = open && shiftPosition(open, 12);
+		expect([up?.minFret, up?.maxFret]).toEqual([12, 17]);
+		expect(up?.notes.map((n) => n.fret)).toEqual(open?.notes.map((n) => n.fret + 12));
 	});
 });

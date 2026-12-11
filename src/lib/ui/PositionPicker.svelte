@@ -3,8 +3,8 @@
 
 	interface Props {
 		positions: readonly Position[];
-		/** 0 = whole neck, n = position n. */
-		value: number;
+		/** Position id; '' = the whole neck. */
+		value: string;
 	}
 
 	let { positions, value = $bindable() }: Props = $props();
@@ -12,15 +12,15 @@
 
 	const range = (p: Position) => `${p.minFret}–${p.maxFret}. bund`;
 	const options = $derived([
-		{ value: 0, title: 'Teljes nyak', sub: 'minden hang' },
-		...positions.map((p) => ({ value: p.index, title: `${p.index}. fekvés`, sub: range(p) }))
+		{ value: '', title: 'Teljes nyak', sub: 'minden hang' },
+		...positions.map((p) => ({ value: p.id, title: p.label, sub: range(p) }))
 	]);
 </script>
 
 <fieldset class="positions">
 	<legend>Fekvés</legend>
 	<div class="options">
-		{#each options as option (option.value)}
+		{#each options as option (option.value || 'all')}
 			<label class:selected={option.value === value}>
 				<input
 					class="visually-hidden"

@@ -4,8 +4,10 @@ import { scaleDegrees } from './scales.ts';
 import type { Tuning } from './tuning.ts';
 
 export interface Position {
-	/** 1-based: position n starts on scale degree n on the lowest string. */
-	index: number;
+	/** Stable id within its system, used in the URL: '1'…'7' or 'C', 'A', 'G', 'E', 'D'. */
+	id: string;
+	/** Shown on the picker: '1. fekvés', 'C forma'. */
+	label: string;
 	minFret: number;
 	maxFret: number;
 	notes: FretPos[];
@@ -52,10 +54,26 @@ export function scalePositions(tonic: string, scale: string, tuning: Tuning): Po
 
 		const frets = notes.map((n) => n.fret);
 		return {
-			index: i + 1,
+			id: String(i + 1),
+			label: `${i + 1}. fekvés`,
 			minFret: Math.min(...frets),
 			maxFret: Math.max(...frets),
 			notes
 		};
 	});
+}
+
+export function fretRange(notes: readonly FretPos[]): { minFret: number; maxFret: number } {
+	const frets = notes.map((n) => n.fret);
+	return { minFret: Math.min(...frets), maxFret: Math.max(...frets) };
+}
+
+/** The same shape `semitones` frets higher (12 = an octave up). */
+export function shiftPosition(p: Position, semitones: number): Position {
+	return {
+		...p,
+		minFret: p.minFret + semitones,
+		maxFret: p.maxFret + semitones,
+		notes: p.notes.map((n) => ({ ...n, fret: n.fret + semitones }))
+	};
 }

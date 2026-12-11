@@ -44,3 +44,20 @@ test('the key and scale pickers update the title and the spelling', async ({ pag
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Db dúr');
 	await expect(page.getByRole('list', { name: 'Skálafokok' })).toContainText('Gb');
 });
+
+test('a shared link restores the view, and changes go back into the URL', async ({ page }) => {
+	await page.goto('/scales?key=G&scale=major&sys=caged&pos=E&label=name');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('G dúr');
+	const positions = page.getByRole('group', { name: 'Fekvés' });
+	await expect(positions.locator('label.selected')).toContainText('E forma');
+	await positions.getByText('C forma').click();
+	await expect(page).toHaveURL(/[?&]pos=C(&|$)/);
+});
+
+test('a position near the nut can be shown an octave higher', async ({ page }) => {
+	await page.goto('/scales?key=A&scale=major&pos=5');
+	const where = page.getByRole('group', { name: 'A fekvés helye a nyakon' });
+	await where.getByText('12–17. bund').click();
+	await expect(page).toHaveURL(/oct=1/);
+	await expect(page.locator('g.note:not(.out)[aria-label*="üres húr"]')).toHaveCount(0);
+});

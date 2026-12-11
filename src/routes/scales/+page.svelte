@@ -1,7 +1,19 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { page } from '$app/state';
+	import { replaceState } from '$app/navigation';
+	import { SCALE_GROUPS, SCALES } from '#lib/catalog.ts';
 	import Fretboard from '#lib/fretboard/Fretboard.svelte';
 	import type { LabelMode } from '#lib/fretboard/types.ts';
-	import { scalePositions } from '#lib/theory/positions.ts';
+	import {
+		DEFAULT_SELECTION,
+		parseSelection,
+		serializeSelection,
+		type PositionSystem,
+		type Selection
+	} from '#lib/state/selection.ts';
+	import { cagedPositions, supportsCaged } from '#lib/theory/caged.ts';
+	import { scalePositions, shiftPosition } from '#lib/theory/positions.ts';
 	import { scaleDegrees, scaleOnBoard, tonicName } from '#lib/theory/scales.ts';
 	import { STANDARD } from '#lib/theory/tuning.ts';
 	import Card from '#lib/ui/Card.svelte';
@@ -9,27 +21,49 @@
 	import PositionPicker from '#lib/ui/PositionPicker.svelte';
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
 	import Select from '#lib/ui/Select.svelte';
-	import { SCALE_GROUPS, SCALES } from './catalog';
 
-	let tonicPc = $state(9); // A
-	let scale = $state('harmonic minor');
-	let position = $state(0); // 0 = whole neck
-	let frets = $state(24);
-	let label = $state<LabelMode>('interval');
+	let sel = $state<Selection>({ ...DEFAULT_SELECTION });
 
-	const info = $derived(SCALES.find((s) => s.id === scale) ?? SCALES[0]);
-	const tonic = $derived(tonicName(tonicPc, scale));
-	const degrees = $derived(scaleDegrees(tonic, scale));
-	const notes = $derived(scaleOnBoard(tonic, scale, STANDARD, frets));
-	const positions = $derived(scalePositions(tonic, scale, STANDARD));
-	const active = $derived(positions[position - 1] ?? null);
+	const info = $derived(SCALES.find((s) => s.id === sel.scale) ?? SCALES[0]);
+	const tonic = $derived(tonicName(sel.tonicPc, sel.scale));
+	const degrees = $derived(scaleDegrees(tonic, sel.scale));
+	const notes = $derived(scaleOnBoard(tonic, sel.scale, STANDARD, sel.frets));
+	const caged = $derived(supportsCaged(sel.scale));
+	const positions = $derived(
+		sel.system === 'caged' && caged
+			? cagedPositions(tonic, sel.scale, STANDARD)
+			: scalePositions(tonic, sel.scale, STANDARD)
+	);
+	const base = $derived(positions.find((p) => p.id === sel.position) ?? null);
+	const upper = $derived(base && base.maxFret + 12 <= sel.frets ? shiftPosition(base, 12) : null);
+	const active = $derived(sel.octave && upper ? upper : base);
 
-	// A pentatonic has 5 positions: fall back to the whole neck if the old one is gone.
+	// Keep the selection consistent when the scale or fret count changes:
+	// CAGED only for the modes, a position only if it still exists, an octave only if it fits.
 	$effect(() => {
-		if (position > positions.length) position = 0;
+		if (sel.system === 'caged' && !caged) sel.system = '3nps';
+		if (sel.position && !base) sel.position = '';
+		if (sel.octave && !upper) sel.octave = false;
 	});
 
-	const nameFor = (pc: number) => tonicName(pc, scale);
+	// URL state: read once in the browser (the page is prerendered), then keep the URL in step.
+	let ready = false;
+	onMount(() => {
+		sel = parseSelection(page.url.searchParams);
+		ready = true;
+	});
+	$effect(() => {
+		const query = serializeSelection(sel).toString();
+		if (!ready) return;
+		const search = query ? `?${query}` : '';
+		if (search === page.url.search) return;
+		// Same page, only the query changes; page.url.pathname already includes the base path.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		void replaceState(`${page.url.pathname}${search}`, {});
+	});
+
+	const nameFor = (pc: number) => tonicName(pc, sel.scale);
+	const range = (p: { minFret: number; maxFret: number }) => `${p.minFret}–${p.maxFret}. bund`;
 
 	const fretOptions = [
 		{ value: 22, label: '22' },
@@ -41,6 +75,28 @@
 		{ value: 'interval', label: 'Intervallum' },
 		{ value: 'degree', label: 'Fok' }
 	];
+
+	const systemOptions: { value: PositionSystem; label: string }[] = [
+		{ value: '3nps', label: '3 hang/húr' },
+		{ value: 'caged', label: 'CAGED' }
+	];
+
+	const octaveOptions = $derived(
+		base && upper
+			? [
+					{ value: 'low', label: range(base) },
+					{ value: 'high', label: range(upper) }
+				]
+			: []
+	);
+	const octaveChoice = {
+		get value() {
+			return sel.octave ? 'high' : 'low';
+		},
+		set value(v: string) {
+			sel.octave = v === 'high';
+		}
+	};
 
 	const scaleGroups = SCALE_GROUPS.map((g) => ({
 		label: g.label,
@@ -68,16 +124,20 @@
 			<div class="controls">
 				<div class="control">
 					<span aria-hidden="true">Felirat</span>
-					<SegmentedControl label="Hangpontok felirata" options={labelOptions} bind:value={label} />
+					<SegmentedControl
+						label="Hangpontok felirata"
+						options={labelOptions}
+						bind:value={sel.label}
+					/>
 				</div>
 				<div class="control">
 					<span aria-hidden="true">Bundok</span>
-					<SegmentedControl label="Bundok száma" options={fretOptions} bind:value={frets} />
+					<SegmentedControl label="Bundok száma" options={fretOptions} bind:value={sel.frets} />
 				</div>
 			</div>
 		</div>
 
-		<Fretboard {frets} {notes} {label} {active} />
+		<Fretboard frets={sel.frets} {notes} label={sel.label} {active} />
 
 		<ul class="legend" aria-label="Jelmagyarázat">
 			{#each legend as item (item.family)}
@@ -90,18 +150,38 @@
 		</ul>
 
 		<div class="positions">
-			<PositionPicker {positions} bind:value={position} />
+			{#if caged}
+				<div class="control">
+					<span aria-hidden="true">Rendszer</span>
+					<SegmentedControl
+						label="Fekvésrendszer"
+						options={systemOptions}
+						bind:value={sel.system}
+					/>
+				</div>
+			{/if}
+			<PositionPicker {positions} bind:value={sel.position} />
+			{#if octaveOptions.length}
+				<div class="control">
+					<span aria-hidden="true">Hol a nyakon</span>
+					<SegmentedControl
+						label="A fekvés helye a nyakon"
+						options={octaveOptions}
+						bind:value={octaveChoice.value}
+					/>
+				</div>
+			{/if}
 		</div>
 	</Card>
 
 	<div class="grid">
 		<Card title="Hangnem">
-			<KeyWheel bind:value={tonicPc} name={nameFor} />
+			<KeyWheel bind:value={sel.tonicPc} name={nameFor} />
 		</Card>
 
 		<Card title="Skála">
 			<div class="scale">
-				<Select label="Skálatípus" groups={scaleGroups} bind:value={scale} />
+				<Select label="Skálatípus" groups={scaleGroups} bind:value={sel.scale} />
 				<ol class="degrees" aria-label="Skálafokok">
 					{#each degrees as d (d.degree)}
 						<li class:root={d.degree === 1}>
@@ -214,6 +294,9 @@
 	}
 
 	.positions {
+		display: grid;
+		gap: var(--space-4);
+		justify-items: start;
 		margin-top: var(--space-5);
 		padding-top: var(--space-4);
 		border-top: 1px solid var(--color-border);

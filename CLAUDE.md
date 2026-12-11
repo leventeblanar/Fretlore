@@ -22,6 +22,6 @@ CI (`.github/workflows/ci.yml`) runs the checks on every push. Deploys are separ
 - Internal math uses pitch classes (0–11); displayed note names come from `tonal` so spelling follows the scale or chord (G# in A harmonic minor, not Ab).
 - UI follows `DESIGN_SYSTEM.md` ("Midnight Amber", reference image in `docs/design-reference.webp`); it replaces the "Esti stúdió" palette and fonts in `FRETLORE_PLAN.md`. Every color, font and spacing value comes from `src/lib/styles/tokens.css`. Amber means tonic/selection only.
 - SvelteKit 3: config lives in `vite.config.ts` (no `svelte.config.js`); the lib alias is `#lib` (Node subpath imports: write the extension, e.g. `#lib/theory/scales.ts`).
-- The site is prerendered, so `url.searchParams` cannot be read during prerendering: read URL state in the browser only.
+- The site is prerendered, so `url.searchParams` cannot be read during prerendering: read URL state in the browser only (`src/lib/state/selection.ts` parses/serializes it; the Scales page reads it in `onMount` and writes it back with `replaceState`).
 - Work directly on `main` (no feature branches): every change is committed and pushed to `main` once the checks pass. Conventional Commits (`feat:`, `fix:`, `chore:` …).
 - UI text is Hungarian; code, comments and identifiers are English.
