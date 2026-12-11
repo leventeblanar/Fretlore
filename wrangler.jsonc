@@ -10,5 +10,7 @@
 		"not_found_handling": "404-page"
 	},
 	"workers_dev": true,
-	"preview_urls": true
+	"preview_urls": true,
+	// Required by `wrangler preview`, which Cloudflare runs for non-main branches.
+	"previews": {}
 }
