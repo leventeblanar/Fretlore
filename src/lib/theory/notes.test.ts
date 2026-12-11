@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardPositions, pitchClass } from './notes';
+import { boardPositions, midiAt, pitchClass } from './notes';
 import { STANDARD } from './tuning';
 
 describe('pitchClass', () => {
@@ -37,5 +37,13 @@ describe('boardPositions', () => {
 	it('is an octave higher at the 12th and two at the 24th fret', () => {
 		expect((at(5, 12)?.midi ?? 0) - (at(5, 0)?.midi ?? 0)).toBe(12);
 		expect(at(5, 24)?.pc).toBe(4);
+	});
+});
+
+describe('midiAt', () => {
+	it('gives the MIDI number of a fretted note', () => {
+		expect(midiAt(STANDARD, { string: 0, fret: 0 })).toBe(40);
+		expect(midiAt(STANDARD, { string: 0, fret: 3 })).toBe(43);
+		expect(midiAt(STANDARD, { string: 5, fret: 24 })).toBe(88);
 	});
 });

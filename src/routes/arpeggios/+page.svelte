@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -7,6 +7,9 @@
 	import Pause from '@lucide/svelte/icons/pause';
 	import Play from '@lucide/svelte/icons/play';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import Volume2 from '@lucide/svelte/icons/volume-2';
+	import VolumeX from '@lucide/svelte/icons/volume-x';
+	import { play, preload, stopAll } from '#lib/audio/guitar.ts';
 	import { QUALITY_GROUPS } from '#lib/catalog.ts';
 	import Fretboard from '#lib/fretboard/Fretboard.svelte';
 	import {
@@ -18,6 +21,7 @@
 	import { rootName } from '#lib/state/chord-selection.ts';
 	import { arpeggioPositions, upAndDown } from '#lib/theory/arpeggios.ts';
 	import { buildChord, chordOnBoard } from '#lib/theory/chords.ts';
+	import { midiAt } from '#lib/theory/notes.ts';
 	import { shiftPosition } from '#lib/theory/positions.ts';
 	import { STANDARD } from '#lib/theory/tuning.ts';
 	import Card from '#lib/ui/Card.svelte';
@@ -46,17 +50,39 @@
 	let tempo = $state<'slow' | 'medium' | 'fast'>('medium');
 	const MS = { slow: 900, medium: 600, fast: 350 } as const;
 
+	let sound = $state(true);
+
+	/** Sound the note at step i of the route, if sound is on. */
+	const sing = (i: number) => {
+		const n = walk[i];
+		if (sound && n) void play(midiAt(STANDARD, n), { length: Math.max(1, (MS[tempo] / 1000) * 2) });
+	};
+
 	$effect(() => {
 		void routeKey;
 		step = 0;
 	});
 
+	// Fetch the route's notes ahead of time, so the first press of play is not silent.
+	$effect(() => preload(walk.map((n) => midiAt(STANDARD, n))));
+
 	$effect(() => {
 		if (!playing || walk.length < 2) return;
 		const length = walk.length;
-		const timer = setInterval(() => (step = (step + 1) % length), MS[tempo]);
+		const timer = setInterval(() => {
+			step = (step + 1) % length;
+			sing(step);
+		}, MS[tempo]);
 		return () => clearInterval(timer);
 	});
+
+	const toggle = () => {
+		playing = !playing;
+		if (playing) sing(step);
+		else stopAll();
+	};
+
+	onDestroy(stopAll);
 
 	const current = $derived(walk[step] ?? null);
 	const noteAt = (n: { string: number; fret: number }) =>
@@ -64,7 +90,9 @@
 
 	const go = (delta: number) => {
 		playing = false;
-		if (walk.length) step = (step + delta + walk.length) % walk.length;
+		if (!walk.length) return;
+		step = (step + delta + walk.length) % walk.length;
+		sing(step);
 	};
 
 	// Keep the selection consistent: a position only if this chord has it, an octave only if it fits.
@@ -200,12 +228,7 @@
 					<button type="button" class="icon" aria-label="Előző hang" onclick={() => go(-1)}>
 						<ChevronLeft size={20} />
 					</button>
-					<button
-						type="button"
-						class="primary"
-						aria-pressed={playing}
-						onclick={() => (playing = !playing)}
-					>
+					<button type="button" class="primary" aria-pressed={playing} onclick={toggle}>
 						{#if playing}<Pause size={18} /> Szünet{:else}<Play size={18} /> Lejátszás{/if}
 					</button>
 					<button type="button" class="icon" aria-label="Következő hang" onclick={() => go(1)}>
@@ -217,10 +240,24 @@
 						aria-label="Vissza az elejére"
 						onclick={() => {
 							playing = false;
+							stopAll();
 							step = 0;
 						}}
 					>
 						<RotateCcw size={18} />
+					</button>
+					<button
+						type="button"
+						class="icon"
+						aria-label="Hang"
+						aria-pressed={sound}
+						title={sound ? 'Hang kikapcsolása' : 'Hang bekapcsolása'}
+						onclick={() => {
+							sound = !sound;
+							if (!sound) stopAll();
+						}}
+					>
+						{#if sound}<Volume2 size={18} />{:else}<VolumeX size={18} />{/if}
 					</button>
 					<div class="control">
 						<span aria-hidden="true">Tempó</span>
@@ -247,6 +284,7 @@
 								onclick={() => {
 									playing = false;
 									step = i;
+									sing(i);
 								}}
 							>
 								<span class="tone">{sel.label === 'name' ? note?.name : note?.interval}</span>

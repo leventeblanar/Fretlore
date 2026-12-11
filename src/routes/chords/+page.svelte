@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import Play from '@lucide/svelte/icons/play';
+	import { preload, strum } from '#lib/audio/guitar.ts';
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
 	import { QUALITY_GROUPS } from '#lib/catalog.ts';
@@ -17,6 +19,7 @@
 	} from '#lib/state/chord-selection.ts';
 	import { ADDED_TONES, buildChord, chordOnBoard } from '#lib/theory/chords.ts';
 	import type { Position } from '#lib/theory/positions.ts';
+	import { midiAt } from '#lib/theory/notes.ts';
 	import { STANDARD } from '#lib/theory/tuning.ts';
 	import {
 		REGIONS,
@@ -90,6 +93,17 @@
 	const notes = $derived(
 		chordOnBoard(chord, STANDARD, FRETS).filter((n) => !(n.fret === 0 && muted.includes(n.string)))
 	);
+
+	// The chosen voicing's notes, low to high: fetched ahead, strummed on demand.
+	const chosenMidis = $derived(
+		played
+			? played.frets.flatMap((fret, string) =>
+					fret === null ? [] : [midiAt(STANDARD, { string, fret })]
+				)
+			: []
+	);
+	$effect(() => preload(chosenMidis));
+	const strumChosen = () => strum(chosenMidis);
 
 	const roles = (v: (typeof all)[number]) =>
 		voicingTones(chord, v, STANDARD).map((t) => t?.role ?? null);
@@ -372,7 +386,12 @@
 
 	<Card title="Fogások · {byString ? `basszus ${stringText(sel.bass)}on` : rangeText(sel.region)}">
 		{#if shown.length}
-			<VoicingPicker voicings={listed} {roles} bind:value={voicingChoice.value} />
+			<div class="voicing-list">
+				<button type="button" class="strum" onclick={strumChosen}>
+					<Play size={16} /> Pengetés
+				</button>
+				<VoicingPicker voicings={listed} {roles} bind:value={voicingChoice.value} />
+			</div>
 		{:else if all.length}
 			<p class="empty">
 				{byString ? 'Ezen a húron' : 'Ebben a régióban'} nincs ilyen fordítás. Válaszd a „Mind” szűrőt.
@@ -557,6 +576,37 @@
 	.hint {
 		font-size: 12px;
 		color: var(--color-text-muted);
+	}
+
+	.voicing-list {
+		display: grid;
+		gap: var(--space-3);
+	}
+
+	.strum {
+		justify-self: start;
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		min-height: 36px;
+		padding: var(--space-1) var(--space-3);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
+		background: var(--color-surface-raised);
+		color: var(--color-text);
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
+		transition: background-color var(--duration);
+	}
+
+	.strum:hover {
+		background: var(--color-surface-hover);
+	}
+
+	.strum:focus-visible {
+		outline: 2px solid var(--color-focus);
+		outline-offset: 2px;
 	}
 
 	.empty {

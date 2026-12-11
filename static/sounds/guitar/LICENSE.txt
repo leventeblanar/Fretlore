@@ -1,0 +1,3 @@
+Nylon-string guitar samples from the FluidR3_GM SoundFont by Frank Wen,
+as converted to mp3 by midi-js-soundfonts (https://github.com/gleitz/midi-js-soundfonts).
+Licensed under Creative Commons Attribution 3.0: https://creativecommons.org/licenses/by/3.0/

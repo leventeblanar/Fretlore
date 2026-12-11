@@ -107,7 +107,10 @@ test('the string view shows close triads by default, full voicings and the octav
 test('the arpeggio page walks a position step by step, and keeps it in the URL', async ({
 	page
 }) => {
+	// The route's first note, C3 on the low E's 8th fret (MIDI 48), is fetched ahead of play.
+	const sample = page.waitForResponse((r) => r.url().endsWith('/sounds/guitar/48.mp3'));
 	await page.goto('/arpeggios');
+	expect((await sample).status()).toBe(200);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('C');
 	const steps = page
 		.getByRole('list', { name: 'A bejárás hangjai sorrendben' })
@@ -118,6 +121,11 @@ test('the arpeggio page walks a position step by step, and keeps it in the URL',
 	await page.getByRole('button', { name: 'Következő hang' }).click();
 	await expect(steps.nth(1)).toHaveAttribute('aria-current', 'step');
 	await expect(page.getByText('2 / 15')).toBeVisible();
+
+	// Playing moves on by itself; pausing stops it.
+	await page.getByRole('button', { name: 'Lejátszás' }).click();
+	await expect(page.getByText('3 / 15')).toBeVisible();
+	await page.getByRole('button', { name: 'Szünet' }).click();
 
 	await page.getByText('Tercről').click();
 	await expect(page).toHaveURL(/pos=2/);

@@ -37,3 +37,10 @@ export function boardPositions(tuning: Tuning, maxFret: number): BoardPos[] {
 		}));
 	});
 }
+
+/** MIDI number of a fretted note: midiAt(STANDARD, { string: 0, fret: 3 }) === 43 (G2). */
+export function midiAt(tuning: Tuning, pos: FretPos): number {
+	const open = Note.midi(tuning.strings[pos.string] ?? '');
+	if (open === null) throw new Error(`no string ${pos.string}`);
+	return open + pos.fret;
+}

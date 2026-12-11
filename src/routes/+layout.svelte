@@ -77,6 +77,16 @@
 				{/each}
 			</ul>
 		</nav>
+		<p class="credits">
+			Hangminták: FluidR3_GM (Frank Wen),
+			<a
+				href="https://creativecommons.org/licenses/by/3.0/"
+				rel="license noreferrer"
+				target="_blank"
+			>
+				CC BY 3.0
+			</a>
+		</p>
 	</aside>
 
 	{#if menuOpen}
@@ -324,5 +334,17 @@
 		main {
 			padding-top: var(--space-4);
 		}
+	}
+
+	.credits {
+		margin-top: auto;
+		padding: var(--space-4) var(--space-3) 0;
+		font-size: 11px;
+		line-height: 1.5;
+		color: var(--color-text-muted);
+	}
+
+	.credits a {
+		color: inherit;
 	}
 </style>
