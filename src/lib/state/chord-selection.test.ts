@@ -20,7 +20,9 @@ describe('chord selection in the URL', () => {
 			rootPc: 6,
 			quality: 'm7',
 			added: ['9', '11'],
+			view: 'region',
 			region: 2,
+			bass: 1,
 			inversion: '1',
 			voicing: 'x-9-7-9-9-x',
 			label: 'name'
@@ -44,12 +46,29 @@ describe('chord selection in the URL', () => {
 			rootPc: 10,
 			quality: 'm7b5',
 			added: ['11'],
+			view: 'region',
 			region: 4,
+			bass: 1,
 			inversion: '3',
 			voicing: '9-x-10-10-10-x',
 			label: 'interval'
 		};
 		expect(parseChordSelection(serializeChordSelection(sel))).toEqual(sel);
+	});
+});
+
+describe('string view in the URL', () => {
+	it('reads and writes the bass string', () => {
+		const sel = parse('view=string&bass=2');
+		expect(sel).toMatchObject({ view: 'string', bass: 2 });
+		expect(serializeChordSelection(sel).toString()).toBe('view=string&bass=2');
+	});
+
+	it('leaves the region out in string view, and ignores a bad bass string', () => {
+		expect(serializeChordSelection({ ...parse('view=string'), region: 3 }).toString()).toBe(
+			'view=string'
+		);
+		expect(parse('view=string&bass=5').bass).toBe(1);
 	});
 });
 

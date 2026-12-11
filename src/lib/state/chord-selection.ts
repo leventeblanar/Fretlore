@@ -1,6 +1,7 @@
 /**
  * What the Chords page shows, and how it is written to and read from the URL,
  * e.g. /chords?root=Fs&q=m7&add=9,11&region=5&inv=1&v=x-9-7-9-9-x
+ * or, by bass string: /chords?view=string&bass=1 (A string)
  * Defaults are left out of the URL; anything invalid falls back to its default.
  */
 import type { LabelMode } from '../fretboard/types.ts';
@@ -11,14 +12,23 @@ import { REGIONS } from '../theory/voicings.ts';
 
 export type InversionFilter = 'all' | '0' | '1' | '2' | '3';
 
+/** Look for voicings in a fret region, or with the bass on one string anywhere on the neck. */
+export type ChordView = 'region' | 'string';
+
+/** Strings the bass can be on in the string view: low E, A, D, G. */
+export const BASS_STRINGS = [0, 1, 2, 3] as const;
+
 export interface ChordSelection {
 	rootPc: number;
 	/** Quality id: 'maj', 'm7b5'. */
 	quality: string;
 	/** Added tone ids in canonical order: ['9', '#11']. */
 	added: string[];
-	/** Index into REGIONS. */
+	view: ChordView;
+	/** Index into REGIONS (region view). */
 	region: number;
+	/** Bass string, 0 = low E (string view). */
+	bass: number;
 	inversion: InversionFilter;
 	/** Selected voicing id ('x-3-2-0-1-0'); '' = the best one. */
 	voicing: string;
@@ -29,7 +39,9 @@ export const DEFAULT_CHORD_SELECTION: Readonly<ChordSelection> = {
 	rootPc: 0,
 	quality: 'maj',
 	added: [],
+	view: 'region',
 	region: 0,
+	bass: 1,
 	inversion: 'all',
 	voicing: '',
 	label: 'interval'
@@ -62,6 +74,11 @@ export function parseChordSelection(params: Pick<URLSearchParams, 'get'>): Chord
 	const region = REGIONS.findIndex((r) => String(r.minFret) === params.get('region'));
 	if (region >= 0) sel.region = region;
 
+	if (params.get('view') === 'string') sel.view = 'string';
+	const bass = Number(params.get('bass'));
+	if ((BASS_STRINGS as readonly number[]).includes(bass) && params.get('bass') !== null)
+		sel.bass = bass;
+
 	const inv = params.get('inv');
 	if (inv === '0' || inv === '1' || inv === '2' || inv === '3') sel.inversion = inv;
 
@@ -78,7 +95,11 @@ export function serializeChordSelection(sel: ChordSelection): URLSearchParams {
 	if (sel.rootPc !== d.rootPc) params.set('root', toUrl(rootName(sel.rootPc, sel.quality)));
 	if (sel.quality !== d.quality) params.set('q', sel.quality);
 	if (sel.added.length) params.set('add', sel.added.map(toUrl).join(','));
-	if (sel.region !== d.region) params.set('region', String(REGIONS[sel.region]?.minFret ?? 0));
+	if (sel.view !== d.view) params.set('view', sel.view);
+	if (sel.view === 'region' && sel.region !== d.region) {
+		params.set('region', String(REGIONS[sel.region]?.minFret ?? 0));
+	}
+	if (sel.view === 'string' && sel.bass !== d.bass) params.set('bass', String(sel.bass));
 	if (sel.inversion !== d.inversion) params.set('inv', sel.inversion);
 	if (sel.voicing) params.set('v', sel.voicing);
 	if (sel.label !== d.label) params.set('label', sel.label);

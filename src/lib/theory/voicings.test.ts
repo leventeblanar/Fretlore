@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildChord } from './chords';
 import { STANDARD } from './tuning';
-import { nearestRegion, voicings, voicingTones } from './voicings';
+import { nearestRegion, voicingRange, voicings, voicingsOnString, voicingTones } from './voicings';
 
 const OPEN = { tuning: STANDARD, minFret: 0, maxFret: 4, limit: 200 };
 const ids = (chord: ReturnType<typeof buildChord>, opts = OPEN) =>
@@ -108,5 +108,56 @@ describe('nearestRegion', () => {
 			{ minFret: 3, maxFret: 7 }
 		];
 		expect(nearestRegion(buildChord('C', 'maj7'), 0, STANDARD, regions)).toBe(2);
+	});
+});
+
+describe('voicingsOnString', () => {
+	const onA = voicingsOnString(buildChord('C', 'maj'), { tuning: STANDARD, string: 1 });
+
+	it('puts the bass on the chosen string for every voicing', () => {
+		expect(onA.length).toBeGreaterThan(0);
+		for (const v of onA) {
+			expect(v.frets[0]).toBeNull();
+			expect(v.frets[1]).not.toBeNull();
+		}
+	});
+
+	it('gives C on the A string at fret 3, E at fret 7 and G at fret 10', () => {
+		const bassFret = (inv: number) => onA.find((v) => v.inversion === inv)?.frets[1];
+		expect([bassFret(0), bassFret(1), bassFret(2)]).toEqual([3, 7, 10]);
+		expect(onA.find((v) => v.inversion === 0)?.id).toBe('x-3-2-0-1-0');
+	});
+
+	it('orders by inversion and keeps at most 3 of each', () => {
+		const invs = onA.map((v) => v.inversion ?? 4);
+		expect(invs).toEqual([...invs].sort((a, b) => a - b));
+		for (const i of [0, 1, 2]) expect(invs.filter((x) => x === i).length).toBeLessThanOrEqual(3);
+	});
+
+	it('also works for seventh chords on the D string, with all four inversions', () => {
+		const list = voicingsOnString(buildChord('G', '7'), { tuning: STANDARD, string: 2 });
+		expect(new Set(list.map((v) => v.inversion))).toEqual(new Set([0, 1, 2, 3]));
+		for (const v of list) expect(v.frets.slice(0, 2)).toEqual([null, null]);
+	});
+
+	it('reports the fret range of a voicing', () => {
+		const v = onA.find((x) => x.inversion === 0);
+		expect(v && voicingRange(v)).toEqual({ minFret: 0, maxFret: 3 });
+	});
+});
+
+describe('voicingsOnString octave copies', () => {
+	it('keeps only the lower of two identical shapes an octave apart', () => {
+		const list = voicingsOnString(buildChord('C', 'maj'), {
+			tuning: STANDARD,
+			string: 1,
+			perInversion: 10
+		});
+		const keys = list.map((v) => {
+			const fretted = v.frets.filter((f): f is number => f !== null);
+			const shift = Math.min(...fretted) >= 12 ? 12 : 0;
+			return v.frets.map((f) => (f === null ? 'x' : f - shift)).join('-');
+		});
+		expect(new Set(keys).size).toBe(keys.length);
 	});
 });

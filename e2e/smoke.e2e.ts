@@ -77,3 +77,16 @@ test('an unplayable chord offers the nearest region that works', async ({ page }
 	await expect(page.getByRole('group', { name: 'Fogások' }).locator('label')).not.toHaveCount(0);
 	await expect(page).not.toHaveURL(/region=3/);
 });
+
+test('the string view shows every inversion with the bass on the chosen string', async ({
+	page
+}) => {
+	await page.goto('/chords');
+	await page.getByRole('group', { name: 'Fogások keresése' }).getByText('Húr szerint').click();
+	await expect(page).toHaveURL(/view=string/);
+	const cards = page.getByRole('group', { name: 'Fogások' }).locator('label');
+	await expect(cards.filter({ hasText: 'Alaphelyzet' }).first()).toContainText('x-3-');
+	await expect(cards.filter({ hasText: '1. fordítás' }).first()).toContainText('x-7-');
+	await expect(cards.filter({ hasText: '2. fordítás' }).first()).toContainText('x-10-');
+	await expect(page.getByRole('heading', { name: /basszus az A \(5\.\) húron/ })).toBeVisible();
+});

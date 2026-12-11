@@ -288,6 +288,7 @@
 	.swatch.out {
 		background: var(--note-out);
 		box-shadow: inset 0 0 0 1.5px var(--note-out-outline);
+		opacity: 0.6;
 	}
 
 	.legend .hint {

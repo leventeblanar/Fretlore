@@ -39,7 +39,10 @@ const SHAPES = [
 
 const WINDOW = 4;
 
-/** The five CAGED shapes of a mode, in C-A-G-E-D order, each in its lowest place on the neck. */
+/**
+ * The five CAGED shapes of a mode, in C-A-G-E-D order, each in the lowest place
+ * on the neck where the whole shape fits (never cut off at the nut).
+ */
 export function cagedPositions(tonic: string, scale: string, tuning: Tuning): Position[] {
 	const offset = MODE_OFFSET[scale];
 	if (offset === undefined) throw new Error(`no CAGED shapes for ${scale}`);
@@ -53,12 +56,12 @@ export function cagedPositions(tonic: string, scale: string, tuning: Tuning): Po
 	const board = boardPositions(tuning, 11 + WINDOW).filter((p) => scalePcs.has(p.pc));
 
 	return SHAPES.map(({ id, offset: shapeOffset }) => {
-		// Window start in -1…10: -1 means open position (frets 0–2 plus the open strings).
-		let start = (((root + shapeOffset) % 12) + 12) % 12;
-		if (start === 11) start = -1;
+		// Window start in 0…11. A shape that would hang one fret below the nut
+		// (start 11 → frets -1…2) is incomplete there, so it lives at 11–14 instead.
+		const start = (((root + shapeOffset) % 12) + 12) % 12;
 		const end = start + WINDOW - 1;
 		const notes = board
-			.filter((p) => p.fret >= Math.max(0, start) && p.fret <= end)
+			.filter((p) => p.fret >= start && p.fret <= end)
 			.map(({ string, fret }) => ({ string, fret }));
 		return { id, label: `${id} forma`, ...fretRange(notes), notes };
 	});

@@ -107,7 +107,11 @@
 		fill: var(--note-on-color);
 	}
 
-	/* Outside the active position: grey, no interval color. */
+	/* Outside the active position: grey and faded, so the position stands out. */
+	.note.out {
+		opacity: 0.4;
+	}
+
 	.note.out circle {
 		fill: var(--note-out);
 		stroke: var(--note-out-outline);

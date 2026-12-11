@@ -52,6 +52,9 @@ export function scalePositions(tonic: string, scale: string, tuning: Tuning): Po
 			}
 		});
 
+		// Never cut a shape off at the nut: if it would need a fret below 0, use it an octave up.
+		const shift = Math.min(...notes.map((n) => n.fret)) < 0 ? 12 : 0;
+		for (const n of notes) n.fret += shift;
 		const frets = notes.map((n) => n.fret);
 		return {
 			id: String(i + 1),

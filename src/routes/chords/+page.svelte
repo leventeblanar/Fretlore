@@ -4,17 +4,26 @@
 	import { replaceState } from '$app/navigation';
 	import Fretboard from '#lib/fretboard/Fretboard.svelte';
 	import {
+		BASS_STRINGS,
 		DEFAULT_CHORD_SELECTION,
 		parseChordSelection,
 		rootName,
 		serializeChordSelection,
 		type ChordSelection,
+		type ChordView,
 		type InversionFilter
 	} from '#lib/state/chord-selection.ts';
 	import { ADDED_TONES, QUALITIES, buildChord, chordOnBoard } from '#lib/theory/chords.ts';
 	import type { Position } from '#lib/theory/positions.ts';
 	import { STANDARD } from '#lib/theory/tuning.ts';
-	import { REGIONS, nearestRegion, voicingTones, voicings } from '#lib/theory/voicings.ts';
+	import {
+		REGIONS,
+		nearestRegion,
+		voicingRange,
+		voicingTones,
+		voicings,
+		voicingsOnString
+	} from '#lib/theory/voicings.ts';
 	import Card from '#lib/ui/Card.svelte';
 	import KeyWheel from '#lib/ui/KeyWheel.svelte';
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
@@ -29,20 +38,36 @@
 	const root = $derived(rootName(sel.rootPc, sel.quality));
 	const chord = $derived(buildChord(root, sel.quality, sel.added));
 	const region = $derived(REGIONS[sel.region] ?? REGIONS[0] ?? { minFret: 0, maxFret: 4 });
-	const all = $derived(voicings(chord, { tuning: STANDARD, ...region }));
+	const byString = $derived(sel.view === 'string');
+	const all = $derived(
+		byString
+			? voicingsOnString(chord, { tuning: STANDARD, string: sel.bass, maxFret: FRETS })
+			: voicings(chord, { tuning: STANDARD, ...region })
+	);
 	const shown = $derived(
 		sel.inversion === 'all' ? all : all.filter((v) => String(v.inversion) === sel.inversion)
 	);
 	const chosen = $derived(shown.find((v) => v.id === sel.voicing) ?? shown[0] ?? null);
-	const elsewhere = $derived(all.length ? null : nearestRegion(chord, sel.region, STANDARD));
+	const elsewhere = $derived(
+		all.length || byString ? null : nearestRegion(chord, sel.region, STANDARD)
+	);
+	const otherStrings = $derived(
+		all.length || !byString
+			? []
+			: BASS_STRINGS.filter(
+					(s) =>
+						s !== sel.bass &&
+						voicingsOnString(chord, { tuning: STANDARD, string: s, perInversion: 1 }).length
+				)
+	);
 
-	// What the board shows: the voicing in color, the region's other chord tones grey.
+	// What the board shows: the voicing in color, the other chord tones faded. The band marks
+	// the region, or in the string view the voicing itself, so it jumps along with it.
 	const active = $derived<Position | null>(
 		chosen && {
 			id: chosen.id,
 			label: chord.symbol,
-			minFret: region.minFret,
-			maxFret: region.maxFret,
+			...(byString ? voicingRange(chosen) : region),
 			notes: chosen.frets.flatMap((fret, string) => (fret === null ? [] : [{ string, fret }]))
 		}
 	);
@@ -53,6 +78,11 @@
 
 	const roles = (v: (typeof all)[number]) =>
 		voicingTones(chord, v, STANDARD).map((t) => t?.role ?? null);
+
+	// With the Hungarian article: 'az A (5.) húr', 'a mély E (6.) húr'.
+	const STRING_NAMES = ['a mély E (6.)', 'az A (5.)', 'a D (4.)', 'a G (3.)'];
+	const stringText = (s: number) => `${STRING_NAMES[s] ?? ''} húr`;
+	const capitalized = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 	const rangeText = (i: number) => {
 		const r = REGIONS[i];
@@ -68,6 +98,18 @@
 		ADDED_TONES.map((t) => {
 			if (sel.added.includes(t.id)) return { id: t.id };
 			const withIt = buildChord(root, sel.quality, [...sel.added, t.id]);
+			if (byString) {
+				const on = (s: number) =>
+					voicingsOnString(withIt, { tuning: STANDARD, string: s, perInversion: 1 }).length > 0;
+				if (on(sel.bass)) return { id: t.id };
+				const others = BASS_STRINGS.filter((s) => s !== sel.bass && on(s));
+				return {
+					id: t.id,
+					unavailable: others.length
+						? `Ezen a húron nem fogható le. Próbáld: ${others.map(stringText).join(', ')}.`
+						: 'Ezzel a hanggal egyik basszushúron sem fogható le.'
+				};
+			}
 			if (voicings(withIt, { tuning: STANDARD, ...region, limit: 1 }).length) return { id: t.id };
 			const near = nearestRegion(withIt, sel.region, STANDARD);
 			return {
@@ -121,6 +163,16 @@
 			const q = QUALITIES.find((x) => x.id === id);
 			return q ? [{ value: q.id, label: q.label }] : [];
 		})
+	}));
+
+	const viewOptions: { value: ChordView; label: string }[] = [
+		{ value: 'region', label: 'Fekvés szerint' },
+		{ value: 'string', label: 'Húr szerint' }
+	];
+
+	const bassOptions = BASS_STRINGS.map((s) => ({
+		value: s,
+		label: ['E (6.)', 'A (5.)', 'D (4.)', 'G (3.)'][s] ?? ''
 	}));
 
 	const regionOptions = REGIONS.map((r, i) => ({
@@ -198,9 +250,24 @@
 
 		<div class="filters">
 			<div class="control">
-				<span aria-hidden="true">Régió</span>
-				<SegmentedControl label="Régió a nyakon" options={regionOptions} bind:value={sel.region} />
+				<span aria-hidden="true">Nézet</span>
+				<SegmentedControl label="Fogások keresése" options={viewOptions} bind:value={sel.view} />
 			</div>
+			{#if byString}
+				<div class="control">
+					<span aria-hidden="true">Basszushúr</span>
+					<SegmentedControl label="Basszushúr" options={bassOptions} bind:value={sel.bass} />
+				</div>
+			{:else}
+				<div class="control">
+					<span aria-hidden="true">Régió</span>
+					<SegmentedControl
+						label="Régió a nyakon"
+						options={regionOptions}
+						bind:value={sel.region}
+					/>
+				</div>
+			{/if}
 			<div class="control">
 				<span aria-hidden="true">Fordítás</span>
 				<SegmentedControl
@@ -229,19 +296,35 @@
 						order={ADDED_TONES.map((t) => t.id)}
 					/>
 					<p class="hint">
-						A szaggatott keretes hangokkal ebben a régióban nincs lefogható fogás; vidd fölé az
-						egeret, és megmutatja, hol van.
+						A szaggatott keretes hangokkal {byString ? 'ezen a basszushúron' : 'ebben a régióban'} nincs
+						lefogható fogás; vidd fölé az egeret, és megmutatja, hol van.
 					</p>
 				</div>
 			</div>
 		</Card>
 	</div>
 
-	<Card title="Fogások · {rangeText(sel.region)}">
+	<Card title="Fogások · {byString ? `basszus ${stringText(sel.bass)}on` : rangeText(sel.region)}">
 		{#if shown.length}
 			<VoicingPicker voicings={shown} {roles} bind:value={voicingChoice.value} />
 		{:else if all.length}
-			<p class="empty">Ebben a régióban nincs ilyen fordítás. Válaszd a „Mind” szűrőt.</p>
+			<p class="empty">
+				{byString ? 'Ezen a húron' : 'Ebben a régióban'} nincs ilyen fordítás. Válaszd a „Mind” szűrőt.
+			</p>
+		{:else if byString}
+			<div class="empty">
+				<p>{capitalized(stringText(sel.bass))}ról nincs lefogható {chord.symbol}.</p>
+				{#each otherStrings as s (s)}
+					<button type="button" class="primary" onclick={() => (sel.bass = s)}>
+						Basszus {stringText(s)}on
+					</button>
+				{:else}
+					<p>
+						Egyik basszushúron sem fogható le 4 bundos fesztávval: próbálj kevesebb hozzáadott
+						hangot.
+					</p>
+				{/each}
+			</div>
 		{:else}
 			<div class="empty">
 				<p>Ebben a régióban nincs lefogható {chord.symbol}.</p>
@@ -362,6 +445,7 @@
 	.swatch.out {
 		background: var(--note-out);
 		box-shadow: inset 0 0 0 1.5px var(--note-out-outline);
+		opacity: 0.6;
 	}
 
 	.mute {

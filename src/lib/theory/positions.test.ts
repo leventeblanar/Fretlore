@@ -44,10 +44,11 @@ describe('scalePositions', () => {
 
 	it('keeps every position playable: 3 notes per string, small span, on the board', () => {
 		for (const scale of ['major', 'harmonic minor', 'melodic minor', 'locrian']) {
-			for (const tonic of ['C', 'F#', 'Bb', 'E']) {
+			for (const tonic of ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']) {
 				for (const p of scalePositions(tonic, scale, STANDARD)) {
 					expect(p.notes).toHaveLength(18);
 					expect(p.minFret).toBeGreaterThanOrEqual(0);
+					expect(Math.min(...p.notes.map((n) => n.fret))).toBe(p.minFret);
 					expect(p.maxFret).toBeLessThanOrEqual(22);
 					expect(p.maxFret - p.minFret).toBeLessThanOrEqual(7);
 				}

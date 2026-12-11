@@ -56,11 +56,28 @@ describe('cagedPositions', () => {
 		]);
 	});
 
-	it('uses the open position (with open strings) when a window starts below the nut', () => {
-		// E major: the E shape is the open position.
-		const e = shapes('E', 'major').E;
-		expect(e?.minFret).toBe(0);
-		expect(e?.maxFret).toBe(2);
+	it('never cuts a shape off at the nut: A major A shape lives at 11–14, complete', () => {
+		const a = shapes('A', 'major').A;
+		expect([a?.minFret, a?.maxFret]).toEqual([11, 14]);
+		const open = [40, 45, 50, 55, 59, 64];
+		const pcs = new Set(a?.notes.map((n) => ((open[n.string] ?? 0) + n.fret) % 12));
+		// A B C# D E F# G#: all seven, including the 3rd, 6th and 7th.
+		expect(pcs).toEqual(new Set([9, 11, 1, 2, 4, 6, 8]));
+	});
+
+	it('keeps shapes that start right on the nut there (G major G shape, 0–3)', () => {
+		const g = shapes('G', 'major').G;
+		expect([g?.minFret, g?.maxFret]).toEqual([0, 3]);
+	});
+
+	it('puts every shape of every key on the board, whole', () => {
+		for (const tonic of ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']) {
+			for (const p of cagedPositions(tonic, 'major', STANDARD)) {
+				expect(p.minFret).toBeGreaterThanOrEqual(0);
+				expect(p.maxFret).toBeLessThanOrEqual(14);
+				expect(new Set(p.notes.map((n) => n.string)).size).toBe(6);
+			}
+		}
 	});
 
 	it('gives the modes the shapes of their parent major scale', () => {

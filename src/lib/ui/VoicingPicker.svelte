@@ -43,7 +43,7 @@
 <style>
 	.voicings {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
 		gap: var(--space-3);
 		margin: 0;
 		padding: 0;
@@ -79,6 +79,7 @@
 	}
 
 	.tab {
+		white-space: nowrap;
 		font-family: var(--font-mono);
 		font-size: 12px;
 		font-weight: 600;

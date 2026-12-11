@@ -27,6 +27,8 @@ export interface VoicingOptions {
 	maxSpan?: number;
 	/** How many to return, best first. Default 30. */
 	limit?: number;
+	/** Fix the bass: this string plays this fret, every lower string is muted. */
+	bass?: { string: number; fret: number };
 }
 
 const INVERSION: Readonly<Record<string, 0 | 1 | 2 | 3>> = {
@@ -38,7 +40,7 @@ const INVERSION: Readonly<Record<string, 0 | 1 | 2 | 3>> = {
 
 /** All playable voicings of a chord inside a fret region, best first. */
 export function voicings(chord: Chord, opts: VoicingOptions): Voicing[] {
-	const { tuning, minFret, maxFret, maxSpan = 4, limit = 30 } = opts;
+	const { tuning, minFret, maxFret, maxSpan = 4, limit = 30, bass } = opts;
 	const opens = tuning.strings.map((s) => {
 		const midi = Note.midi(s);
 		if (midi === null) throw new Error(`unknown open string: ${s}`);
@@ -48,7 +50,11 @@ export function voicings(chord: Chord, opts: VoicingOptions): Voicing[] {
 	const required = chord.tones.filter((t) => t.required).map((t) => t.pc);
 
 	// Choices per string: muted, open (only in the open region) or a chord tone's fret.
-	const choices = opens.map((open) => {
+	const choices = opens.map((open, string) => {
+		if (bass && string < bass.string) return [null];
+		if (bass && string === bass.string) {
+			return toneByPc.has((open + bass.fret) % 12) ? [bass.fret] : [];
+		}
 		const list: (number | null)[] = [null];
 		if (minFret === 0 && toneByPc.has(open % 12)) list.push(0);
 		for (let f = Math.max(1, minFret); f <= maxFret; f++) {
@@ -212,4 +218,69 @@ export function nearestRegion(
 		if (r && voicings(chord, { tuning, ...r, limit: 1 }).length) return i;
 	}
 	return null;
+}
+
+export interface StringVoicingOptions {
+	tuning: Tuning;
+	/** The string the bass note is on (0 = low E). */
+	string: number;
+	/** Highest fret to use. Default 24. */
+	maxFret?: number;
+	/** Most frets the hand may cover. Default 4. */
+	maxSpan?: number;
+	/** Best voicings kept per inversion. Default 3. */
+	perInversion?: number;
+}
+
+/**
+ * The chord's voicings with the bass on one string, anywhere on the neck:
+ * root position, then each inversion, e.g. C on the A string at frets 3, 7 and 10.
+ */
+export function voicingsOnString(chord: Chord, opts: StringVoicingOptions): Voicing[] {
+	const { tuning, string, maxFret = 24, maxSpan = 4, perInversion = 3 } = opts;
+	const open = Note.midi(tuning.strings[string] ?? '');
+	if (open === null) throw new Error(`no string ${string} in this tuning`);
+	const pcs = new Set(chord.tones.map((t) => t.pc));
+
+	const found = new Map<string, Voicing>();
+	for (let fret = 0; fret <= maxFret; fret++) {
+		if (!pcs.has((open + fret) % 12)) continue;
+		const reach = maxSpan - 1;
+		const list = voicings(chord, {
+			tuning,
+			minFret: fret <= reach ? 0 : fret - reach,
+			maxFret: Math.min(maxFret, fret + reach),
+			maxSpan,
+			limit: 50,
+			bass: { string, fret }
+		});
+		for (const v of list) found.set(v.id, v);
+	}
+
+	const order = (v: Voicing) => (v.inversion === null ? 4 : v.inversion);
+	const low = (v: Voicing) => voicingRange(v).minFret;
+	const sorted = [...found.values()].sort(
+		(a, b) => order(a) - order(b) || b.score - a.score || low(a) - low(b)
+	);
+	// The same shape 12 frets higher adds nothing: keep the lower copy.
+	const shapes = new Set<string>();
+	const unique = sorted.filter((v) => {
+		const shift = low(v) >= 12 ? 12 : 0;
+		const key = v.frets.map((f) => (f === null ? 'x' : f - shift)).join('-');
+		if (shapes.has(key)) return false;
+		shapes.add(key);
+		return true;
+	});
+	const kept = new Map<number, number>();
+	return unique.filter((v) => {
+		const n = kept.get(order(v)) ?? 0;
+		kept.set(order(v), n + 1);
+		return n < perInversion;
+	});
+}
+
+/** Lowest and highest fret a voicing uses (open strings count as 0). */
+export function voicingRange(v: Voicing): { minFret: number; maxFret: number } {
+	const played = v.frets.filter((f): f is number => f !== null);
+	return { minFret: Math.min(...played), maxFret: Math.max(...played) };
 }
