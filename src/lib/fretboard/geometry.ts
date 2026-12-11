@@ -9,13 +9,13 @@
  *     d(n) = L * (1 - 2^(-n/12))
  *
  * so the 12th fret sits exactly at L/2. We pick a virtual L so that the last
- * fret lands on the right edge of the board. Because high frets get very narrow,
+ * fret (22nd or 24th) lands on the right edge of the board. Because high frets get very narrow,
  * `compression` (0–1) blends the real spacing with even spacing:
  * 0 = real guitar, 1 = all frets equally wide.
  */
 
 export interface GeometryOptions {
-	/** Number of frets. Default 22. */
+	/** Number of frets: 22 and 24 are the common guitars. Default 24. */
 	frets?: number;
 	/** 0 = real fret spacing, 1 = even spacing. Default 0.3. */
 	compression?: number;
@@ -101,7 +101,7 @@ export function fretRatio(n: number, frets: number, compression: number): number
 
 export function createGeometry(options: GeometryOptions = {}): BoardGeometry {
 	const {
-		frets = 22,
+		frets = 24,
 		compression = 0.3,
 		strings: stringCount = 6,
 		width = 1600,

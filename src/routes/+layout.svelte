@@ -1,88 +1,328 @@
 <script lang="ts">
-	import '@fontsource-variable/fraunces';
-	import '@fontsource-variable/fraunces/wght-italic.css';
 	import '@fontsource-variable/inter';
 	import '@fontsource/jetbrains-mono/400.css';
+	import '@fontsource/jetbrains-mono/600.css';
 	import '#lib/styles/tokens.css';
 	import '#lib/styles/global.css';
 
 	import favicon from '#lib/assets/favicon.svg';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
+	import { afterNavigate } from '$app/navigation';
+	import AudioLines from '@lucide/svelte/icons/audio-lines';
+	import Guitar from '@lucide/svelte/icons/guitar';
+	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
+	import ListOrdered from '@lucide/svelte/icons/list-ordered';
+	import Menu from '@lucide/svelte/icons/menu';
+	import Spline from '@lucide/svelte/icons/spline';
+	import X from '@lucide/svelte/icons/x';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
 
 	const nav = [
-		{ href: '/scales', label: 'Skálák' },
-		{ href: '/chords', label: 'Akkordok' },
-		{ href: '/arpeggios', label: 'Arpeggiók' },
-		{ href: '/progressions', label: 'Progressziók' }
+		{ href: '/scales', label: 'Skálák', icon: AudioLines, soon: false },
+		{ href: '/chords', label: 'Akkordok', icon: LayoutGrid, soon: true },
+		{ href: '/arpeggios', label: 'Arpeggiók', icon: Spline, soon: true },
+		{ href: '/progressions', label: 'Progressziók', icon: ListOrdered, soon: true }
 	] as const;
+
+	const current = $derived(nav.find((item) => page.url.pathname === item.href));
+
+	/** Mobile navigation drawer; on wide screens the sidebar is always shown. */
+	let menuOpen = $state(false);
+	afterNavigate(() => (menuOpen = false));
+
+	function onkeydown(event: KeyboardEvent) {
+		if (event.key === 'Escape') menuOpen = false;
+	}
 </script>
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
-	<title>Fretlore</title>
 </svelte:head>
 
-<header>
-	<a class="logo" href={resolve('/')}>Fretlore</a>
-	<nav>
-		{#each nav as item (item.href)}
-			<a
-				href={resolve(item.href)}
-				aria-current={page.url.pathname === item.href ? 'page' : undefined}
-			>
-				{item.label}
-			</a>
-		{/each}
-	</nav>
-</header>
+<svelte:window {onkeydown} />
 
-<main>
-	{@render children()}
-</main>
+<div class="shell">
+	<aside id="sidebar" class:open={menuOpen} aria-label="Fő navigáció">
+		<div class="brand">
+			<a class="logo" href={resolve('/')}>
+				<Guitar size={22} strokeWidth={1.75} aria-hidden="true" />
+				<span>Fretlore</span>
+			</a>
+			<button
+				class="icon-button close"
+				onclick={() => (menuOpen = false)}
+				aria-label="Menü bezárása"
+			>
+				<X size={20} strokeWidth={1.75} />
+			</button>
+		</div>
+
+		<nav>
+			<p class="group-label">Gyakorlás</p>
+			<ul>
+				{#each nav as item (item.href)}
+					<li>
+						<a
+							href={resolve(item.href)}
+							aria-current={page.url.pathname === item.href ? 'page' : undefined}
+						>
+							<item.icon size={18} strokeWidth={1.75} aria-hidden="true" />
+							<span>{item.label}</span>
+							{#if item.soon}<span class="soon">hamarosan</span>{/if}
+						</a>
+					</li>
+				{/each}
+			</ul>
+		</nav>
+	</aside>
+
+	{#if menuOpen}
+		<button
+			class="backdrop"
+			onclick={() => (menuOpen = false)}
+			aria-label="Menü bezárása"
+			tabindex="-1"
+		></button>
+	{/if}
+
+	<div class="workspace">
+		<header>
+			<button
+				class="icon-button menu"
+				onclick={() => (menuOpen = true)}
+				aria-label="Menü megnyitása"
+				aria-controls="sidebar"
+				aria-expanded={menuOpen}
+			>
+				<Menu size={20} strokeWidth={1.75} />
+			</button>
+			<p class="context">{current?.label ?? 'Fretlore'}</p>
+		</header>
+
+		<main>
+			{@render children()}
+		</main>
+	</div>
+</div>
 
 <style>
-	header {
+	.shell {
+		display: grid;
+		grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+		min-height: 100vh;
+	}
+
+	/* Sidebar */
+	aside {
+		position: sticky;
+		top: 0;
+		height: 100vh;
 		display: flex;
-		align-items: baseline;
+		flex-direction: column;
+		gap: var(--space-6);
+		padding: var(--space-5) var(--space-3);
+		overflow: hidden auto;
+		background: var(--color-sidebar);
+		border-right: 1px solid var(--color-border);
+	}
+
+	.brand {
+		display: flex;
+		align-items: center;
 		justify-content: space-between;
-		padding: var(--space-6) var(--space-8);
-		border-bottom: 1px solid var(--border);
+		height: calc(var(--header-height) - var(--space-5));
+		padding-left: var(--space-2);
 	}
 
 	.logo {
-		font-family: var(--font-display);
-		font-style: italic;
-		font-size: 1.75rem;
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		font-size: 20px;
+		font-weight: 700;
+		letter-spacing: -0.01em;
 		text-decoration: none;
 	}
 
-	nav {
-		display: flex;
-		gap: var(--space-6);
+	.logo :global(svg) {
+		color: var(--color-primary);
+	}
+
+	.group-label {
+		margin: 0 0 var(--space-2) var(--space-3);
+		font-size: 12px;
+		font-weight: 500;
+		color: var(--color-text-muted);
+	}
+
+	ul {
+		display: grid;
+		gap: var(--space-1);
+		margin: 0;
+		padding: 0;
+		list-style: none;
 	}
 
 	nav a {
-		color: var(--text-muted);
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		min-width: 0;
+		min-height: 40px;
+		padding: var(--space-2) var(--space-3);
+		font-size: 14px;
+		border-radius: var(--radius-md);
+		color: var(--color-text-muted);
+		font-weight: 500;
 		text-decoration: none;
-		padding-bottom: var(--space-1);
-		border-bottom: 2px solid transparent;
-		transition: color var(--duration);
+		transition:
+			background-color var(--duration),
+			color var(--duration);
 	}
 
 	nav a:hover {
-		color: var(--text);
+		background: var(--color-surface);
+		color: var(--color-text);
 	}
 
 	nav a[aria-current='page'] {
-		color: var(--text);
-		border-bottom-color: var(--accent);
+		position: relative;
+		background: var(--color-surface-raised);
+		color: var(--color-primary);
+	}
+
+	nav a[aria-current='page']::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		top: 10px;
+		bottom: 10px;
+		width: 3px;
+		border-radius: var(--radius-pill);
+		background: var(--color-primary);
+	}
+
+	nav a span:first-of-type {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.soon {
+		flex-shrink: 0;
+		margin-left: auto;
+		font-size: 11px;
+		font-weight: 500;
+		color: var(--color-text-muted);
+	}
+
+	/* Header and main */
+	.workspace {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		background: var(--gradient-main);
+		background-color: var(--color-main);
+	}
+
+	header {
+		position: sticky;
+		top: 0;
+		z-index: 5;
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		height: var(--header-height);
+		padding: 0 var(--space-6);
+		background: var(--color-header);
+		border-bottom: 1px solid var(--color-border);
+	}
+
+	.context {
+		font-size: 14px;
+		font-weight: 600;
+		color: var(--color-text-secondary);
 	}
 
 	main {
-		padding: var(--space-8);
+		flex: 1;
+		padding: var(--space-6);
+	}
+
+	.icon-button {
+		display: none;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		margin-left: calc(-1 * var(--space-3));
+		border: 0;
+		border-radius: var(--radius-md);
+		background: transparent;
+		cursor: pointer;
+	}
+
+	.icon-button:hover {
+		background: var(--color-surface);
+	}
+
+	.backdrop {
+		display: none;
+	}
+
+	/* Below 1024px the sidebar becomes a drawer */
+	@media (max-width: 1023px) {
+		.shell {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		aside {
+			position: fixed;
+			inset: 0 auto 0 0;
+			z-index: 20;
+			width: min(var(--sidebar-width), 85vw);
+			transform: translateX(-100%);
+			visibility: hidden;
+			transition:
+				transform var(--duration) ease-out,
+				visibility var(--duration);
+		}
+
+		aside.open {
+			transform: none;
+			visibility: visible;
+		}
+
+		.icon-button {
+			display: grid;
+		}
+
+		.close {
+			margin-left: 0;
+			margin-right: calc(-1 * var(--space-2));
+		}
+
+		.backdrop {
+			display: block;
+			position: fixed;
+			inset: 0;
+			z-index: 15;
+			border: 0;
+			background: rgb(0 0 0 / 50%);
+		}
+	}
+
+	@media (max-width: 767px) {
+		header,
+		main {
+			padding-left: var(--space-4);
+			padding-right: var(--space-4);
+		}
+
+		main {
+			padding-top: var(--space-4);
+		}
 	}
 </style>

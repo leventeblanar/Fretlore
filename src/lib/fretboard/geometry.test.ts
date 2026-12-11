@@ -28,10 +28,11 @@ describe('fretRatio', () => {
 });
 
 describe('createGeometry', () => {
-	it('uses the defaults from the plan: 1600 × 320, 22 frets, compression 0.3', () => {
+	it('defaults to 1600 × 320, 24 frets, compression 0.3', () => {
 		const g = createGeometry();
-		expect([g.width, g.height, g.frets, g.compression]).toEqual([1600, 320, 22, 0.3]);
-		expect(g.fretX).toHaveLength(23);
+		expect([g.width, g.height, g.frets, g.compression]).toEqual([1600, 320, 24, 0.3]);
+		expect(g.fretX).toHaveLength(25);
+		expect(createGeometry({ frets: 22 }).fretX).toHaveLength(23);
 	});
 
 	it('puts the 12th fret exactly halfway along the scale length with no compression', () => {
@@ -42,7 +43,7 @@ describe('createGeometry', () => {
 	});
 
 	it('keeps frets in order, each slot narrower than the one before', () => {
-		const slots = gaps(createGeometry().fretX);
+		const slots = gaps(createGeometry({ frets: 22 }).fretX);
 		expect(slots.every((w) => w > 0)).toBe(true);
 		for (let i = 1; i < slots.length; i++) {
 			expect(slots[i]).toBeLessThan(slots[i - 1] ?? 0);
@@ -50,11 +51,13 @@ describe('createGeometry', () => {
 	});
 
 	it('makes the high frets wider as compression grows, so they stay clickable', () => {
-		const narrowest = (c: number) => Math.min(...gaps(createGeometry({ compression: c }).fretX));
+		const narrowest = (c: number, frets = 24) =>
+			Math.min(...gaps(createGeometry({ frets, compression: c }).fretX));
 		expect(narrowest(0.3)).toBeGreaterThan(narrowest(0));
 		expect(narrowest(1)).toBeGreaterThan(narrowest(0.3));
-		// The 22nd fret slot should still fit a ~28 unit note dot comfortably.
+		// Even the 24th fret slot should fit a ~28 unit note dot comfortably.
 		expect(narrowest(0.3)).toBeGreaterThan(36);
+		expect(narrowest(0.3, 22)).toBeGreaterThan(narrowest(0.3, 24));
 	});
 
 	it('keeps the whole board inside the viewBox', () => {
@@ -122,7 +125,8 @@ describe('createGeometry', () => {
 		expect(() => createGeometry({ compression: 1.2 })).toThrow(RangeError);
 		expect(() => createGeometry({ compression: NaN })).toThrow(RangeError);
 		const g = createGeometry();
-		expect(() => g.noteX(23)).toThrow(RangeError);
+		expect(() => g.noteX(25)).toThrow(RangeError);
+		expect(() => createGeometry({ frets: 22 }).noteX(23)).toThrow(RangeError);
 		expect(() => g.noteX(-1)).toThrow(RangeError);
 		expect(() => g.stringY(6)).toThrow(RangeError);
 	});
