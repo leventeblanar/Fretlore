@@ -11,18 +11,22 @@
 		serializeChordSelection,
 		type ChordSelection,
 		type ChordView,
-		type InversionFilter
+		type InversionFilter,
+		type StringMode
 	} from '#lib/state/chord-selection.ts';
 	import { ADDED_TONES, QUALITIES, buildChord, chordOnBoard } from '#lib/theory/chords.ts';
 	import type { Position } from '#lib/theory/positions.ts';
 	import { STANDARD } from '#lib/theory/tuning.ts';
 	import {
 		REGIONS,
+		closeVoicings,
 		nearestRegion,
+		shiftVoicing,
 		voicingRange,
 		voicingTones,
 		voicings,
-		voicingsOnString
+		voicingsOnString,
+		type Voicing
 	} from '#lib/theory/voicings.ts';
 	import Card from '#lib/ui/Card.svelte';
 	import KeyWheel from '#lib/ui/KeyWheel.svelte';
@@ -36,18 +40,28 @@
 	let sel = $state<ChordSelection>({ ...DEFAULT_CHORD_SELECTION, added: [] });
 
 	const root = $derived(rootName(sel.rootPc, sel.quality));
-	const chord = $derived(buildChord(root, sel.quality, sel.added));
-	const region = $derived(REGIONS[sel.region] ?? REGIONS[0] ?? { minFret: 0, maxFret: 4 });
 	const byString = $derived(sel.view === 'string');
+	// Close shapes (1-3-5, 3-5-1, 5-1-3 on adjacent strings) use the basic chord, without added tones.
+	const close = $derived(byString && sel.mode === 'close');
+	const chord = $derived(buildChord(root, sel.quality, close ? [] : sel.added));
+	const region = $derived(REGIONS[sel.region] ?? REGIONS[0] ?? { minFret: 0, maxFret: 4 });
 	const all = $derived(
-		byString
-			? voicingsOnString(chord, { tuning: STANDARD, string: sel.bass, maxFret: FRETS })
-			: voicings(chord, { tuning: STANDARD, ...region })
+		close
+			? closeVoicings(chord, { tuning: STANDARD, string: sel.bass, maxFret: FRETS })
+			: byString
+				? voicingsOnString(chord, { tuning: STANDARD, string: sel.bass, maxFret: FRETS })
+				: voicings(chord, { tuning: STANDARD, ...region })
 	);
 	const shown = $derived(
 		sel.inversion === 'all' ? all : all.filter((v) => String(v.inversion) === sel.inversion)
 	);
 	const chosen = $derived(shown.find((v) => v.id === sel.voicing) ?? shown[0] ?? null);
+
+	// The string view can show a shape an octave up, when it fits on the neck.
+	const fitsHigher = (v: Voicing) => voicingRange(v).maxFret + 12 <= FRETS;
+	const lift = (v: Voicing) => (byString && sel.octave && fitsHigher(v) ? shiftVoicing(v, 12) : v);
+	const listed = $derived(shown.map(lift));
+	const played = $derived(chosen && lift(chosen));
 	const elsewhere = $derived(
 		all.length || byString ? null : nearestRegion(chord, sel.region, STANDARD)
 	);
@@ -64,14 +78,14 @@
 	// What the board shows: the voicing in color, the other chord tones faded. The band marks
 	// the region, or in the string view the voicing itself, so it jumps along with it.
 	const active = $derived<Position | null>(
-		chosen && {
-			id: chosen.id,
+		played && {
+			id: played.id,
 			label: chord.symbol,
-			...(byString ? voicingRange(chosen) : region),
-			notes: chosen.frets.flatMap((fret, string) => (fret === null ? [] : [{ string, fret }]))
+			...(byString ? voicingRange(played) : region),
+			notes: played.frets.flatMap((fret, string) => (fret === null ? [] : [{ string, fret }]))
 		}
 	);
-	const muted = $derived(chosen ? chosen.frets.flatMap((f, s) => (f === null ? [s] : [])) : []);
+	const muted = $derived(played ? played.frets.flatMap((f, s) => (f === null ? [s] : [])) : []);
 	const notes = $derived(
 		chordOnBoard(chord, STANDARD, FRETS).filter((n) => !(n.fret === 0 && muted.includes(n.string)))
 	);
@@ -95,7 +109,7 @@
 
 	// Added-tone chips: faded when the chord with that tone has no voicing in this region.
 	const chips = $derived(
-		ADDED_TONES.map((t) => {
+		(close ? [] : ADDED_TONES).map((t) => {
 			if (sel.added.includes(t.id)) return { id: t.id };
 			const withIt = buildChord(root, sel.quality, [...sel.added, t.id]);
 			if (byString) {
@@ -123,8 +137,13 @@
 	);
 
 	// Keep the selection consistent: drop a voicing id that is no longer in the list.
+	// A close shape needs as many strings above the bass as it has notes; the octave only if it fits.
 	$effect(() => {
 		if (sel.voicing && !shown.some((v) => v.id === sel.voicing)) sel.voicing = '';
+		if (close && sel.bass + chord.tones.length > STANDARD.strings.length) {
+			sel.bass = STANDARD.strings.length - chord.tones.length;
+		}
+		if (sel.octave && !(byString && chosen && fitsHigher(chosen))) sel.octave = false;
 	});
 
 	// URL state: read once in the browser (the page is prerendered), then keep the URL in step.
@@ -145,12 +164,39 @@
 
 	const voicingChoice = {
 		get value() {
-			return chosen?.id ?? '';
+			return played?.id ?? '';
 		},
+		// The picker lists the shapes where they are shown (maybe 12 frets up); keep the base id.
 		set value(id: string) {
-			sel.voicing = id;
+			sel.voicing = shown[listed.findIndex((v) => v.id === id)]?.id ?? '';
 		}
 	};
+
+	const fretText = (v: Voicing) => {
+		const { minFret, maxFret } = voicingRange(v);
+		return `${minFret}–${maxFret}. bund`;
+	};
+	const octaveOptions = $derived(
+		byString && chosen && fitsHigher(chosen)
+			? [
+					{ value: 'low', label: fretText(chosen) },
+					{ value: 'high', label: fretText(shiftVoicing(chosen, 12)) }
+				]
+			: []
+	);
+	const octaveChoice = {
+		get value() {
+			return sel.octave ? 'high' : 'low';
+		},
+		set value(v: string) {
+			sel.octave = v === 'high';
+		}
+	};
+
+	const modeOptions = $derived<{ value: StringMode; label: string }[]>([
+		{ value: 'close', label: `Szűk (${buildChord(root, sel.quality).tones.length} hang)` },
+		{ value: 'full', label: 'Teljes fordítás' }
+	]);
 
 	const nameFor = (pc: number) => rootName(pc, sel.quality);
 
@@ -170,10 +216,14 @@
 		{ value: 'string', label: 'Húr szerint' }
 	];
 
-	const bassOptions = BASS_STRINGS.map((s) => ({
-		value: s,
-		label: ['E (6.)', 'A (5.)', 'D (4.)', 'G (3.)'][s] ?? ''
-	}));
+	const bassOptions = $derived(
+		BASS_STRINGS.filter((s) => !close || s + chord.tones.length <= STANDARD.strings.length).map(
+			(s) => ({
+				value: s,
+				label: ['E (6.)', 'A (5.)', 'D (4.)', 'G (3.)'][s] ?? ''
+			})
+		)
+	);
 
 	const regionOptions = REGIONS.map((r, i) => ({
 		value: i,
@@ -183,10 +233,10 @@
 	const inversionOptions = $derived<{ value: InversionFilter; label: string }[]>([
 		{ value: 'all', label: 'Mind' },
 		{ value: '0', label: 'Alap' },
-		{ value: '1', label: '1. ford.' },
-		{ value: '2', label: '2. ford.' },
+		{ value: '1', label: 'Terc' },
+		{ value: '2', label: 'Kvint' },
 		...(chord.tones.some((t) => t.role === 'seventh')
-			? [{ value: '3' as const, label: '3. ford.' }]
+			? [{ value: '3' as const, label: 'Szeptim' }]
 			: [])
 	]);
 
@@ -238,7 +288,7 @@
 			{muted}
 			outText="nem része a fogásnak"
 			describeAs="chord"
-			name="Gitár fogólap, {chord.symbol}{chosen ? `, fogás: ${chosen.id}` : ''}"
+			name="Gitár fogólap, {chord.symbol}{played ? `, fogás: ${played.id}` : ''}"
 		/>
 
 		<ul class="legend" aria-label="Jelmagyarázat">
@@ -258,6 +308,20 @@
 					<span aria-hidden="true">Basszushúr</span>
 					<SegmentedControl label="Basszushúr" options={bassOptions} bind:value={sel.bass} />
 				</div>
+				<div class="control">
+					<span aria-hidden="true">Fogás</span>
+					<SegmentedControl label="Fogás típusa" options={modeOptions} bind:value={sel.mode} />
+				</div>
+				{#if octaveOptions.length}
+					<div class="control">
+						<span aria-hidden="true">Hol a nyakon</span>
+						<SegmentedControl
+							label="A fogás helye a nyakon"
+							options={octaveOptions}
+							bind:value={octaveChoice.value}
+						/>
+					</div>
+				{/if}
 			{:else}
 				<div class="control">
 					<span aria-hidden="true">Régió</span>
@@ -289,16 +353,28 @@
 				<Select label="Akkordtípus" groups={qualityGroups} bind:value={sel.quality} />
 				<div class="field">
 					<span class="field-label" id="added-label">Hozzáadott hangok</span>
-					<ToneChips
-						label="Hozzáadott hangok"
-						{chips}
-						bind:value={sel.added}
-						order={ADDED_TONES.map((t) => t.id)}
-					/>
-					<p class="hint">
-						A szaggatott keretes hangokkal {byString ? 'ezen a basszushúron' : 'ebben a régióban'} nincs
-						lefogható fogás; vidd fölé az egeret, és megmutatja, hol van.
-					</p>
+					{#if close}
+						<p class="hint">
+							Szűk fogásban csak az alapakkord hangjai szólnak ({chord.tones
+								.map((t) => t.label)
+								.join('–')}), egy-egy szomszédos húron. A hozzáadott hangokhoz válts teljes
+							fordításra.
+						</p>
+						<button type="button" class="primary" onclick={() => (sel.mode = 'full')}>
+							Teljes fordítás
+						</button>
+					{:else}
+						<ToneChips
+							label="Hozzáadott hangok"
+							{chips}
+							bind:value={sel.added}
+							order={ADDED_TONES.map((t) => t.id)}
+						/>
+						<p class="hint">
+							A szaggatott keretes hangokkal {byString ? 'ezen a basszushúron' : 'ebben a régióban'} nincs
+							lefogható fogás; vidd fölé az egeret, és megmutatja, hol van.
+						</p>
+					{/if}
 				</div>
 			</div>
 		</Card>
@@ -306,7 +382,7 @@
 
 	<Card title="Fogások · {byString ? `basszus ${stringText(sel.bass)}on` : rangeText(sel.region)}">
 		{#if shown.length}
-			<VoicingPicker voicings={shown} {roles} bind:value={voicingChoice.value} />
+			<VoicingPicker voicings={listed} {roles} bind:value={voicingChoice.value} />
 		{:else if all.length}
 			<p class="empty">
 				{byString ? 'Ezen a húron' : 'Ebben a régióban'} nincs ilyen fordítás. Válaszd a „Mind” szűrőt.
@@ -482,6 +558,10 @@
 		font-size: 13px;
 		font-weight: 500;
 		color: var(--color-text-muted);
+	}
+
+	.field .primary {
+		justify-self: start;
 	}
 
 	.hint {

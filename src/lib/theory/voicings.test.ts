@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { buildChord } from './chords';
 import { STANDARD } from './tuning';
-import { nearestRegion, voicingRange, voicings, voicingsOnString, voicingTones } from './voicings';
+import {
+	closeVoicings,
+	nearestRegion,
+	shiftVoicing,
+	voicingRange,
+	voicings,
+	voicingsOnString,
+	voicingTones
+} from './voicings';
 
 const OPEN = { tuning: STANDARD, minFret: 0, maxFret: 4, limit: 200 };
 const ids = (chord: ReturnType<typeof buildChord>, opts = OPEN) =>
@@ -159,5 +167,65 @@ describe('voicingsOnString octave copies', () => {
 			return v.frets.map((f) => (f === null ? 'x' : f - shift)).join('-');
 		});
 		expect(new Set(keys).size).toBe(keys.length);
+	});
+});
+
+describe('closeVoicings', () => {
+	const c = buildChord('C', 'maj');
+
+	it('stacks C major on the A string: 1-3-5, 3-5-1, 5-1-3', () => {
+		const list = closeVoicings(c, { tuning: STANDARD, string: 1 });
+		expect(list.map((v) => [v.id, v.bass, v.inversion])).toEqual([
+			['x-3-2-0-x-x', '1', 0],
+			['x-7-5-5-x-x', '3', 1],
+			['x-10-10-9-x-x', '5', 2]
+		]);
+		for (const v of list) {
+			expect(voicingTones(c, v, STANDARD).flatMap((t) => (t ? [t.label] : []))).toHaveLength(3);
+		}
+	});
+
+	it('plays the notes in inversion order from the bass up', () => {
+		const list = closeVoicings(c, { tuning: STANDARD, string: 1 });
+		const labels = list.map((v) =>
+			voicingTones(c, v, STANDARD)
+				.flatMap((t) => (t ? [t.label] : []))
+				.join('-')
+		);
+		expect(labels).toEqual(['1-3-5', '3-5-1', '5-1-3']);
+	});
+
+	it('moves a shape that would go below the nut up an octave, whole', () => {
+		// E major from the open low E would need fret -1 for G# on the A string.
+		const e = closeVoicings(buildChord('E', 'maj'), { tuning: STANDARD, string: 0 })[0];
+		expect(e?.id).toBe('12-11-9-x-x-x');
+	});
+
+	it('gives seventh chords four notes on four strings, with all four inversions', () => {
+		const list = closeVoicings(buildChord('G', '7'), { tuning: STANDARD, string: 0 });
+		expect(list.map((v) => v.inversion)).toEqual([0, 1, 2, 3]);
+		for (const v of list) expect(v.frets.filter((f) => f !== null)).toHaveLength(4);
+	});
+
+	it('handles the G–B string step: A minor on the G string is x-x-x-2-1-0', () => {
+		expect(closeVoicings(buildChord('A', 'm'), { tuning: STANDARD, string: 3 })[0]?.id).toBe(
+			'x-x-x-2-1-0'
+		);
+	});
+
+	it('needs enough strings above the bass', () => {
+		expect(closeVoicings(buildChord('G', '7'), { tuning: STANDARD, string: 3 })).toEqual([]);
+	});
+
+	it('leaves added tones out', () => {
+		const list = closeVoicings(buildChord('C', 'maj', ['9']), { tuning: STANDARD, string: 1 });
+		expect(list).toHaveLength(3);
+	});
+});
+
+describe('shiftVoicing', () => {
+	it('moves every played string, open ones too', () => {
+		const v = closeVoicings(buildChord('C', 'maj'), { tuning: STANDARD, string: 1 })[0];
+		expect(v && shiftVoicing(v, 12).id).toBe('x-15-14-12-x-x');
 	});
 });

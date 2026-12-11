@@ -23,6 +23,8 @@ describe('chord selection in the URL', () => {
 			view: 'region',
 			region: 2,
 			bass: 1,
+			mode: 'close',
+			octave: false,
 			inversion: '1',
 			voicing: 'x-9-7-9-9-x',
 			label: 'name'
@@ -49,6 +51,8 @@ describe('chord selection in the URL', () => {
 			view: 'region',
 			region: 4,
 			bass: 1,
+			mode: 'close',
+			octave: false,
 			inversion: '3',
 			voicing: '9-x-10-10-10-x',
 			label: 'interval'
@@ -69,6 +73,14 @@ describe('string view in the URL', () => {
 			'view=string'
 		);
 		expect(parse('view=string&bass=5').bass).toBe(1);
+	});
+
+	it('reads and writes the full mode and the octave, only in the string view', () => {
+		const sel = parse('view=string&mode=full&oct=1');
+		expect(sel).toMatchObject({ mode: 'full', octave: true });
+		expect(serializeChordSelection(sel).toString()).toBe('view=string&mode=full&oct=1');
+		expect(serializeChordSelection({ ...sel, view: 'region' }).toString()).toBe('');
+		expect(parse('view=string&mode=wide&oct=2')).toMatchObject({ mode: 'close', octave: false });
 	});
 });
 

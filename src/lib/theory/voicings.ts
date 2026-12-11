@@ -284,3 +284,69 @@ export function voicingRange(v: Voicing): { minFret: number; maxFret: number } {
 	const played = v.frets.filter((f): f is number => f !== null);
 	return { minFret: Math.min(...played), maxFret: Math.max(...played) };
 }
+
+export interface CloseVoicingOptions {
+	tuning: Tuning;
+	/** The bass string (0 = low E); the chord climbs the strings above it. */
+	string: number;
+	/** Highest fret on the board. Default 24. */
+	maxFret?: number;
+}
+
+/**
+ * Close-position voicings on adjacent strings, one per inversion: a triad on
+ * three strings (1-3-5, 3-5-1, 5-1-3) or a seventh chord on four. Each note is
+ * the next chord tone above the one below it. Added tones are left out: these
+ * are the chord's basic shapes. A shape that would need a fret below the nut is
+ * moved up an octave, whole.
+ */
+export function closeVoicings(chord: Chord, opts: CloseVoicingOptions): Voicing[] {
+	const { tuning, string, maxFret = 24 } = opts;
+	const tones = chord.tones.filter((t) => t.role !== 'added');
+	const opens = tuning.strings.map((s) => Note.midi(s) ?? 0);
+	if (string + tones.length > opens.length) return [];
+
+	return tones.flatMap((_, k) => {
+		const order = [...tones.slice(k), ...tones.slice(0, k)];
+		const bassOpen = opens[string] ?? 0;
+		const first = order[0];
+		if (!first) return [];
+		let pitch = bassOpen + ((first.pc - (bassOpen % 12) + 12) % 12);
+		const frets: (number | null)[] = opens.map(() => null);
+		order.forEach((tone, i) => {
+			if (i > 0) pitch += (tone.pc - (pitch % 12) + 12) % 12 || 12;
+			frets[string + i] = pitch - (opens[string + i] ?? 0);
+		});
+
+		const played = frets.filter((f): f is number => f !== null);
+		const shift = Math.min(...played) < 0 ? 12 : 0;
+		const placed = frets.map((f) => (f === null ? null : f + shift));
+		const top = Math.max(...placed.filter((f): f is number => f !== null));
+		if (top > maxFret) return [];
+
+		const fretted = placed.filter((f): f is number => f !== null && f > 0);
+		const span = fretted.length ? Math.max(...fretted) - Math.min(...fretted) + 1 : 0;
+		return [
+			{
+				id: placed.map((f) => (f === null ? 'x' : String(f))).join('-'),
+				frets: placed,
+				span,
+				fingers: fretted.length,
+				bass: first.label,
+				inversion: INVERSION[first.role] ?? null,
+				score: 0
+			}
+		];
+	});
+}
+
+/** The same voicing `semitones` frets higher (12 = an octave up). */
+export function shiftVoicing(v: Voicing, semitones: number): Voicing {
+	const frets = v.frets.map((f) => (f === null ? null : f + semitones));
+	return {
+		...v,
+		id: frets.map((f) => (f === null ? 'x' : String(f))).join('-'),
+		frets,
+		...(v.barre ? { barre: { ...v.barre, fret: v.barre.fret + semitones } } : {})
+	};
+}

@@ -17,7 +17,7 @@
 	function inversionText(v: Voicing): string {
 		if (v.inversion === 0) return 'Alaphelyzet';
 		if (v.inversion === null) return `Basszus: ${v.bass}`;
-		return `${v.inversion}. fordítás`;
+		return `${['', 'Terc', 'Kvint', 'Szeptim'][v.inversion]} fordítás`;
 	}
 </script>
 

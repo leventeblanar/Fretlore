@@ -80,15 +80,26 @@ test('an unplayable chord offers the nearest region that works', async ({ page }
 	await expect(page).not.toHaveURL(/region=3/);
 });
 
-test('the string view shows every inversion with the bass on the chosen string', async ({
+test('the string view shows close triads by default, full voicings and the octave on demand', async ({
 	page
 }) => {
 	await page.goto('/chords');
 	await page.getByRole('group', { name: 'Fogások keresése' }).getByText('Húr szerint').click();
 	await expect(page).toHaveURL(/view=string/);
-	const cards = page.getByRole('group', { name: 'Fogások', exact: true }).locator('label');
-	await expect(cards.filter({ hasText: 'Alaphelyzet' }).first()).toContainText('x-3-');
-	await expect(cards.filter({ hasText: '1. fordítás' }).first()).toContainText('x-7-');
-	await expect(cards.filter({ hasText: '2. fordítás' }).first()).toContainText('x-10-');
 	await expect(page.getByRole('heading', { name: /basszus az A \(5\.\) húron/ })).toBeVisible();
+	const cards = page.getByRole('group', { name: 'Fogások', exact: true }).locator('label');
+	await expect(cards).toHaveCount(3);
+	await expect(cards.nth(0)).toContainText('x-3-2-0-x-x');
+	await expect(cards.filter({ hasText: 'Terc fordítás' })).toContainText('x-7-5-5-x-x');
+	await expect(cards.filter({ hasText: 'Kvint fordítás' })).toContainText('x-10-10-9-x-x');
+
+	const where = page.getByRole('group', { name: 'A fogás helye a nyakon' });
+	await where.getByText('12–15. bund').click();
+	await expect(page).toHaveURL(/oct=1/);
+	await expect(cards.nth(0)).toContainText('x-15-14-12-x-x');
+
+	await page.getByRole('group', { name: 'Fogás típusa' }).getByText('Teljes fordítás').click();
+	await expect(page).toHaveURL(/mode=full/);
+	await expect(cards.filter({ hasText: 'Alaphelyzet' }).first()).toContainText('x-1');
+	await expect(cards.filter({ hasText: 'Kvint fordítás' }).first()).toContainText('x-');
 });
