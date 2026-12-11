@@ -1,0 +1,27 @@
+# Fretlore
+
+Static, backend-free SvelteKit app that shows scales, chords and arpeggios on a proportional guitar fretboard. The full design is in `FRETLORE_PLAN.md` (Hungarian).
+
+## Commands
+
+- `pnpm dev`: dev server
+- `pnpm lint`: Prettier check + ESLint
+- `pnpm check`: svelte-check (types, including `.svelte` files)
+- `pnpm test`: Vitest unit tests (`src/**/*.test.ts`)
+- `pnpm test:e2e`: Playwright smoke tests (`e2e/*.e2e.ts`, builds and previews first)
+- `pnpm build`: static site into `build/`
+- `pnpm format`: Prettier write
+
+All of lint, check, test and build must pass before a commit.
+
+CI (`.github/workflows/ci.yml`) runs on every push; when green it deploys `build/` to Cloudflare Pages (project `fretlore`): `main` is production, other branches get preview URLs. Needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repo secrets.
+
+## Rules
+
+- `src/lib/theory` is pure TypeScript: no imports from Svelte, SvelteKit or the UI folders. ESLint enforces this.
+- Internal math uses pitch classes (0–11); displayed note names come from `tonal` so spelling follows the scale or chord (G# in A harmonic minor, not Ab).
+- Every color, font and spacing value comes from `src/lib/styles/tokens.css`. Interval colors mean the same thing on every page.
+- SvelteKit 3: config lives in `vite.config.ts` (no `svelte.config.js`); the lib alias is `#lib`.
+- The site is prerendered, so `url.searchParams` cannot be read during prerendering: read URL state in the browser only.
+- Conventional Commits (`feat:`, `fix:`, `chore:` …).
+- UI text is Hungarian; code, comments and identifiers are English.
