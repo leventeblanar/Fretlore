@@ -6,24 +6,30 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Pause from '@lucide/svelte/icons/pause';
 	import Play from '@lucide/svelte/icons/play';
+	import Trash from '@lucide/svelte/icons/trash';
 	import Volume2 from '@lucide/svelte/icons/volume-2';
 	import VolumeX from '@lucide/svelte/icons/volume-x';
+	import X from '@lucide/svelte/icons/x';
 	import { play, preload, stopAll, strum } from '#lib/audio/guitar.ts';
 	import { SCALE_GROUPS, SCALES } from '#lib/catalog.ts';
 	import Fretboard from '#lib/fretboard/Fretboard.svelte';
 	import {
 		DEFAULT_PROGRESSION_SELECTION,
+		MAX_ITEMS,
 		PROGRESSION_SCALES,
+		insertItem,
+		moveItem,
 		parseProgressionSelection,
 		serializeProgressionSelection,
+		type ProgressionItem,
 		type ProgressionSelection
 	} from '#lib/state/progression-selection.ts';
 	import { arpeggioPositions } from '#lib/theory/arpeggios.ts';
 	import { chordOnBoard } from '#lib/theory/chords.ts';
-	import { diatonicChords } from '#lib/theory/diatonic.ts';
+	import { diatonicChords, type DiatonicChord } from '#lib/theory/diatonic.ts';
 	import { midiAt, type FretPos } from '#lib/theory/notes.ts';
-	import { PROGRESSIONS, nearestPosition } from '#lib/theory/progressions.ts';
-	import { tonicName } from '#lib/theory/scales.ts';
+	import { nearestPosition } from '#lib/theory/progressions.ts';
+	import { scaleDegrees, scaleOnBoard, tonicName } from '#lib/theory/scales.ts';
 	import { STANDARD } from '#lib/theory/tuning.ts';
 	import { REGIONS } from '#lib/theory/voicings.ts';
 	import Card from '#lib/ui/Card.svelte';
@@ -32,24 +38,33 @@
 	import Select from '#lib/ui/Select.svelte';
 
 	const FRETS = 24;
-	const ALL = PROGRESSIONS[0] ?? { id: 'all', degrees: [1, 2, 3, 4, 5, 6, 7] };
 
-	let sel = $state<ProgressionSelection>({ ...DEFAULT_PROGRESSION_SELECTION });
+	let sel = $state<ProgressionSelection>({ ...DEFAULT_PROGRESSION_SELECTION, items: [] });
 
 	const info = $derived(SCALES.find((s) => s.id === sel.scale) ?? SCALES[0]);
 	const tonic = $derived(tonicName(sel.tonicPc, sel.scale));
-	const chords = $derived(diatonicChords(tonic, sel.scale, sel.sevenths));
-	const progression = $derived(PROGRESSIONS.find((p) => p.id === sel.progression) ?? ALL);
-	const steps = $derived(progression.degrees.flatMap((d) => chords[d - 1] ?? []));
-	const current = $derived(steps[sel.step] ?? steps[0] ?? null);
+	const degrees = $derived(scaleDegrees(tonic, sel.scale));
+	const triads = $derived(diatonicChords(tonic, sel.scale, false));
+	const sevenths = $derived(diatonicChords(tonic, sel.scale, true));
+	const chordOf = (item: ProgressionItem): DiatonicChord | undefined =>
+		(item.seventh ? sevenths : triads)[item.degree - 1];
+
+	// The progression the user built, and the chord in focus (shown on the board).
+	const lane = $derived(sel.items.flatMap((item) => chordOf(item) ?? []));
+	const current = $derived(lane[sel.step] ?? null);
 	const region = $derived(REGIONS[sel.region] ?? { minFret: 5, maxFret: 9 });
 
 	// Each chord as an arpeggio, in the position nearest the chosen region: the hand stays put.
-	const positionOf = (c: (typeof chords)[number]) =>
+	const positionOf = (c: DiatonicChord) =>
 		nearestPosition(arpeggioPositions(c.chord, STANDARD), region.minFret, FRETS);
 	const active = $derived(current ? positionOf(current) : null);
 	const route = $derived(active?.notes ?? []);
-	const notes = $derived(current ? chordOnBoard(current.chord, STANDARD, FRETS) : []);
+	// No chord in focus: the whole scale.
+	const notes = $derived(
+		current
+			? chordOnBoard(current.chord, STANDARD, FRETS)
+			: scaleOnBoard(tonic, sel.scale, STANDARD, FRETS)
+	);
 
 	// Playback: up through each chord's arpeggio, then on to the next chord.
 	let note = $state(0);
@@ -66,12 +81,13 @@
 
 	// Fetch every note of the progression ahead, so playback does not stall at a chord change.
 	$effect(() =>
-		preload(steps.flatMap((c) => positionOf(c)?.notes.map((n) => midiAt(STANDARD, n)) ?? []))
+		preload(lane.flatMap((c) => positionOf(c)?.notes.map((n) => midiAt(STANDARD, n)) ?? []))
 	);
 
 	const sing = (n: FretPos | undefined) => {
-		if (sound && n)
+		if (sound && n) {
 			void play(midiAt(STANDARD, n), { length: Math.max(1, (MS[tempo] / 1000) * 2.5) });
+		}
 	};
 
 	$effect(() => {
@@ -80,7 +96,7 @@
 			if (note + 1 < route.length) {
 				note += 1;
 			} else {
-				sel.step = (sel.step + 1) % Math.max(1, steps.length);
+				sel.step = (sel.step + 1) % Math.max(1, lane.length);
 				note = 0;
 			}
 			sing(route[note]);
@@ -88,29 +104,114 @@
 		return () => clearInterval(timer);
 	});
 
+	// Nothing left to play: stop.
+	$effect(() => {
+		if (!lane.length) playing = false;
+	});
+
 	function toggle() {
+		if (!lane.length) return;
 		playing = !playing;
 		if (playing) sing(route[note]);
 		else stopAll();
 	}
 
-	/** Jump to a chord of the progression and strum it. */
-	function goTo(i: number) {
-		playing = false;
-		stopAll();
-		sel.step = (i + steps.length) % Math.max(1, steps.length);
-		note = 0;
-		const c = steps[sel.step];
+	const strumChord = (c: DiatonicChord | undefined) => {
 		const shape = c ? positionOf(c) : null;
 		if (sound && shape) strum(shape.notes.map((n) => midiAt(STANDARD, n)));
+	};
+
+	/** Focus a chord of the progression and strum it. */
+	function focus(i: number) {
+		if (!lane.length) return;
+		playing = false;
+		stopAll();
+		sel.step = (i + lane.length) % lane.length;
+		note = 0;
+		strumChord(lane[sel.step]);
+	}
+
+	// Building the progression.
+	function add(item: ProgressionItem, at = sel.items.length) {
+		if (sel.items.length >= MAX_ITEMS) return;
+		sel.items = insertItem(sel.items, item, at);
+		focus(at);
+	}
+
+	function remove(i: number) {
+		sel.items = sel.items.filter((_, k) => k !== i);
+		if (sel.step >= sel.items.length) sel.step = Math.max(0, sel.items.length - 1);
+		else if (i < sel.step) sel.step -= 1;
+	}
+
+	function move(from: number, to: number) {
+		const focused = sel.items[sel.step];
+		sel.items = moveItem(sel.items, from, to);
+		if (focused) sel.step = sel.items.indexOf(focused);
+	}
+
+	function clear() {
+		playing = false;
+		stopAll();
+		sel.items = [];
+		sel.step = 0;
+	}
+
+	// Drag and drop: blocks from the palette are copied into the lane, lane items are moved.
+	const DRAG_TYPE = 'application/x-fretlore-chord';
+	type Dragged = { from: 'palette'; item: ProgressionItem } | { from: 'lane'; index: number };
+	let laneEl = $state<HTMLOListElement>();
+	let dropAt = $state<number | null>(null);
+
+	function dragStart(e: DragEvent, data: Dragged) {
+		if (!e.dataTransfer) return;
+		e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(data));
+		e.dataTransfer.effectAllowed = data.from === 'palette' ? 'copy' : 'move';
+	}
+
+	/** Where a drop at the pointer would land: before the first item after the pointer. */
+	function insertionIndex(e: DragEvent): number {
+		const items = laneEl ? [...laneEl.querySelectorAll<HTMLElement>('[data-lane-item]')] : [];
+		for (const [i, el] of items.entries()) {
+			const r = el.getBoundingClientRect();
+			if (e.clientY < r.top) return i;
+			if (e.clientY <= r.bottom && e.clientX < r.left + r.width / 2) return i;
+		}
+		return items.length;
+	}
+
+	function dragOver(e: DragEvent) {
+		if (!e.dataTransfer?.types.includes(DRAG_TYPE)) return;
+		e.preventDefault();
+		e.dataTransfer.dropEffect = e.dataTransfer.effectAllowed === 'move' ? 'move' : 'copy';
+		dropAt = insertionIndex(e);
+	}
+
+	function drop(e: DragEvent) {
+		const raw = e.dataTransfer?.getData(DRAG_TYPE);
+		const at = dropAt ?? sel.items.length;
+		dropAt = null;
+		if (!raw) return;
+		e.preventDefault();
+		const data = JSON.parse(raw) as Dragged;
+		if (data.from === 'palette') add(data.item, at);
+		else move(data.index, at);
+	}
+
+	/** Keyboard on a lane item: Delete removes it, Shift + arrows move it. */
+	function laneKey(e: KeyboardEvent, i: number) {
+		if (e.key === 'Delete' || e.key === 'Backspace') {
+			e.preventDefault();
+			remove(i);
+		} else if (e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+			e.preventDefault();
+			const to = e.key === 'ArrowLeft' ? i - 1 : i + 2;
+			if (to < 0 || to > sel.items.length) return;
+			move(i, to);
+		}
 	}
 
 	onDestroy(stopAll);
-
-	// Keep the step inside the progression when it gets shorter.
-	$effect(() => {
-		if (sel.step >= steps.length) sel.step = 0;
-	});
 
 	// URL state: read once in the browser (the page is prerendered), then keep the URL in step.
 	let ready = false;
@@ -131,33 +232,10 @@
 
 	const nameFor = (pc: number) => tonicName(pc, sel.scale);
 
-	const progressionOptions = $derived(
-		PROGRESSIONS.map((p) => ({
-			value: p.id,
-			label:
-				p.id === 'all'
-					? 'Minden fok'
-					: p.degrees.map((d) => chords[d - 1]?.numeral ?? '?').join(' – ')
-		}))
-	);
-
 	const regionOptions = REGIONS.map((r, i) => ({
 		value: i,
 		label: r.minFret === 0 ? 'Nyitott' : `${r.minFret}–${r.maxFret}`
 	}));
-
-	const chordSizeOptions = [
-		{ value: 3, label: 'Hármashangzat' },
-		{ value: 4, label: 'Négyeshangzat' }
-	];
-	const chordSize = {
-		get value() {
-			return sel.sevenths ? 4 : 3;
-		},
-		set value(n: number) {
-			sel.sevenths = n === 4;
-		}
-	};
 
 	const scaleGroups = SCALE_GROUPS.map((g) => ({
 		label: g.label,
@@ -177,18 +255,28 @@
 		{ value: 'fast', label: 'Gyors' }
 	] as const;
 
-	const legend = [
+	const legend = $derived([
 		{ family: 'root', text: 'Alaphang' },
 		{ family: 'third', text: 'Terc' },
 		{ family: 'seventh', text: 'Szeptim' },
-		{ family: 'other', text: 'Többi akkordhang' },
-		{ family: 'out', text: 'Fekvésen kívül' }
-	] as const;
+		{ family: 'other', text: current ? 'Többi akkordhang' : 'Többi skálahang' }
+	]);
+
+	const palette = $derived([
+		{ title: 'Hármashangzatok', seventh: false, chords: triads },
+		{ title: 'Négyeshangzatok', seventh: true, chords: sevenths }
+	]);
 </script>
 
 <svelte:head>
 	<title>{tonic} {info?.title} · Progressziók · Fretlore</title>
 </svelte:head>
+
+{#snippet block(c: DiatonicChord)}
+	<span class="block-numeral">{c.numeral}</span>
+	<span class="block-symbol">{c.chord.symbol}</span>
+	<span class="block-notes">{c.chord.tones.map((t) => t.name).join(' ')}</span>
+{/snippet}
 
 <div class="page">
 	<Card variant="panel">
@@ -196,16 +284,24 @@
 			<div>
 				<p class="eyebrow">Progresszió · {tonic} {info?.title}</p>
 				<h1>
-					{#if current}<span class="numeral">{current.numeral}</span>
-						{current.chord.symbol}{/if}
+					{#if current}
+						<span class="numeral">{current.numeral}</span>
+						{current.chord.symbol}
+					{:else}
+						{tonic} {info?.title}
+					{/if}
 				</h1>
-				{#if current}
-					<p class="formula">
+				<p class="formula">
+					{#if current}
 						{#each current.chord.tones as t (t.label)}
 							<span>{t.label}<small>{t.name}</small></span>
 						{/each}
-					</p>
-				{/if}
+					{:else}
+						{#each degrees as d (d.degree)}
+							<span>{d.interval}<small>{d.note}</small></span>
+						{/each}
+					{/if}
+				</p>
 			</div>
 			<div class="control">
 				<span aria-hidden="true">Felirat</span>
@@ -217,44 +313,28 @@
 			</div>
 		</div>
 
-		<ol class="tiles" aria-label="A progresszió akkordjai">
-			{#each steps as s, i (i)}
-				<li>
-					<button
-						type="button"
-						class="tile"
-						class:current={i === sel.step}
-						aria-current={i === sel.step ? 'step' : undefined}
-						aria-label="{i + 1}. akkord: {s.numeral}, {s.chord.symbol}"
-						onclick={() => goTo(i)}
-					>
-						<span class="tile-numeral">{s.numeral}</span>
-						<span class="tile-symbol">{s.chord.symbol}</span>
-						<span class="tile-notes">{s.chord.tones.map((t) => t.name).join(' ')}</span>
-					</button>
-				</li>
-			{/each}
-		</ol>
-
 		<Fretboard
 			frets={FRETS}
 			{notes}
 			label={sel.label}
 			{active}
 			{route}
-			step={route[note] ?? null}
-			describeAs="chord"
-			name="Gitár fogólap, {current?.chord.symbol ?? ''} arpeggio{active
-				? `, ${active.minFret}–${active.maxFret}. bund`
-				: ''}"
+			step={current ? (route[note] ?? null) : null}
+			describeAs={current ? 'chord' : 'scale'}
+			name={current
+				? `Gitár fogólap, ${current.chord.symbol} arpeggio`
+				: `Gitár fogólap, ${tonic} ${info?.title ?? ''}`}
 		/>
 
 		<ul class="legend" aria-label="Jelmagyarázat">
 			{#each legend as item (item.family)}
 				<li><span class="swatch {item.family}" aria-hidden="true"></span>{item.text}</li>
 			{/each}
-			<li><span class="line" aria-hidden="true"></span>Bejárás</li>
-			<li><span class="ring" aria-hidden="true"></span>Most szóló hang</li>
+			{#if current}
+				<li><span class="swatch out" aria-hidden="true"></span>Fekvésen kívül</li>
+				<li><span class="line" aria-hidden="true"></span>Bejárás</li>
+				<li><span class="ring" aria-hidden="true"></span>Most szóló hang</li>
+			{/if}
 		</ul>
 
 		<div class="transport">
@@ -262,18 +342,26 @@
 				type="button"
 				class="icon"
 				aria-label="Előző akkord"
-				onclick={() => goTo(sel.step - 1)}
+				disabled={!lane.length}
+				onclick={() => focus(sel.step - 1)}
 			>
 				<ChevronLeft size={20} />
 			</button>
-			<button type="button" class="primary" aria-pressed={playing} onclick={toggle}>
+			<button
+				type="button"
+				class="primary"
+				aria-pressed={playing}
+				disabled={!lane.length}
+				onclick={toggle}
+			>
 				{#if playing}<Pause size={18} /> Szünet{:else}<Play size={18} /> Lejátszás{/if}
 			</button>
 			<button
 				type="button"
 				class="icon"
 				aria-label="Következő akkord"
-				onclick={() => goTo(sel.step + 1)}
+				disabled={!lane.length}
+				onclick={() => focus(sel.step + 1)}
 			>
 				<ChevronRight size={20} />
 			</button>
@@ -294,26 +382,107 @@
 				<span aria-hidden="true">Tempó</span>
 				<SegmentedControl label="Tempó" options={tempoOptions} bind:value={tempo} />
 			</div>
-		</div>
-
-		<div class="filters">
-			<div class="control">
-				<span aria-hidden="true">Progresszió</span>
-				<SegmentedControl
-					label="Progresszió"
-					options={progressionOptions}
-					bind:value={sel.progression}
-				/>
-			</div>
 			<div class="control">
 				<span aria-hidden="true">Hol a nyakon</span>
 				<SegmentedControl label="Régió a nyakon" options={regionOptions} bind:value={sel.region} />
 			</div>
 		</div>
-		<p class="hint">
-			Minden akkord arpeggióként szól, abban a fekvésben, amelyik a választott régióhoz a
-			legközelebb esik, így a kéz egy helyen marad. Egy csempére kattintva oda ugrik és megpengeti.
-		</p>
+		<section class="lane-section" aria-labelledby="lane-title">
+			<div class="lane-head">
+				<h2 id="lane-title">Progresszió</h2>
+				{#if lane.length}
+					<button type="button" class="secondary" onclick={clear}>
+						<Trash size={16} /> Ürítés
+					</button>
+				{/if}
+			</div>
+			<ol
+				class="lane"
+				class:drop-end={dropAt !== null && dropAt >= lane.length}
+				class:empty={!lane.length}
+				bind:this={laneEl}
+				aria-label="A progresszió akkordjai"
+				ondragover={dragOver}
+				ondragleave={(e) => {
+					if (!laneEl?.contains(e.relatedTarget as Node | null)) dropAt = null;
+				}}
+				ondrop={drop}
+			>
+				{#each lane as c, i (i)}
+					<li
+						class="lane-item"
+						class:drop-before={dropAt === i}
+						data-lane-item
+						draggable="true"
+						ondragstart={(e) => dragStart(e, { from: 'lane', index: i })}
+						ondragend={() => (dropAt = null)}
+					>
+						<button
+							type="button"
+							class="block"
+							class:current={i === sel.step}
+							aria-current={i === sel.step ? 'step' : undefined}
+							aria-label="{i + 1}. akkord: {c.numeral}, {c.chord.symbol}"
+							aria-keyshortcuts="Delete Shift+ArrowLeft Shift+ArrowRight"
+							onclick={() => focus(i)}
+							onkeydown={(e) => laneKey(e, i)}
+						>
+							{@render block(c)}
+						</button>
+						<button
+							type="button"
+							class="remove"
+							aria-label="{i + 1}. akkord ({c.chord.symbol}) törlése"
+							onclick={() => remove(i)}
+						>
+							<X size={14} />
+						</button>
+					</li>
+				{:else}
+					<li class="placeholder">
+						Húzd ide a lenti akkordokat, vagy kattints rájuk: a sorrend a progresszió.
+					</li>
+				{/each}
+			</ol>
+		</section>
+
+		<section class="palette-section" aria-labelledby="palette-title">
+			<h2 id="palette-title">A skála fokaira épülő akkordok</h2>
+			<div class="palette">
+				{#each palette as row (row.title)}
+					<div class="palette-row">
+						<h3>{row.title}</h3>
+						<ul class="blocks" aria-label={row.title}>
+							{#each row.chords as c (c.degree)}
+								<li
+									draggable="true"
+									ondragstart={(e) =>
+										dragStart(e, {
+											from: 'palette',
+											item: { degree: c.degree, seventh: row.seventh }
+										})}
+								>
+									<button
+										type="button"
+										class="block"
+										aria-label="{c.numeral}, {c.chord.symbol}: hozzáadás a progresszióhoz"
+										onclick={() => add({ degree: c.degree, seventh: row.seventh })}
+									>
+										<span class="degree">{c.degree}. fok</span>
+										{@render block(c)}
+									</button>
+								</li>
+							{/each}
+						</ul>
+					</div>
+				{/each}
+				<p class="hint">
+					Húzd a blokkokat a progresszió sávba (oda, ahová szeretnéd), vagy kattints rájuk, és a
+					végére kerülnek. A sávban húzással átrendezhetők; billentyűzettel Shift + nyilak
+					mozgatnak, a Delete töröl.
+				</p>
+			</div>
+		</section>
 	</Card>
 
 	<div class="grid">
@@ -324,20 +493,12 @@
 		<Card title="Skála">
 			<div class="scale">
 				<Select label="Skálatípus" groups={scaleGroups} bind:value={sel.scale} />
-				<div class="control">
-					<span aria-hidden="true">Akkordok</span>
-					<SegmentedControl
-						label="Akkordok mérete"
-						options={chordSizeOptions}
-						bind:value={chordSize.value}
-					/>
-				</div>
-				<ol class="degrees" aria-label="A skála fokain épülő akkordok">
-					{#each chords as c (c.degree)}
-						<li class:root={c.degree === 1}>
-							<span class="degree">{c.degree}. fok</span>
-							<span class="note">{c.numeral}</span>
-							<span class="symbol">{c.chord.symbol}</span>
+				<ol class="degrees" aria-label="Skálafokok">
+					{#each degrees as d (d.degree)}
+						<li class:root={d.degree === 1}>
+							<span class="degree">{d.degree}. fok</span>
+							<span class="note">{d.note}</span>
+							<span class="interval">{d.interval}</span>
 						</li>
 					{/each}
 				</ol>
@@ -359,7 +520,7 @@
 		align-items: flex-end;
 		justify-content: space-between;
 		gap: var(--space-4);
-		margin-bottom: var(--space-4);
+		margin-bottom: var(--space-5);
 	}
 
 	.eyebrow {
@@ -391,62 +552,6 @@
 
 	.formula small {
 		font-family: var(--font-ui);
-		font-size: 12px;
-		color: var(--color-text-muted);
-	}
-
-	.tiles {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-		gap: var(--space-2);
-		margin: 0 0 var(--space-4);
-		padding: 0;
-		list-style: none;
-	}
-
-	.tile {
-		display: grid;
-		gap: 2px;
-		width: 100%;
-		padding: var(--space-3);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		background: var(--color-surface-raised);
-		color: var(--color-text);
-		font: inherit;
-		text-align: left;
-		cursor: pointer;
-		transition:
-			background-color var(--duration),
-			border-color var(--duration);
-	}
-
-	.tile:hover {
-		background: var(--color-surface-hover);
-	}
-
-	.tile.current {
-		border-color: var(--color-primary);
-		background: var(--color-primary-soft);
-	}
-
-	.tile-numeral {
-		font-size: 20px;
-		font-weight: 700;
-	}
-
-	.tile.current .tile-numeral {
-		color: var(--color-primary);
-	}
-
-	.tile-symbol {
-		font-family: var(--font-mono);
-		font-size: 14px;
-		font-weight: 600;
-		color: var(--color-text-secondary);
-	}
-
-	.tile-notes {
 		font-size: 12px;
 		color: var(--color-text-muted);
 	}
@@ -522,6 +627,184 @@
 		border-radius: 50%;
 	}
 
+	/* The progression lane */
+	.lane-section {
+		display: grid;
+		gap: var(--space-3);
+		margin-top: var(--space-5);
+	}
+
+	.lane-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+		min-height: 32px;
+	}
+
+	.lane-head h2 {
+		font-size: 15px;
+	}
+
+	.lane {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		min-height: 104px;
+		margin: 0;
+		padding: var(--space-3);
+		border: 1px dashed var(--color-border);
+		border-radius: var(--radius-md);
+		list-style: none;
+		transition: border-color var(--duration);
+	}
+
+	.lane.empty {
+		align-items: center;
+		justify-content: center;
+	}
+
+	.lane:has(.drop-before),
+	.lane.drop-end {
+		border-color: var(--color-focus);
+	}
+
+	.placeholder {
+		font-size: 13px;
+		color: var(--color-text-muted);
+		text-align: center;
+	}
+
+	.lane-item {
+		position: relative;
+		width: 120px;
+		cursor: grab;
+	}
+
+	/* Where a dragged block would land: a bar before the item, or after the last one. */
+	.lane-item.drop-before::before,
+	.lane.drop-end .lane-item:last-child::after {
+		content: '';
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		width: 3px;
+		border-radius: 2px;
+		background: var(--color-focus);
+	}
+
+	.lane-item.drop-before::before {
+		left: calc(-1 * var(--space-2) / 2 - 1.5px);
+	}
+
+	.lane.drop-end .lane-item:last-child::after {
+		right: calc(-1 * var(--space-2) / 2 - 1.5px);
+	}
+
+	.remove {
+		position: absolute;
+		top: 4px;
+		right: 4px;
+		display: grid;
+		place-items: center;
+		width: 24px;
+		height: 24px;
+		padding: 0;
+		border: 0;
+		border-radius: var(--radius-sm);
+		background: transparent;
+		color: var(--color-text-muted);
+		cursor: pointer;
+	}
+
+	.remove:hover {
+		background: var(--color-surface-hover);
+		color: var(--color-text);
+	}
+
+	/* Chord blocks: in the palette and in the lane */
+	.block {
+		display: grid;
+		gap: 2px;
+		width: 100%;
+		padding: var(--space-3);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
+		background: var(--color-surface-raised);
+		color: var(--color-text);
+		font: inherit;
+		text-align: left;
+		cursor: grab;
+		transition:
+			background-color var(--duration),
+			border-color var(--duration);
+	}
+
+	.block:hover {
+		background: var(--color-surface-hover);
+	}
+
+	.block.current {
+		border-color: var(--color-primary);
+		background: var(--color-primary-soft);
+	}
+
+	.block-numeral {
+		font-size: 20px;
+		font-weight: 700;
+	}
+
+	.block.current .block-numeral {
+		color: var(--color-primary);
+	}
+
+	.block-symbol {
+		font-family: var(--font-mono);
+		font-size: 14px;
+		font-weight: 600;
+		color: var(--color-text-secondary);
+	}
+
+	.block-notes {
+		font-size: 12px;
+		color: var(--color-text-muted);
+	}
+
+	.palette-section {
+		display: grid;
+		gap: var(--space-3);
+		margin-top: var(--space-5);
+	}
+
+	.palette-section h2 {
+		font-size: 15px;
+	}
+
+	.palette {
+		display: grid;
+		gap: var(--space-4);
+	}
+
+	.palette-row {
+		display: grid;
+		gap: var(--space-2);
+	}
+
+	.palette-row h3 {
+		font-size: 13px;
+		font-weight: 500;
+		color: var(--color-text-muted);
+	}
+
+	.blocks {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+		gap: var(--space-2);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
 	.transport {
 		display: flex;
 		flex-wrap: wrap;
@@ -549,7 +832,7 @@
 		transition: background-color var(--duration);
 	}
 
-	.icon:hover {
+	.icon:hover:not(:disabled) {
 		background: var(--color-surface-hover);
 	}
 
@@ -570,12 +853,37 @@
 		transition: background-color var(--duration);
 	}
 
-	.primary:hover {
+	.primary:hover:not(:disabled) {
 		background: var(--color-primary-hover);
 	}
 
-	.primary:active {
+	.primary:active:not(:disabled) {
 		background: var(--color-primary-active);
+	}
+
+	.secondary {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		min-height: 32px;
+		padding: var(--space-1) var(--space-3);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
+		background: var(--color-surface-raised);
+		color: var(--color-text);
+		font: inherit;
+		font-size: 13px;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.secondary:hover {
+		background: var(--color-surface-hover);
+	}
+
+	button:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
 	}
 
 	button:focus-visible {
@@ -583,15 +891,7 @@
 		outline-offset: 2px;
 	}
 
-	.filters {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-3) var(--space-6);
-		margin-top: var(--space-4);
-	}
-
 	.hint {
-		margin-top: var(--space-3);
 		font-size: 13px;
 		color: var(--color-text-muted);
 	}
@@ -609,7 +909,7 @@
 
 	.degrees {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
 		gap: var(--space-3);
 		margin: 0;
 		padding: 0;
@@ -632,11 +932,11 @@
 	}
 
 	.note {
-		font-size: 20px;
+		font-size: 22px;
 		font-weight: 700;
 	}
 
-	.symbol {
+	.interval {
 		font-family: var(--font-mono);
 		font-size: 13px;
 		font-weight: 600;
@@ -648,13 +948,20 @@
 		background: var(--color-primary-soft);
 	}
 
-	.degrees .root .note {
+	.degrees .root .note,
+	.degrees .root .interval {
 		color: var(--color-primary);
 	}
 
 	@media (max-width: 900px) {
 		.grid {
 			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+
+	@media (max-width: 480px) {
+		.lane-item {
+			width: calc(50% - var(--space-2) / 2);
 		}
 	}
 </style>

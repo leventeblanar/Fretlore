@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
 	DEFAULT_PROGRESSION_SELECTION,
 	PROGRESSION_SCALES,
+	decodeItems,
+	encodeItems,
+	insertItem,
+	moveItem,
 	parseProgressionSelection,
 	serializeProgressionSelection
 } from './progression-selection';
@@ -9,30 +13,56 @@ import {
 const parse = (q: string) => parseProgressionSelection(new URLSearchParams(q));
 
 describe('progression selection in the URL', () => {
-	it('starts from A harmonic minor with an empty URL', () => {
+	it('starts from A harmonic minor with an empty progression and an empty URL', () => {
 		expect(parse('')).toEqual(DEFAULT_PROGRESSION_SELECTION);
 		expect(serializeProgressionSelection(DEFAULT_PROGRESSION_SELECTION).toString()).toBe('');
 	});
 
 	it('reads and writes every field', () => {
-		const query = 'key=Fs&scale=melodic-minor&chords=7&prog=2-5-1&step=3&region=9&label=name';
+		const query = 'key=Fs&scale=melodic-minor&prog=2.7-5.7-1&step=3&region=9&label=name';
 		const sel = parse(query);
 		expect(sel).toMatchObject({
 			tonicPc: 6,
 			scale: 'melodic minor',
-			sevenths: true,
-			progression: '2-5-1',
+			items: [
+				{ degree: 2, seventh: true },
+				{ degree: 5, seventh: true },
+				{ degree: 1, seventh: false }
+			],
 			step: 2,
 			label: 'name'
 		});
 		expect(serializeProgressionSelection(sel).toString()).toBe(query);
 	});
 
-	it('falls back to the defaults on nonsense, and offers no pentatonics', () => {
-		expect(
-			parse('key=H&scale=minor-pentatonic&chords=3&prog=9-9&step=12&region=2&label=degree')
-		).toEqual(DEFAULT_PROGRESSION_SELECTION);
-		expect(parse('prog=2-5-1&step=4').step).toBe(0);
+	it('skips bad items, and falls back to the defaults on nonsense', () => {
+		expect(decodeItems('1-8-4.5-x-5.7')).toEqual([
+			{ degree: 1, seventh: false },
+			{ degree: 5, seventh: true }
+		]);
+		expect(parse('key=H&scale=minor-pentatonic&prog=9&step=4&region=2&label=degree')).toEqual(
+			DEFAULT_PROGRESSION_SELECTION
+		);
+		expect(parse('prog=1-5&step=3').step).toBe(0);
 		expect(PROGRESSION_SCALES.map((s) => s.id)).not.toContain('major pentatonic');
+	});
+
+	it('round-trips items', () => {
+		const items = decodeItems('1-6.7-4-5.7');
+		expect(encodeItems(items)).toBe('1-6.7-4-5.7');
+	});
+});
+
+describe('moveItem and insertItem', () => {
+	it('moves an item before another, either way', () => {
+		expect(moveItem(['a', 'b', 'c', 'd'], 0, 3)).toEqual(['b', 'c', 'a', 'd']);
+		expect(moveItem(['a', 'b', 'c', 'd'], 3, 1)).toEqual(['a', 'd', 'b', 'c']);
+		expect(moveItem(['a', 'b', 'c'], 0, 3)).toEqual(['b', 'c', 'a']);
+		expect(moveItem(['a', 'b', 'c'], 1, 1)).toEqual(['a', 'b', 'c']);
+	});
+
+	it('inserts at a position or at the end', () => {
+		expect(insertItem(['a', 'b'], 'x', 0)).toEqual(['x', 'a', 'b']);
+		expect(insertItem(['a', 'b'], 'x', 2)).toEqual(['a', 'b', 'x']);
 	});
 });

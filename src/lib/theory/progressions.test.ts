@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { arpeggioPositions } from './arpeggios';
 import { buildChord } from './chords';
-import { PROGRESSIONS, nearestPosition } from './progressions';
+import { nearestPosition } from './progressions';
 import { STANDARD } from './tuning';
 
 describe('nearestPosition', () => {
@@ -25,12 +25,5 @@ describe('nearestPosition', () => {
 		// From the third (0–4) and the fifth (3–7) are both near fret 1.5; 1 is closer to 0.
 		expect(nearestPosition(c, 1, 24)?.minFret).toBe(0);
 		expect(nearestPosition([], 5, 24)).toBeNull();
-	});
-});
-
-describe('PROGRESSIONS', () => {
-	it('uses degrees 1–7 only, with unique ids', () => {
-		expect(new Set(PROGRESSIONS.map((p) => p.id)).size).toBe(PROGRESSIONS.length);
-		for (const p of PROGRESSIONS) for (const d of p.degrees) expect(d >= 1 && d <= 7).toBe(true);
 	});
 });

@@ -145,11 +145,17 @@ test('the arpeggio page walks a position step by step, and keeps it in the URL',
 	await expect(steps.nth(0)).toHaveAccessibleName(/12\. bund/);
 });
 
-test('the progressions page walks every degree of A harmonic minor', async ({ page }) => {
+test('a progression is built from degree blocks, reordered by dragging, and played', async ({
+	page
+}) => {
+	// Tall enough to see the lane and the palette at once: a drag cannot scroll the page here.
+	await page.setViewportSize({ width: 1280, height: 1100 });
 	await page.goto('/progressions');
-	const tiles = page.getByRole('list', { name: 'A progresszió akkordjai' }).getByRole('button');
-	await expect(tiles).toHaveCount(7);
-	await expect(tiles.locator('.tile-numeral')).toHaveText([
+	const heading = page.getByRole('heading', { level: 1 });
+	await expect(heading).toHaveText('A harmonikus moll');
+	const triads = page.getByRole('list', { name: 'Hármashangzatok' }).getByRole('button');
+	const sevenths = page.getByRole('list', { name: 'Négyeshangzatok' }).getByRole('button');
+	await expect(triads.locator('.block-numeral')).toHaveText([
 		'i',
 		'ii°',
 		'III+',
@@ -158,31 +164,53 @@ test('the progressions page walks every degree of A harmonic minor', async ({ pa
 		'VI',
 		'vii°'
 	]);
-	const heading = page.getByRole('heading', { level: 1 });
-	await expect(heading).toHaveText(/i\s+Am/);
+	await expect(sevenths.locator('.block-symbol')).toHaveText([
+		'Am(maj7)',
+		'Bm7b5',
+		'Cmaj7#5',
+		'Dm7',
+		'E7',
+		'Fmaj7',
+		'G#dim7'
+	]);
 
-	// Step through all seven chords and back to the first.
-	const symbols = ['Bdim', 'Caug', 'Dm', 'E', 'F', 'G#dim', 'Am'];
-	for (const symbol of symbols) {
+	// A click adds to the end; every degree can be added and walked through.
+	const lane = page.getByRole('list', { name: 'A progresszió akkordjai' });
+	const items = lane.locator('[data-lane-item] .block');
+	for (let i = 0; i < 7; i++) await triads.nth(i).click();
+	await expect(items).toHaveCount(7);
+	await expect(heading).toContainText('G#dim');
+	for (const symbol of ['Am', 'Bdim', 'Caug', 'Dm', 'E', 'F', 'G#dim']) {
 		await page.getByRole('button', { name: 'Következő akkord' }).click();
 		await expect(heading).toContainText(symbol);
 	}
+	await page.getByRole('button', { name: 'Ürítés' }).click();
+	await expect(items).toHaveCount(0);
 
-	await page.getByRole('group', { name: 'Akkordok mérete' }).getByText('Négyeshangzat').click();
-	await expect(page).toHaveURL(/chords=7/);
-	await expect(tiles.nth(2)).toContainText('Cmaj7#5');
+	// ii7 – V7 – i: built by clicking, then i is dragged to the front.
+	await sevenths.nth(1).click();
+	await sevenths.nth(4).click();
+	await triads.nth(0).click();
+	await expect(page).toHaveURL(/prog=2\.7-5\.7-1&step=3/);
+	await items.nth(2).dragTo(items.nth(0), { targetPosition: { x: 5, y: 40 } });
+	await expect(items.locator('.block-symbol')).toHaveText(['Am', 'Bm7b5', 'E7']);
+	await expect(page).toHaveURL(/prog=1-2\.7-5\.7/);
 
-	await page
-		.getByRole('group', { name: 'Progresszió', exact: true })
-		.getByText('iiø7 – V7 – i(maj7)')
-		.click();
-	await expect(tiles).toHaveCount(3);
-	await tiles.nth(1).click();
-	await expect(page).toHaveURL(/prog=2-5-1&step=2/);
-	await expect(heading).toContainText('E7');
+	// A palette block dragged between two chords lands there.
+	await sevenths.nth(3).dragTo(items.nth(2), { targetPosition: { x: 5, y: 40 } });
+	await expect(items.locator('.block-symbol')).toHaveText(['Am', 'Bm7b5', 'Dm7', 'E7']);
 
-	// Playing moves on through the arpeggio and into the next chord.
+	await page.getByRole('button', { name: '2. akkord (Bm7b5) törlése' }).click();
+	await expect(items.locator('.block-symbol')).toHaveText(['Am', 'Dm7', 'E7']);
+
+	// Playing goes through the arpeggios and on to the next chord.
+	await items.nth(1).click();
+	await expect(heading).toContainText('Dm7');
 	await page.getByRole('button', { name: 'Lejátszás' }).click();
-	await expect(heading).toContainText('Am(maj7)', { timeout: 10_000 });
+	await expect(heading).toContainText('E7', { timeout: 10_000 });
 	await page.getByRole('button', { name: 'Szünet' }).click();
+
+	// The progression comes back from the URL.
+	await page.reload();
+	await expect(items.locator('.block-symbol')).toHaveText(['Am', 'Dm7', 'E7']);
 });
