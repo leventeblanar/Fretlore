@@ -1,0 +1,14 @@
+// Cloudflare Workers config. Cloudflare builds and deploys on every push
+// (build: `pnpm run build`, deploy: `npx wrangler deploy`).
+// The site is fully static, so the Worker only serves the files in build/.
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "fretlore",
+	"compatibility_date": "2026-12-01",
+	"assets": {
+		"directory": "./build",
+		"not_found_handling": "404-page"
+	},
+	"workers_dev": true,
+	"preview_urls": true
+}

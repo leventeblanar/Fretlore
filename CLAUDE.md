@@ -14,7 +14,7 @@ Static, backend-free SvelteKit app that shows scales, chords and arpeggios on a 
 
 All of lint, check, test and build must pass before a commit.
 
-CI (`.github/workflows/ci.yml`) runs on every push; when green it deploys `build/` to Cloudflare Pages (project `fretlore`): `main` is production, other branches get preview URLs. Needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repo secrets.
+CI (`.github/workflows/ci.yml`) runs the checks on every push. Deploys are separate: Cloudflare Workers Builds is connected to the repo and runs `pnpm run build` + `npx wrangler deploy` on every push (`wrangler.jsonc`: static assets from `build/`). `main` is production at https://fretlore.blanar-levente.workers.dev, other branches get preview URLs.
 
 ## Rules
 

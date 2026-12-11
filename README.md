@@ -23,18 +23,9 @@ pnpm dev          # http://localhost:5173
 
 ## Deploy
 
-Minden push után a GitHub Actions lefuttatja az ellenőrzéseket, és ha zöldek, feltölti a buildet a Cloudflare Pagesre (`fretlore` projekt):
+A Cloudflare Workers (`fretlore` alkalmazás) közvetlenül a GitHub repóra van kötve: minden push után maga buildel (`pnpm run build`) és deployol (`npx wrangler deploy`), a beállítás a [wrangler.jsonc](wrangler.jsonc)-ben van.
 
-- `main` → éles oldal (`https://fretlore.pages.dev`, vagy amit a Cloudflare kioszt)
-- bármely más branch → saját preview URL (`https://<branch>.fretlore.pages.dev`)
+- `main` → éles oldal: https://fretlore.blanar-levente.workers.dev
+- bármely más branch → saját preview URL (a Cloudflare dashboardon és a GitHub commit checkjeinél látszik)
 
-A pontos URL a workflow futás összefoglalójában (Summary) látszik.
-
-Kell hozzá két repository secret (GitHub → Settings → Secrets and variables → Actions):
-
-| Secret                  | Honnan                                                                                                |
-| ----------------------- | ----------------------------------------------------------------------------------------------------- |
-| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare dashboard → Workers & Pages, jobb oldalt az Account ID                                     |
-| `CLOUDFLARE_API_TOKEN`  | My Profile → API Tokens → Create Token → Custom token, jogosultság: Account · Cloudflare Pages · Edit |
-
-Secretek nélkül a deploy lépés figyelmeztetéssel kimarad, a CI ettől még zöld.
+A GitHub Actions ([ci.yml](.github/workflows/ci.yml)) ettől függetlenül minden pushnál lefuttatja az ellenőrzéseket.
