@@ -1,0 +1,41 @@
+# Arpeggio-motor: jegyzet a visszavonáshoz
+
+Állapot (2026-12-16): **próbaidőn van.** Elkészült és élesben fut, de nem biztos, hogy marad: a felület egyelőre zavarosnak tűnik. Ez a jegyzet leírja, mi változott, és hogyan lehet egy lépésben visszaállni.
+
+## Mi került be
+
+Három commit a `main`-en:
+
+| Commit    | Mit csinál                                                                                                                                                                                                                       |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bc0258e` | `ARPEGGIO_ENGINE_SPEC.md`: a motor terve (architektúra, keresés, pontozás, validálás, tesztek).                                                                                                                                  |
+| `06ea59e` | A motor: `src/lib/theory/arpeggio/` (minden 3–4 hangú Tonal-akkordtípus; fekvés, CAGED, kompakt, többoktávos és sweep minták balkezes ujjrenddel; nehézségi szint; független validátor; `engine.test.ts`).                       |
+| `1aa3b9b` | Az Arpeggiók oldal a motorra épül: mintatípus-váltó, ujj-feliratok, nehézség, kézméret (`localStorage`: `fretnoesis-hand`), akkordválasztó három csoportban. A kézzel felvett variánsok (szerkesztő, JSON, dev végpont) törölve. |
+
+Érintett fájlok a motoron kívül: `src/routes/arpeggios/+page.svelte`, `src/lib/theory/arpeggios.ts`, `src/lib/theory/chords.ts`, `src/lib/catalog.ts`, `src/lib/state/arpeggio-selection.ts` (+ teszt), `src/lib/state/chord-selection.ts`, `src/lib/i18n/messages.ts`, `src/lib/fretboard/` (`Fretboard.svelte`, `layers/Notes.svelte`, `types.ts`), `vite.config.ts`, `e2e/smoke.e2e.ts`, `CLAUDE.md`.
+
+## Visszavonás
+
+Mindhárom commit visszavonása (a legújabbal kezdve), majd a szokásos ellenőrzés és push:
+
+```sh
+git revert --no-edit 1aa3b9b 06ea59e bc0258e
+git rm ARPEGGIO_ENGINE_NOTE.md && git commit -m "chore: remove arpeggio engine note"
+pnpm lint && pnpm check && pnpm test && pnpm build && pnpm test:e2e
+git push
+```
+
+Ezt egy külön munkakönyvtárban kipróbáltam: ütközés nélkül lefut, és az eredmény pontosan a motor előtti állapot (`39e4692`). Visszajön a régi Arpeggiók oldal, a variánsszerkesztő és az üres `arpeggio-variants.json` is.
+
+Ha a spec maradjon, csak a kód menjen: `git revert --no-edit 1aa3b9b 06ea59e`.
+
+Ha csak a felület zavaró, a motor viszont hasznos: elég az `1aa3b9b`-t visszavonni. Ekkor a régi oldal jön vissza, a motor kód és tesztek maradnak, de nem használja őket semmi (a régi `arpeggioPositions()` is visszaáll).
+
+## Ha később mégis kellene
+
+A git-történetben minden megmarad. A motor állapota az `arpeggio-engine-v1` címkén is elérhető:
+
+```sh
+git show arpeggio-engine-v1:ARPEGGIO_ENGINE_SPEC.md
+git checkout arpeggio-engine-v1 -- src/lib/theory/arpeggio   # csak a motort hozza vissza
+```
