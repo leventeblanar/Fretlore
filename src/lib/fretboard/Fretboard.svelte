@@ -82,6 +82,8 @@
 <div class="scroller" bind:this={scroller}>
 	<svg
 		viewBox="0 0 {g.width} {g.height}"
+		data-fretboard
+		data-frets={g.frets}
 		role="group"
 		aria-label={name ?? `Gitár fogólap, ${g.frets} bund, standard hangolás`}
 	>

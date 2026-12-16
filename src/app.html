@@ -4,6 +4,16 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />
+		<script>
+			// The intro (src/lib/intro/Intro.svelte) plays once per session, never with reduced motion.
+			try {
+				if (
+					!sessionStorage.getItem('fretnoesis-intro') &&
+					!matchMedia('(prefers-reduced-motion: reduce)').matches
+				)
+					document.documentElement.dataset.intro = 'on';
+			} catch {}
+		</script>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">

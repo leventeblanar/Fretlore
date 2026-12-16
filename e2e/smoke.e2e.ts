@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
 
+// The opening animation covers the page for a few seconds: mark it as already seen.
+test.beforeEach(async ({ page }) => {
+	await page.addInitScript(() => sessionStorage.setItem('fretnoesis-intro', 'seen'));
+});
+
 test('the home page redirects to the scales page', async ({ page }) => {
 	await page.goto('/');
 	await expect(page).toHaveURL(/\/scales$/);
@@ -257,4 +262,25 @@ test('changing the tempo while the metronome runs changes the beat', async ({ pa
 			})
 	);
 	expect(interval).toBeLessThan(500);
+});
+
+test.describe('the opening animation', () => {
+	test.beforeEach(async ({ page }) => {
+		await page.addInitScript(() => sessionStorage.removeItem('fretnoesis-intro'));
+	});
+
+	test('plays once, then hands over to the page', async ({ page }) => {
+		await page.goto('/scales');
+		const intro = page.locator('.intro');
+		await expect(intro).toBeVisible();
+		await expect(intro).toHaveCount(0, { timeout: 15_000 });
+		await expect(page.getByRole('group', { name: /Gitár fogólap/ })).toBeVisible();
+	});
+
+	test('a click skips it', async ({ page }) => {
+		await page.goto('/scales');
+		await page.waitForFunction(() => document.querySelector('.intro circle'));
+		await page.mouse.click(10, 10);
+		await expect(page.locator('.intro')).toHaveCount(0, { timeout: 2_000 });
+	});
 });

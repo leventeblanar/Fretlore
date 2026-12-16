@@ -10,13 +10,14 @@
 	import { resolve } from '$app/paths';
 	import { afterNavigate } from '$app/navigation';
 	import AudioLines from '@lucide/svelte/icons/audio-lines';
-	import Guitar from '@lucide/svelte/icons/guitar';
 	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 	import ListOrdered from '@lucide/svelte/icons/list-ordered';
 	import Menu from '@lucide/svelte/icons/menu';
 	import Spline from '@lucide/svelte/icons/spline';
 	import X from '@lucide/svelte/icons/x';
 	import Metronome from '#lib/ui/Metronome.svelte';
+	import LogoMark from '#lib/ui/LogoMark.svelte';
+	import Intro from '#lib/intro/Intro.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -45,12 +46,15 @@
 
 <svelte:window {onkeydown} />
 
+<Intro />
+
 <div class="shell">
 	<aside id="sidebar" class:open={menuOpen} aria-label="Fő navigáció">
 		<div class="brand">
 			<a class="logo" href={resolve('/')}>
-				<Guitar size={22} strokeWidth={1.75} aria-hidden="true" />
-				<span>FretNoesis</span>
+				<LogoMark height={26} />
+				<span class="divider" aria-hidden="true"></span>
+				<span data-logo-name>FretNoesis</span>
 			</a>
 			<button
 				class="icon-button close"
@@ -154,13 +158,17 @@
 		align-items: center;
 		gap: var(--space-2);
 		font-size: 20px;
-		font-weight: 700;
+		font-weight: 500;
+		line-height: 1;
 		letter-spacing: -0.01em;
 		text-decoration: none;
 	}
 
-	.logo :global(svg) {
-		color: var(--color-primary);
+	.divider {
+		width: 1.5px;
+		height: 26px;
+		border-radius: var(--radius-pill);
+		background: var(--color-primary-active);
 	}
 
 	.group-label {
