@@ -1,8 +1,8 @@
-# Fretlore
+# FretNoesis
 
 Skálák, akkordok, fordítások és arpeggiók egy nagy, valósághűen arányos gitár-fretboardon. Böngészőben fut, backend nélkül.
 
-A teljes terv: [FRETLORE_PLAN.md](FRETLORE_PLAN.md).
+A teljes terv: [FRETNOESIS_PLAN.md](FRETNOESIS_PLAN.md).
 
 ## Fejlesztés
 

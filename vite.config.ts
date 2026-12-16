@@ -14,7 +14,7 @@ const VARIANTS_FILE = new URL('./src/lib/data/arpeggio-variants.json', import.me
  */
 function arpeggioVariantsEditor(): Plugin {
 	return {
-		name: 'fretlore-arpeggio-variants-editor',
+		name: 'fretnoesis-arpeggio-variants-editor',
 		apply: 'serve',
 		// The page already holds the list it just saved: a hot update would only remount it and
 		// lose its state. After editing the file by hand, reload the page.
@@ -22,7 +22,7 @@ function arpeggioVariantsEditor(): Plugin {
 			if (file === VARIANTS_FILE.pathname) return [];
 		},
 		configureServer(server) {
-			server.middlewares.use('/__fretlore/arpeggio-variants', (req, res) => {
+			server.middlewares.use('/__fretnoesis/arpeggio-variants', (req, res) => {
 				if (req.method !== 'PUT') {
 					res.statusCode = 405;
 					res.end();

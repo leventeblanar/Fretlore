@@ -158,7 +158,7 @@
 	}
 
 	// Drag and drop: blocks from the palette are copied into the lane, lane items are moved.
-	const DRAG_TYPE = 'application/x-fretlore-chord';
+	const DRAG_TYPE = 'application/x-fretnoesis-chord';
 	type Dragged = { from: 'palette'; item: ProgressionItem } | { from: 'lane'; index: number };
 	let laneEl = $state<HTMLOListElement>();
 	let dropAt = $state<number | null>(null);
@@ -269,7 +269,7 @@
 </script>
 
 <svelte:head>
-	<title>{tonic} {info?.title} · Progressziók · Fretlore</title>
+	<title>{tonic} {info?.title} · Progressziók · FretNoesis</title>
 </svelte:head>
 
 {#snippet block(c: DiatonicChord)}

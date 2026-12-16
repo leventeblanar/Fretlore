@@ -149,7 +149,7 @@
 	async function store(next: ArpeggioVariant[]): Promise<boolean> {
 		saveError = '';
 		try {
-			const res = await fetch('/__fretlore/arpeggio-variants', {
+			const res = await fetch('/__fretnoesis/arpeggio-variants', {
 				method: 'PUT',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify(next)
@@ -251,7 +251,7 @@
 	] as const;
 </script>
 
-<svelte:head><title>{chord.symbol} arpeggio · Fretlore</title></svelte:head>
+<svelte:head><title>{chord.symbol} arpeggio · FretNoesis</title></svelte:head>
 
 <div class="page">
 	<Card variant="panel">

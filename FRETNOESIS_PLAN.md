@@ -1,10 +1,10 @@
-# Fretlore – projektindítás és UI koncepció
+# FretNoesis – projektindítás és UI koncepció
 
-> Ez a dokumentum a Fretlore projekt alapterve. Claude Code-nak: ezt kövesd a projekt felépítésénél, a v0.1 mérföldkővel kezdve (lásd a dokumentum végén).
+> Ez a dokumentum a FretNoesis projekt alapterve. Claude Code-nak: ezt kövesd a projekt felépítésénél, a v0.1 mérföldkővel kezdve (lásd a dokumentum végén).
 
 ## Áttekintés
 
-A Fretlore egy böngészőben futó, backend nélküli webapp. Egy nagy, valósághűen arányos fretboardon mutatja meg a skálákat, akkordokat, fordításokat és arpeggiókat fekvésenként. Az első verzió (v0.1) egyetlen dolgot csinál, de azt szépen: kiválasztasz egy hangnemet és egy skálát, és a board megmutatja az összes hangját.
+A FretNoesis egy böngészőben futó, backend nélküli webapp. Egy nagy, valósághűen arányos fretboardon mutatja meg a skálákat, akkordokat, fordításokat és arpeggiókat fekvésenként. Az első verzió (v0.1) egyetlen dolgot csinál, de azt szépen: kiválasztasz egy hangnemet és egy skálát, és a board megmutatja az összes hangját.
 
 | Modul        | Mit tud                                                                                              | Verzió    |
 | ------------ | ---------------------------------------------------------------------------------------------------- | --------- |
@@ -38,7 +38,7 @@ Hanglejátszáshoz később elég a Web Audio API vagy a Tone.js. Ez a mostani a
 
 ## Projekt inicializálás
 
-A meglévő Fretlore repo gyökerében nagyjából tíz perc alatt áll fel a váz. Lépések sorban:
+A meglévő FretNoesis repo gyökerében nagyjából tíz perc alatt áll fel a váz. Lépések sorban:
 
 1. Projekt létrehozása a repo gyökerébe:
 
@@ -257,7 +257,7 @@ A hangulat olyan, mint egy gitár egy lámpafényes stúdióban: sötét, meleg 
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ Fretlore                    [Skálák]  Akkordok  Arpeggiók  Progressziók   │
+│ FretNoesis                    [Skálák]  Akkordok  Arpeggiók  Progressziók   │
 ├──────────────────────────────────────────────────────────────────────────┤
 │ A · harmonikus moll              /scales?key=A&scale=harmonic-minor&pos=2 │
 │ 1  2  b3  4  5  b6  7                                                     │
@@ -283,7 +283,7 @@ A vázlat a szerkezetet mutatja. A valódi színek a lenti palettából jönnek,
 
 ### Layout
 
-- Fejléc: Fretlore logó balra (Fraunces italic), navigáció jobbra: Skálák · Akkordok · Arpeggiók · Progressziók.
+- Fejléc: FretNoesis logó balra (Fraunces italic), navigáció jobbra: Skálák · Akkordok · Arpeggiók · Progressziók.
 - Hero: nagy cím a kiválasztott hangnemmel és skálával, alatta a képlet (1 2 b3 4 5 b6 7), jobbra a megosztható URL.
 - Középen a fretboard, alatta egysoros jelmagyarázat.
 - Fekvéskártyák: egy sor kártya a bundtartományokkal, a kiválasztott borostyán kerettel. A ← és → billentyűvel is lapozható.

@@ -259,7 +259,7 @@
 	] as const;
 </script>
 
-<svelte:head><title>{chord.symbol} · Akkordok · Fretlore</title></svelte:head>
+<svelte:head><title>{chord.symbol} · Akkordok · FretNoesis</title></svelte:head>
 
 <div class="page">
 	<Card variant="panel">

@@ -50,7 +50,7 @@
 		<div class="brand">
 			<a class="logo" href={resolve('/')}>
 				<Guitar size={22} strokeWidth={1.75} aria-hidden="true" />
-				<span>Fretlore</span>
+				<span>FretNoesis</span>
 			</a>
 			<button
 				class="icon-button close"
@@ -110,7 +110,7 @@
 			>
 				<Menu size={20} strokeWidth={1.75} />
 			</button>
-			<p class="context">{current?.label ?? 'Fretlore'}</p>
+			<p class="context">{current?.label ?? 'FretNoesis'}</p>
 			<Metronome />
 		</header>
 

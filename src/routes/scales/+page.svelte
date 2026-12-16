@@ -112,7 +112,7 @@
 	] as const;
 </script>
 
-<svelte:head><title>{tonic} {info?.title} · Fretlore</title></svelte:head>
+<svelte:head><title>{tonic} {info?.title} · FretNoesis</title></svelte:head>
 
 <div class="page">
 	<Card variant="panel">
