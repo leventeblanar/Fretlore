@@ -230,3 +230,31 @@ test('the metronome starts with space and remembers its settings', async ({ page
 	await expect(page.getByLabel('Tempó (BPM)')).toHaveValue('90');
 	await expect(page.getByLabel('Ütemmutató')).toHaveValue('3');
 });
+
+test('changing the tempo while the metronome runs changes the beat', async ({ page }) => {
+	await page.goto('/scales');
+	await page.getByLabel('Tempó (BPM)').fill('60');
+	await page.getByLabel('Tempó (BPM)').press('Enter');
+	await page.getByRole('button', { name: /Metronóm indítása/ }).click();
+	await page.getByLabel('Tempó (BPM)').fill('240');
+	await page.getByLabel('Tempó (BPM)').press('Enter');
+	// Clicks booked before the change may still land: wait them out, then time three beats.
+	await page.waitForTimeout(1200);
+	const interval = await page.evaluate(
+		() =>
+			new Promise<number>((resolve) => {
+				const dots = document.querySelector('.dots')!;
+				const times: number[] = [];
+				const observer = new MutationObserver(() => {
+					if (!dots.querySelector('span.on')) return;
+					times.push(performance.now());
+					if (times.length === 4) {
+						observer.disconnect();
+						resolve((times[3]! - times[0]!) / 3);
+					}
+				});
+				observer.observe(dots, { subtree: true, attributes: true });
+			})
+	);
+	expect(interval).toBeLessThan(500);
+});

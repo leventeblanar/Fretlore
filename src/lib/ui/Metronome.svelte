@@ -53,9 +53,14 @@
 		}
 	});
 
-	$effect(() => metronome?.setBpm(bpm));
-	$effect(() => metronome?.setBeats(beats));
-	$effect(() => metronome?.setVolume(volume));
+	// Read the settings before touching the metronome: `metronome` is not reactive, so while
+	// it is still null an optional call would skip the reads and the effect would never rerun.
+	$effect(() => {
+		const settings = { bpm, beats, volume };
+		metronome?.setBpm(settings.bpm);
+		metronome?.setBeats(settings.beats);
+		metronome?.setVolume(settings.volume);
+	});
 
 	function toggle() {
 		metronome ??= createMetronome({ bpm, beats, volume }, (beat) => (current = beat));
