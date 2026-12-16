@@ -8,9 +8,9 @@ Apply this design system to all frontend work in this guitar-learning web applic
 
 ## 1. Visual direction
 
-- Near-black, burgundy-tinted app shell and navigation; layered deep plum content surfaces.
-- Warm amber/orange is the primary interaction color, with pale warm white text and muted lavender-gray secondary text.
-- Use subtle atmospheric gradients, especially a dark-plum to muted dusty-mauve progression down larger panels. Maintain readable text throughout.
+- Near-black, neutral (hue-free) app shell and navigation; layered dark grey content surfaces. The palette follows the logo (`docs/logo-reference.webp`): black-grey, warm white, amber.
+- Warm amber/orange is the primary interaction color, with pale warm white text and muted warm-grey secondary text.
+- Use subtle atmospheric gradients, a dark grey to slightly lighter grey progression down larger panels. Maintain readable text throughout.
 - Compact, information-rich dashboard layout; refined rather than corporate, playful or neon.
 - Rounded content cards, restrained borders, minimal shadows, small labels and clear, bold headings.
 - The screenshot's peach-to-lilac outer backdrop is presentation framing: do not make it the default application background. A subdued version may be used for a landing page or optional decorative area only.
@@ -23,18 +23,18 @@ The palette is a practical interpretation of the supplied screenshot, not its or
 ```css
 :root {
 	color-scheme: dark;
-	--color-bg: #140710;
-	--color-sidebar: #180816;
-	--color-header: #120a12;
-	--color-main: #221328;
-	--color-surface: #2a1931;
-	--color-surface-raised: #35263e;
-	--color-surface-hover: #423047;
-	--color-border: #48354b;
-	--color-border-strong: #745a76;
-	--color-text: #f7eef6;
-	--color-text-secondary: #d3c4d2;
-	--color-text-muted: #b9a8ba;
+	--color-bg: #0b0b0c;
+	--color-sidebar: #0f0f10;
+	--color-header: #0d0d0e;
+	--color-main: #161617;
+	--color-surface: #1e1e20;
+	--color-surface-raised: #28282b;
+	--color-surface-hover: #323235;
+	--color-border: #38383c;
+	--color-border-strong: #5c5c61;
+	--color-text: #f4f2ee;
+	--color-text-secondary: #cfccc7;
+	--color-text-muted: #aaa7a2;
 	--color-primary: #f4a437;
 	--color-primary-hover: #ffba59;
 	--color-primary-active: #de8525;
@@ -45,8 +45,8 @@ The palette is a practical interpretation of the supplied screenshot, not its or
 	--color-warning: #ffd784;
 	--color-danger: #ff9aab;
 	--color-info: #9dc5e9;
-	--gradient-panel: linear-gradient(155deg, #28172e 0%, #38243d 70%, #4b394a 100%);
-	--gradient-main: linear-gradient(155deg, #221328 0%, #2a1931 65%, #35263e 100%);
+	--gradient-panel: linear-gradient(155deg, #1b1b1d 0%, #252528 70%, #303033 100%);
+	--gradient-main: linear-gradient(155deg, #161617 0%, #1e1e20 65%, #28282b 100%);
 	--gradient-accent: linear-gradient(110deg, #e78f28 0%, #ffb84d 100%);
 	--radius-sm: 6px;
 	--radius-md: 10px;
@@ -96,9 +96,9 @@ The reference has a narrow left sidebar, compact top toolbar, asymmetric card gr
 
 ## 5. Component rules
 
-- **Cards:** plum surfaces, 10–16px radius, subtle 1px border or tonal separation; restrained shadows. Larger hero/workspace cards may use the panel gradient. No ornamental borders.
+- **Cards:** dark grey surfaces, 10–16px radius, subtle 1px border or tonal separation; restrained shadows. Larger hero/workspace cards may use the panel gradient. No ornamental borders.
 - **Primary buttons:** amber fill, dark text, 8–10px radius, medium/semibold weight; clear hover, pressed, disabled and focus states. Use a single dominant action per region.
-- **Secondary buttons:** raised plum surface or transparent dark background, subtle border, warm-white label. Use ghost buttons for tertiary actions.
+- **Secondary buttons:** raised grey surface or transparent dark background, subtle border, warm-white label. Use ghost buttons for tertiary actions.
 - **Inputs and selects:** dark fill, visible boundaries, 8–10px radius, clear text and placeholder. Amber focus outline with offset. Menus must be opaque enough to remain readable over other content.
 - **Tabs and chips:** compact, muted inactive states; selected state uses an amber tinted background plus readable amber label and/or underline. Never communicate selection by hue alone.
 - **Tables and lists:** compact rows, quiet separators, strong primary text and muted metadata; hovered row subtly lightens. Keep headers readable.
@@ -110,9 +110,9 @@ The reference has a narrow left sidebar, compact top toolbar, asymmetric card gr
 
 The fretboard is the main learning tool. The following extensions are not in the reference image; they adapt its aesthetic to the application.
 
-- Fretboard: dark warm plum or near-black wood-inspired surface, subtle frets and strings, clear nut, visible fret numbers. Avoid photographic wood textures that interfere with legibility.
+- Fretboard: near-black neutral wood-inspired surface, subtle frets and strings, clear nut, visible fret numbers. Avoid photographic wood textures that interfere with legibility.
 - Root / tonic: solid amber marker, dark label, optionally a distinct outline or shape.
-- Other scale/chord tones: muted plum marker with a readable light label and clear outline. Give selected or emphasized notes a lighter outline.
+- Other scale/chord tones: muted grey marker with a readable light label and clear outline. Give selected or emphasized notes a lighter outline.
 - Optional interval distinction: soft teal `#83c8ba` and lavender `#c9a7ea` for additional categories only where useful. Always pair color with interval text or a legend; use consistent semantics across all pages.
 - Out-of-scale notes: dim/hide according to the existing feature, without making interactive controls inaccessible.
 - Markers must stay legible on all strings and fret positions. Support note names and interval labels if the app already supports them. Do not change tuning, fret calculations, chord logic or enharmonic spelling to fit the design.
@@ -138,7 +138,7 @@ The fretboard is the main learning tool. The following extensions are not in the
 
 A UI change is complete when:
 
-- [ ] The dominant palette is near-black/plum with restrained amber highlights, not generic dark gray/blue.
+- [ ] The dominant palette is neutral near-black/grey with restrained amber highlights, no plum or blue tint.
 - [ ] Cards and navigation visually match the reference's warm, layered dashboard character without copying its branding or features.
 - [ ] Fretboard and music theory controls remain the visual and functional priority.
 - [ ] Theme tokens and shared component rules are reused; no conflicting ad-hoc themes.

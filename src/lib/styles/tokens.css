@@ -7,20 +7,20 @@
 	color-scheme: dark;
 
 	/* Shell and surfaces */
-	--color-bg: #140710;
-	--color-sidebar: #180816;
-	--color-header: #120a12;
-	--color-main: #221328;
-	--color-surface: #2a1931;
-	--color-surface-raised: #35263e;
-	--color-surface-hover: #423047;
-	--color-border: #48354b;
-	--color-border-strong: #745a76;
+	--color-bg: #0b0b0c;
+	--color-sidebar: #0f0f10;
+	--color-header: #0d0d0e;
+	--color-main: #161617;
+	--color-surface: #1e1e20;
+	--color-surface-raised: #28282b;
+	--color-surface-hover: #323235;
+	--color-border: #38383c;
+	--color-border-strong: #5c5c61;
 
 	/* Text */
-	--color-text: #f7eef6;
-	--color-text-secondary: #d3c4d2;
-	--color-text-muted: #b9a8ba;
+	--color-text: #f4f2ee;
+	--color-text-secondary: #cfccc7;
+	--color-text-muted: #aaa7a2;
 
 	/* Primary (amber): interaction, selection and the tonic */
 	--color-primary: #f4a437;
@@ -37,19 +37,19 @@
 	--color-info: #9dc5e9;
 
 	/* Gradients: large surfaces and select primary actions only */
-	--gradient-panel: linear-gradient(155deg, #28172e 0%, #38243d 70%, #4b394a 100%);
-	--gradient-main: linear-gradient(155deg, #221328 0%, #2a1931 65%, #35263e 100%);
+	--gradient-panel: linear-gradient(155deg, #1b1b1d 0%, #252528 70%, #303033 100%);
+	--gradient-main: linear-gradient(155deg, #161617 0%, #1e1e20 65%, #28282b 100%);
 	--gradient-accent: linear-gradient(110deg, #e78f28 0%, #ffb84d 100%);
 
-	/* Fretboard: dark plum wood, subtle hardware, clear nut */
-	--board-wood-top: #2c1823;
-	--board-wood-bottom: #1b0d16;
-	--board-edge: #0e060b;
-	--board-fret: #8e7d8b;
-	--board-fret-shine: #c9b9c6;
+	/* Fretboard: near-black neutral wood, subtle hardware, clear nut */
+	--board-wood-top: #232325;
+	--board-wood-bottom: #151516;
+	--board-edge: #080809;
+	--board-fret: #86868b;
+	--board-fret-shine: #c6c6ca;
 	--board-nut: #e9dfd0;
-	--board-inlay: #5d4860;
-	--board-string: #d9cbd5;
+	--board-inlay: #4a4a4f;
+	--board-string: #d8d6d2;
 	--board-string-wound: #b89c7c;
 	--board-string-shadow: rgb(0 0 0 / 45%);
 	--board-label: var(--color-text-muted);
@@ -57,15 +57,15 @@
 	/* Notes and intervals (used from the notes layer on) */
 	--note-root: var(--color-primary);
 	--note-root-label: var(--color-on-primary);
-	--note-tone: #4a3450;
-	--note-tone-outline: #9c84a0;
+	--note-tone: #38383c;
+	--note-tone-outline: #8c8c92;
 	--note-tone-label: var(--color-text);
 	/* Dark label on the colored (root, third, seventh) markers */
 	--note-on-color: var(--color-on-primary);
 	/* Notes outside the active position */
-	--note-out: #2e2530;
-	--note-out-outline: #54465a;
-	--note-out-label: #a8999f;
+	--note-out: #262628;
+	--note-out-outline: #48484d;
+	--note-out-label: #9c9a96;
 	--iv-teal: #83c8ba;
 	--iv-lavender: #c9a7ea;
 
