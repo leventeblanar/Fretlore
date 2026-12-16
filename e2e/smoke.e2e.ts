@@ -214,3 +214,19 @@ test('a progression is built from degree blocks, reordered by dragging, and play
 	await page.reload();
 	await expect(items.locator('.block-symbol')).toHaveText(['Am', 'Dm7', 'E7']);
 });
+
+test('the metronome starts with space and remembers its settings', async ({ page }) => {
+	await page.goto('/scales');
+	const play = page.getByRole('button', { name: /Metronóm indítása/ });
+	await play.click();
+	await expect(page.getByRole('button', { name: /Metronóm megállítása/ })).toBeVisible();
+	await page.locator('body').press(' ');
+	await expect(play).toBeVisible();
+
+	await page.getByLabel('Tempó (BPM)').fill('90');
+	await page.getByLabel('Tempó (BPM)').press('Enter');
+	await page.getByLabel('Ütemmutató').selectOption('3');
+	await page.reload();
+	await expect(page.getByLabel('Tempó (BPM)')).toHaveValue('90');
+	await expect(page.getByLabel('Ütemmutató')).toHaveValue('3');
+});

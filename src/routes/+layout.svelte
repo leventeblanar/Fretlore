@@ -16,6 +16,7 @@
 	import Menu from '@lucide/svelte/icons/menu';
 	import Spline from '@lucide/svelte/icons/spline';
 	import X from '@lucide/svelte/icons/x';
+	import Metronome from '#lib/ui/Metronome.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -110,6 +111,7 @@
 				<Menu size={20} strokeWidth={1.75} />
 			</button>
 			<p class="context">{current?.label ?? 'Fretlore'}</p>
+			<Metronome />
 		</header>
 
 		<main>

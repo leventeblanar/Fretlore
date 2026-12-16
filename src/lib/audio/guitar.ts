@@ -1,27 +1,25 @@
 /**
  * Plays guitar notes in the browser: nylon-string samples (FluidR3_GM, CC BY 3.0),
  * one mp3 per note from E2 (MIDI 40) to E6 (MIDI 88) in static/sounds/guitar.
- * Each note is fetched the first time it is needed. Browsers only start audio after
- * a click or key press, so the first call has to come from one.
+ * Each note is fetched the first time it is needed.
  */
 import { asset } from '$app/paths';
+import { audioContext } from './context.ts';
 
 export const LOWEST = 40;
 export const HIGHEST = 88;
 
-let ctx: AudioContext | null = null;
 let out: GainNode | null = null;
 const buffers = new Map<number, Promise<AudioBuffer | null>>();
 const playing = new Set<AudioBufferSourceNode>();
 
 function context(): { ctx: AudioContext; out: GainNode } {
-	if (!ctx || !out) {
-		ctx = new AudioContext();
+	const ctx = audioContext();
+	if (!out) {
 		out = ctx.createGain();
 		out.gain.value = 0.8;
 		out.connect(ctx.destination);
 	}
-	if (ctx.state === 'suspended') void ctx.resume();
 	return { ctx, out };
 }
 
