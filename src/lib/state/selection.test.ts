@@ -58,7 +58,7 @@ describe('serializeSelection', () => {
 			frets: 22
 		};
 		expect(serializeSelection(sel).toString()).toBe(
-			'key=Fs&scale=major&sys=caged&pos=E&oct=1&label=name&frets=22'
+			'key=Fs&sys=caged&pos=E&oct=1&label=name&frets=22'
 		);
 	});
 

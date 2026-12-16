@@ -173,6 +173,8 @@ test('a progression is built from degree blocks, reordered by dragging, and play
 	await page.setViewportSize({ width: 1280, height: 1100 });
 	await page.goto('/progressions');
 	const heading = page.getByRole('heading', { level: 1 });
+	await expect(heading).toHaveText('C major');
+	await page.goto('/progressions?key=A&scale=harmonic-minor');
 	await expect(heading).toHaveText('A harmonic minor');
 	const triads = page.getByRole('list', { name: 'Triads' }).getByRole('button');
 	const sevenths = page.getByRole('list', { name: 'Four-note chords' }).getByRole('button');

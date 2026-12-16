@@ -25,8 +25,8 @@ export interface Selection {
 }
 
 export const DEFAULT_SELECTION: Readonly<Selection> = {
-	tonicPc: 9,
-	scale: 'harmonic minor',
+	tonicPc: 0,
+	scale: 'major',
 	system: '3nps',
 	position: '',
 	octave: false,

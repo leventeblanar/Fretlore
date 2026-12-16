@@ -13,7 +13,7 @@ import {
 const parse = (q: string) => parseProgressionSelection(new URLSearchParams(q));
 
 describe('progression selection in the URL', () => {
-	it('starts from A harmonic minor with an empty progression and an empty URL', () => {
+	it('starts from C major with an empty progression and an empty URL', () => {
 		expect(parse('')).toEqual(DEFAULT_PROGRESSION_SELECTION);
 		expect(serializeProgressionSelection(DEFAULT_PROGRESSION_SELECTION).toString()).toBe('');
 	});

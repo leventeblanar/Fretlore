@@ -2,7 +2,7 @@
  * What the Progressions page shows, and how it is written to and read from the URL,
  * e.g. /progressions?key=C&scale=major&prog=2.7-5.7-1.7&step=2&region=7
  * A progression item is a scale degree, with ".7" for the seventh chord: "5.7" = V7.
- * Defaults (A harmonic minor, an empty progression, around the 5th fret) are left out.
+ * Defaults (C major, an empty progression, around the 5th fret) are left out.
  */
 import { SCALES } from '../catalog.ts';
 import type { LabelMode } from '../fretboard/types.ts';
@@ -36,8 +36,8 @@ export interface ProgressionSelection {
 }
 
 export const DEFAULT_PROGRESSION_SELECTION: Readonly<ProgressionSelection> = {
-	tonicPc: 9,
-	scale: 'harmonic minor',
+	tonicPc: 0,
+	scale: 'major',
 	items: [],
 	step: 0,
 	region: Math.max(
