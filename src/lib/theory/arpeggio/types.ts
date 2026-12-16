@@ -120,6 +120,8 @@ export interface ArpeggioPattern {
 	down: Fingering;
 	minFret: number;
 	maxFret: number;
+	/** The frets a window family's hand position is built on (CAGED, position); absent otherwise. */
+	window?: [number, number];
 	difficulty: Difficulty;
 	profile: ProfileId;
 	/** Machine codes: 'truncated', 'stretch', 'roll', 'open-string', 'shift'. */

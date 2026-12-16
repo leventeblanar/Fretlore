@@ -14,28 +14,37 @@ describe('arpeggio selection in the URL', () => {
 	});
 
 	it('reads and writes every field', () => {
-		const query = 'root=Fs&q=m7&pos=3&oct=1&alt=2&label=name';
+		const query = 'root=Fs&q=m7&fam=sweep&pos=sweep-s3-3-i1&oct=1&label=finger';
 		const sel = parse(query);
 		expect(sel).toEqual({
 			rootPc: 6,
 			quality: 'm7',
-			position: '3',
+			family: 'sweep',
+			position: 'sweep-s3-3-i1',
 			octave: true,
-			variant: '2',
-			label: 'name'
+			label: 'finger'
 		});
 		expect(serializeArpeggioSelection(sel).toString()).toBe(query);
 	});
 
+	it('accepts the extra Tonal chord types', () => {
+		const sel = parse('q=7%235sus4');
+		expect(sel.quality).toBe('7#5sus4');
+		expect(serializeArpeggioSelection(sel).toString()).toBe('q=7%235sus4');
+	});
+
+	it('still reads the old position links', () => {
+		expect(parse('pos=3')).toMatchObject({ family: 'position', position: '3' });
+	});
+
 	it('writes the whole neck as pos=all, without an octave', () => {
-		const sel = parse('pos=all&oct=1&alt=1');
-		expect(sel.variant).toBe('');
+		const sel = parse('pos=all&oct=1');
 		expect(sel.position).toBe('');
 		expect(serializeArpeggioSelection(sel).toString()).toBe('pos=all');
 	});
 
 	it('falls back to the defaults on nonsense', () => {
-		expect(parse('root=H&q=lol&pos=9&oct=2&alt=x&label=degree')).toEqual(
+		expect(parse('root=H&q=lol&fam=box&pos=<x>&oct=2&label=degree')).toEqual(
 			DEFAULT_ARPEGGIO_SELECTION
 		);
 	});

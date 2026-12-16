@@ -15,12 +15,24 @@
 		outText: string | undefined;
 		describeAs: 'scale' | 'chord';
 		onhover: (pc: number | null) => void;
-		/** When set, every note is a button that calls it (the arpeggio variant editor). */
+		/** When set, every note is a button that calls it. */
 		onselect?: ((n: BoardNote) => void) | undefined;
+		/** Finger per note ('string-fret' → 0–4) for the 'finger' label. */
+		fingers?: ReadonlyMap<string, number> | undefined;
 	}
 
-	let { g, notes, label, highlight, inPosition, outText, describeAs, onhover, onselect }: Props =
-		$props();
+	let {
+		g,
+		notes,
+		label,
+		highlight,
+		inPosition,
+		outText,
+		describeAs,
+		onhover,
+		onselect,
+		fingers
+	}: Props = $props();
 
 	function onkeydown(e: KeyboardEvent, n: BoardNote) {
 		if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -36,6 +48,10 @@
 		if (label === 'name') return n.name;
 		if (label === 'interval') return n.interval;
 		if (label === 'degree') return String(n.degree);
+		if (label === 'finger') {
+			const finger = fingers?.get(`${n.string}-${n.fret}`);
+			return finger === undefined ? '' : String(finger);
+		}
 		return '';
 	}
 

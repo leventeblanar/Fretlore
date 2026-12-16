@@ -1,6 +1,6 @@
 # Arpeggio Engine Specification
 
-Status: **proposal, not implemented yet.** This document describes a deterministic, tuning-independent engine that generates playable arpeggio fingerings for FretNoesis. It replaces the current `arpeggioPositions()` heuristic (`src/lib/theory/arpeggios.ts`) once it is implemented and accepted.
+Status: **implemented** (`src/lib/theory/arpeggio/`). This document describes the deterministic, tuning-independent engine that generates playable arpeggio fingerings for FretNoesis. It replaced the earlier `arpeggioPositions()` heuristic; section 2 describes the code as it was before the engine.
 
 ## 1. Goals and non-goals
 
@@ -56,7 +56,7 @@ Constraints from `CLAUDE.md` that shape the design:
   - A **position** is the set of notes reachable without moving the index finger more than one fret from its place. Position-based fingerings are the primary learning unit because a position forms a visual shape.
   - The five **CAGED** shapes (C, A, G, E, D) each give one position; together they cover the neck and repeat every 12 frets. Each shape is placed by its root. The D shape overlaps the E and C shapes almost completely.
   - Symmetrical structures (diminished seventh, augmented triad) repeat within the octave, so they have fewer distinct shapes.
-- gtr.institute (A maj7 page): organises fingerings into **five CAGED positions** (5-fret windows), **compact one-octave shapes by starting string**, **shapes with a shift**, **two-octave shapes**, **3-string sweeps in root position and both inversions**, 5- and 6-string sweeps, and **across-the-neck** 3-octave shapes. Each has a difficulty level (Elementary to Expert), roughly growing with span, shifts and range. Sweeps of a seventh chord use only the triad tones there; this engine keeps all chord tones by default and offers a triad-only sweep as an option (§6.5).
+- gtr.institute (A maj7 page): organises fingerings into **five CAGED positions** (5-fret windows), **compact one-octave shapes by starting string**, **shapes with a shift**, **two-octave shapes**, **3-string sweeps in root position and both inversions**, 5- and 6-string sweeps, and **across-the-neck** 3-octave shapes. Each has a difficulty level (Elementary to Expert), roughly growing with span, shifts and range. Sweeps of a seventh chord use only the triad tones there; this engine sweeps every chord tone (a triad-only option is possible later).
 - jazz-guitar-licks.com: arpeggio families (triads; maj7, m7, 7, m7b5, dim7, aug7, maj7#5, mMaj7, 6, m6, 7sus4) and their formulas. This confirms the chord coverage.
 - guitarscale.org: whole-neck note maps per chord type. This is exactly the "note map" layer of §3, which this engine must **not** treat as a fingering.
 
@@ -208,206 +208,175 @@ The instrument is validated: at least 3 strings, every open string a valid Tonal
 
 ## 6. Generation
 
-All families share one core: **target sequence → candidate locations → constrained dynamic programming over (location, finger, hand) → top-K distinct results → validation**.
+All families share one core: **target sequence → candidate locations → constrained dynamic programming over (location, finger, hand) → best distinct results → validation**. Code: `search.ts` (core) and `families.ts`.
 
 ### 6.0 Core: joint path and fingering search
 
-**Target sequence.** Given a start pitch (a MIDI number holding the inversion's tone) and a length, the target sequence is the list of MIDI pitches of consecutive chord tones (ascending). Its length is `octaves × k + 1` (ending on the starting tone an octave or more higher), or for window families the run of chord-tone pitches available in the window.
+**Target sequence.** Given a start pitch (a MIDI number holding the inversion's tone) and a length, the target sequence is the list of MIDI pitches of consecutive chord tones (ascending). Its length is `octaves × k + 1` (ending on the starting tone a whole number of octaves higher), or for window families the run of chord-tone pitches available in the window.
 
 **Candidates.** For each target pitch, the candidate locations are every string `s` with `0 ≤ pitch − openMidi[s] ≤ frets`, filtered by the family's window or string constraints. This is where the note map is used.
 
-**Search state.** `(k, string, finger, hand)`: note _k_ of the target sequence is played on `string` with `finger`, and the index finger sits on fret `hand`. A fretted note at fret _f_ with finger _i_ is **in position** if `f = hand + i − 1`, a **low stretch** if `i = 1` and `f = hand − 1`, a **high stretch** if `i = 4` and `f = hand + 4` (or `i = 3`, `f = hand + 3` under the "three-finger" profile). Any other combination is not a legal state. An open string (fret 0) has finger 0 and leaves `hand` unchanged.
+**Search state.** `(string, fret, finger, hand, low, high, shifts, notesOnString)`. Note _k_ is played on `string` with `finger` while the index finger sits on fret `hand`. A fretted note at fret _f_ with finger _i_ is **in position** if `f = hand + i − 1`, a **low stretch** if `i = 1` and `hand − stretch ≤ f < hand`, a **high stretch** if `i = 4` and `hand + 3 < f ≤ hand + 3 + stretch` (`stretch` comes from the hand profile, §7.4). Any other combination is not a legal state. `low`/`high` record the largest stretch used in the current hand position, so the frets the hand covers are `hand − low … hand + 3 + high`; they reset on a shift. An open string (fret 0) has finger 0 and leaves the hand where it is.
 
 **Transitions** go from note _k_ to note _k+1_. Hard rules make a transition illegal:
 
-- H1: ascending pitch must not move to a lower string in `pitchOrder` (descending paths mirror this). Equal string is allowed (two or more notes per string).
-- H2: on the same string, ascending pitch needs a higher finger in the same hand position (or a shift).
-- H3: the same finger on a different fret is only legal as a **slide/shift** on the same string, or as a **jump shift** across strings (expensive, multi-octave family only).
-- H4: the same finger on the same fret on an adjacent string is a **roll**. It is legal only when the strings are adjacent in pitch order; never across a skipped string.
-- H5: two notes on the same string with the same hand position cannot have fingers in reverse order to their frets.
-- H6: the hand never leaves `[1, frets − 3]` (it may sit at fret 1 while open strings are used).
-- H7: the family's window, shift budget and string set (below).
+- H1: ascending pitch must not move to a lower string in `pitchOrder` (descending paths mirror this). Equal string is allowed.
+- H2: on the same string within one hand position, fingers follow the frets (higher fret → higher finger).
+- H3: the same finger on two different frets in one hand position is illegal; across a shift it is a **guide-finger slide** (same string) or a **jump shift** (other string, multi-octave family only).
+- H4: the same finger on the same fret on another string is a **roll** when the strings are adjacent in pitch order. Across a skipped string it is only legal for the index finger (a partial barre, expensive).
+- H5: the hand covers at most `maxHandFrets` frets and `maxSpanMm` millimetres (§7.4).
+- H6: a shift moves the hand in the direction of the run (up on ascending paths, down on descending ones), at most `maxShift` frets, and the family's shift budget is never exceeded.
+- H7: the family's window and string set (below).
 
-Soft rules carry the costs in §7. The DP minimises total cost. It is small (≤ ~25 notes × ≤ 10 strings × 5 fingers × ≤ 36 hand positions), so an exact DP over all states is used, not a heuristic beam.
+Soft rules carry the costs in §7. The DP keeps only reachable states (a `Map` keyed by a packed integer), so it is exact and small: about 30 ms for all families of one chord on a 24-fret guitar.
 
-**Top-K and diversity.** The DP keeps the _K_ best predecessors per state (K-best Viterbi). Results are then deduplicated by path (string sequence + frets): different fingerings of the same path are alternatives of one pattern, not separate patterns. Each family returns at most `limit` paths (default 3 per family slot).
+**Best results.** Each state keeps its `keep` best entries (3 for window families, 1 for the octave families, where only the single best route per slot is wanted). The cheapest final entries are unwound, ranked, and deduplicated by path (string + fret sequence): different fingerings of one path are not separate patterns.
 
-**Determinism.** States are enumerated in a fixed order (k, then string index, then finger, then hand). Costs are integers (weights are scaled by 10, so no floating-point ties). Equal costs are broken lexicographically by: fewer shifts → smaller maximum fret span → lower mean fret → string sequence (lexicographic) → finger sequence (lexicographic).
+**Determinism.** Costs are integers. The final ranking breaks equal costs by: fewer shifts → smaller fret span → lower total of frets → string sequence (lexicographic) → finger sequence (lexicographic). Candidates are enumerated in a fixed order. The same request always gives deep-equal output (tested, plus a snapshot).
 
 ### 6.1 CAGED family
 
-**Applicability.** CAGED shapes are defined by open-chord shapes in standard tuning, so they only exist when the six strings (or the top six of a 7/8-string instrument) have the standard intervals 5-5-5-4-5 (`standardLike`). This includes E standard, Eb standard, D standard and the top six strings of B-standard 7-string. For any other tuning the CAGED family returns nothing and the UI hides it.
+**Applicability.** CAGED shapes are defined by open-chord shapes in standard tuning, so they only exist on six consecutive strings tuned 5-5-5-4-5 semitones apart (`standardBase`). This includes E standard, Eb standard, D standard and the top six strings of B-standard 7-string or 8-string guitars. For any other tuning the family reports `tuning-not-standard` and the UI hides it.
 
-**Anchors.** Each shape is defined by where the root of the major chord sits and which finger plays it:
+**Windows.** As in `caged.ts`, each shape is a 4-fret window placed relative to the fret of the chord root on the lowest standard string (the E shape's root):
 
-| Shape | Root string (0 = low E) | Root finger | Hand (index fret) |
-| ----- | ----------------------- | ----------- | ----------------- |
-| C     | 1 (A)                   | 4           | rootFret − 3      |
-| A     | 1 (A)                   | 1           | rootFret          |
-| G     | 0 (E)                   | 4           | rootFret − 3      |
-| E     | 0 (E)                   | 2           | rootFret − 1      |
-| D     | 2 (D)                   | 1           | rootFret          |
+| Shape | Window start (from the E-shape root fret) |
+| ----- | ----------------------------------------- |
+| C     | +4                                        |
+| A     | +6                                        |
+| G     | +9                                        |
+| E     | −1                                        |
+| D     | +1                                        |
 
-The anchors only fix the **hand position** (the window). They do not fix the notes. For non-major chords the root stays the anchor and the other tones land wherever they land in that window: this is how the minor, dominant and diminished CAGED arpeggios relate to the major ones. Windows are `hand − 1 … hand + 4` (one-fret stretch either side allowed, each use costs and is flagged). Like `caged.ts`, each shape is placed at the lowest location on the neck where the whole window fits (never cut off at the nut, `hand ≥ 1` unless the shape is open-position at hand 0 with open strings), and the octave-up copy is offered when `hand + 12 + 4 ≤ frets`.
+The start is taken modulo 12, so every shape sits in the lowest place on the neck (an open-position shape uses open strings). For C major: C 0–3, A 2–5, G 5–8, E 7–10, D 9–12. The windows only fix the hand position, not the notes: for non-major chords the root stays the anchor and the other tones land wherever they fall, which is how minor, dominant and diminished CAGED arpeggios relate to the major ones.
 
-**Notes.** The target sequence is **every chord-tone pitch reachable in the window, from the lowest to the highest, without gaps** (P2 holds across the whole run). If a chord-tone pitch between the lowest and highest is unreachable in the window, the run is cut at the gap and the longer contiguous part is kept (warning `truncated`). Each pitch gets exactly one location (the DP chooses, for example between the G-string fret 4 and B-string fret 0 copies of the same B).
-
-CAGED patterns run from the lowest available chord tone, not from the root, so `inversion` is the tone the run starts on.
+**Notes.** The target is **every chord-tone pitch in the 4-fret core window, as one run without gaps** (P2). A missing chord tone inside the run may be filled from one fret outside the window (a stretch). If a gap remains, the longest gap-free part is kept (warning `truncated`). Each pitch gets exactly one location; the DP chooses between duplicates such as the G-string fret 4 and B-string fret 0 copies of one B. `inversion` is the tone the run starts on.
 
 ### 6.2 Position family (tuning-generic windows)
 
-The generic counterpart of CAGED, which also replaces today's `arpeggioPositions()`: one window per chord tone, starting where that tone falls on the lowest string (first octave), 5 frets wide (4 + one stretch). It uses the same "full contiguous run inside the window" target as CAGED, so it works for any tuning and string count. The ids `'1'…'4'` and `PositionName { kind: 'from' }` stay unchanged, so existing URLs remain valid.
+The generic counterpart of CAGED, and what `arpeggioPositions()` now returns: one window per chord tone, starting where that tone falls on the lowest-pitched string (frets 0–11), 5 frets wide, with the same gap-free run target. It works for any tuning and string count. The ids `'1'…'4'` and `PositionName { kind: 'from' }` are unchanged, so old URLs keep working.
 
 ### 6.3 Compact family (one position, by start string)
 
-For each **start string** `s` (in pitch order, as long as enough strings remain above it), each **inversion** `j` and `octaves ∈ {1, 2}`:
+For each **start string**, each **distinct inversion** and `octaves ∈ {1, 2}`:
 
-- start pitch = the lowest occurrence of tone `j` on string `s` with fret ≥ 1 (and the octave-up copy if it fits),
-- target = `octaves × k + 1` consecutive chord tones,
-- constraint: **no shift**, so all fretted notes lie inside `hand − 1 … hand + 4`.
+- start pitch = the lowest place (fret ≥ 0) of the inversion's tone on the start string; if no fingering fits there, an octave higher;
+- target = `octaves × k + 1` consecutive chord tones, the first one fixed on the start string, the rest on that string or higher ones;
+- constraint: **no shift**.
 
-A two-octave compact pattern is only possible where the instrument has enough strings and frets inside a single hand position. When the DP finds nothing, the combination is reported as unavailable (`reason: 'no-compact-fit'`) rather than produced with a forced stretch.
+When nothing fits (too few strings above, or the shape needs more reach than the hand profile allows), the slot is reported as `no-compact-fit` instead of being forced.
 
 ### 6.4 Multi-octave family (with shifts)
 
-For each start string, inversion and `octaves ∈ {2, 3}` (3 only when the range allows it):
-
-- target = `octaves × k + 1` consecutive chord tones from the start pitch,
-- shift budget: at most `octaves` shifts (default), each at most 7 frets,
-- preferred shift mechanics: a **guide-finger slide** on the same string (finger 1 sliding up on an ascending run, finger 4 or 3 sliding down on a descending one), or a position change while crossing to a new string with the arriving finger being 1 (ascending).
-
-These are the "shapes with a shift" and "across the neck" patterns. The engine also returns the **diagonal** variant (one shift per octave, the hand climbing the neck) and the **box** variant (as few shifts as possible) when both exist, because they are both standard approaches. They differ in path, so they are distinct patterns.
+For each start string, distinct inversion and `octaves ∈ {2, 3}`: the same target as the compact family, with up to `octaves` shifts and jump shifts allowed. Guide-finger slides are the cheapest shift (§7.2), so routes climb the neck with slides where they can. A two-octave route that needs no shift is the compact pattern again and is dropped (`same-as-compact`).
 
 ### 6.5 Sweep family
 
-A sweep plays **one note per string over consecutive strings** (in pitch order), so that one pick motion crosses them in one direction.
+A sweep plays **one note per string over consecutive strings** (in pitch order), so that one pick motion crosses them.
 
-- Strings: a run `s … s + n − 1` with `n ∈ {3, 4, 5, 6}` (bounded by the string count), where pitch order equals physical order.
-- Exceptions: the **top string** may carry 2 notes (or 3 for a 4-note chord across 6 strings) to reach the next octave tone with a hammer-on / pull-off, and the **bottom string** may carry 2 notes. These are the only multi-note strings.
-- The next tone on string _s+1_ is forced: the next chord-tone pitch above the previous note, at fret `pitch − openMidi[s+1]`. So the shape follows from (start string, start tone) and the DP only assigns fingers and rolls.
-- Span limit: 5 frets (4 + stretch); rolls (same fret on adjacent strings with one finger) are cheap here, unlike in other families.
-- Default: every chord tone. Option `sweepTriadOnly` (default off) sweeps a four-note chord's triad only, as some teaching material does.
-- Inversions: 3-string sweeps in every inversion (root, 1st, 2nd for triads; plus 3rd for four-note chords), 5- and 6-string sweeps from every start tone that fits.
-- Stroke hint: `up` paths carry `stroke: 'down'` per note, `down` paths carry `stroke: 'up'`, with hammer/pull marked on the extra top/bottom string notes.
+- Strings: every run of `n ∈ {3 … 6}` consecutive strings (bounded by the string count) where physical order equals pitch order.
+- The note on the next string is forced: the next chord tone above the previous note. If it would fall below the nut, the **bottom string** takes a second note instead.
+- **Finishing notes:** one more note on the top string (two for a four-note chord over six strings) when it ends the sweep on its starting tone, and only if it costs at most 12 more than stopping without it (no extra stretch).
+- No shift, rolls are cheap (5) and consecutive notes on one string are marked hammer-on (up) / pull-off (down).
+- Every distinct inversion; the lowest placement that fits, else an octave higher.
 
 ### 6.6 Descending sequences
 
-The descending pattern uses **the same path reversed** (same notes and locations), so a pattern looks identical in both directions, as students expect. Its fingering is **recomputed** by the DP with descending rules (shift guides become fingers 4/3 sliding down, pull-offs instead of hammer-ons), because the best descending fingering of a multi-octave path is often different. If a family has a natural descending path that differs from the reversed one (multi-octave diagonal shapes shift at different places going down), it is generated as an explicit `down` path, and `ArpeggioPattern.down.notes` may then differ from the reversed `up.notes`. The validator checks P1–P5 for both directions separately.
+The descending fingering uses **the same notes reversed** (decided), so a pattern looks identical in both directions. Its fingering is **searched again** with descending rules: shifts go down the neck, slides go downwards, the extra sweep notes become pull-offs. The validator checks P1–P5 for both directions and that the descending notes are the ascending ones reversed. Playback is `[...up.notes, ...down.notes.slice(1)]` (`walkRoute()` in `arpeggios.ts`).
 
-`upAndDown()` (playback, `arpeggios.ts`) becomes `[...up.notes, ...down.notes.slice(1)]`.
+`shiftPattern(p, 12)` moves a pattern up an octave and fingers it again, because open strings become fretted notes (used by the page's "where on the neck" switch).
 
 ## 7. Scoring
 
-All weights live in one exported object `ERGONOMICS` so tests and tuning profiles can change them. Weights are integers (tenths), which keeps sums exact and ties deterministic.
+All weights live in `ERGONOMICS` (`ergonomics.ts`). They are integers, which keeps sums exact and ties deterministic.
 
 ### 7.1 Note costs
 
-| Feature                                                          | Cost |
-| ---------------------------------------------------------------- | ---- |
-| In-position fretted note, fingers 1–3                            | 0    |
-| In-position note with finger 4                                   | 3    |
-| Low stretch (finger 1 one fret below the position)               | 15   |
-| High stretch (finger 4 one fret above)                           | 15   |
-| Open string inside a fretted pattern (allowed if `allowOpen`)    | 5    |
-| Fret above 15 (small frets, crowded hand), per fret              | 1    |
-| Hand position below 3 with span > 3 (wide frets), per extra fret | 5    |
+| Feature                                                         | Cost                     |
+| --------------------------------------------------------------- | ------------------------ |
+| In-position fretted note, fingers 1–3                           | 0                        |
+| Note played by the pinky                                        | 3                        |
+| Stretch (index below or pinky above the position), per fret     | 15                       |
+| Open string                                                     | 5                        |
+| Fret above 15, per fret                                         | 1                        |
+| Hand position wider than the profile's comfortable span, per mm | 1 (added when it widens) |
 
 ### 7.2 Transition costs
 
-| Feature                                                            | Cost                        |
-| ------------------------------------------------------------------ | --------------------------- |
-| Same string, next finger, no shift                                 | 0                           |
-| Adjacent string (pitch order)                                      | 2                           |
-| Skipped string (forbidden in sweeps and compact patterns)          | 30 per skipped string       |
-| Roll (same finger, same fret, adjacent string), sweep family       | 5                           |
-| Roll, other families                                               | 25                          |
-| Same finger on consecutive notes, different string, different fret | illegal (except jump shift) |
-| Guide-finger slide shift                                           | 20 + 5 × distance           |
-| Shift on a string crossing                                         | 35 + 8 × distance           |
-| Jump shift (same finger, new string, new fret), multi-octave only  | 60 + 10 × distance          |
-| Three or more notes on one string (outside sweeps)                 | 10 per extra note           |
+| Feature                                                   | Cost                  |
+| --------------------------------------------------------- | --------------------- |
+| Same string, next finger, no shift                        | 0                     |
+| Adjacent string (pitch order)                             | 2                     |
+| Skipped string                                            | 30 per skipped string |
+| Roll in a sweep                                           | 5                     |
+| Roll elsewhere                                            | 12                    |
+| Index barre over a skipped string                         | 40                    |
+| Guide-finger slide shift                                  | 20 + 5 × distance     |
+| Shift with another finger (same or other string)          | 35 + 8 × distance     |
+| Jump shift (same finger, new string, new fret)            | 60 + 10 × distance    |
+| Shift right after an open string                          | 10 + 3 × distance     |
+| Each note beyond the second on one string (not in sweeps) | 10                    |
 
-### 7.3 Pattern-level costs
+### 7.3 Physical span
 
-| Feature                                      | Cost             |
-| -------------------------------------------- | ---------------- |
-| Fret span (max − min fretted) above 3        | 10 per fret      |
-| Physical span above the profile limit (§7.4) | 2 per millimetre |
+Fret distance from the nut: `d(f) = L × (1 − 2^(−f/12))`. A hand position covering frets `a … b` spans `d(b) − d(a − 1)` millimetres. On a 648 mm scale frets 1–4 measure about 134 mm and frets 12–15 about 71 mm, so the same shape costs more near the nut than at the 12th fret.
 
-### 7.4 Physical span
+### 7.4 Hand profiles (user-selectable)
 
-Fret distance from the nut: `d(f) = L × (1 − 2^(−f/12))`. The physical span of a hand position is `d(maxFret) − d(minFret − 1)` (from the fret wire behind the lowest note to the one under the highest note). The default profile allows 115 mm (on a 648 mm scale, frets 1–4 are about 126 mm wide and frets 12–16 about 68 mm), so the same 5-fret shape is penalised at the nut but not at the 12th fret. Profiles:
+The page offers three hand sizes and remembers the choice in `localStorage` (`fretnoesis-hand`):
 
-| Profile    | Max fret span | Max physical span | Max shift | Rolls |
-| ---------- | ------------- | ----------------- | --------- | ----- |
-| `small`    | 4             | 95 mm             | 5         | yes   |
-| `standard` | 5             | 115 mm            | 7         | yes   |
-| `large`    | 6             | 135 mm            | 9         | yes   |
+| Profile    | Stretch | Max frets covered | Max span | Comfortable span | Max shift |
+| ---------- | ------- | ----------------- | -------- | ---------------- | --------- |
+| `small`    | 1       | 5                 | 140 mm   | 110 mm           | 5         |
+| `standard` | 1       | 6                 | 165 mm   | 125 mm           | 7         |
+| `large`    | 2       | 7                 | 190 mm   | 140 mm           | 9         |
 
 ## 8. Difficulty classification
 
-Difficulty is derived from **features** (stored on the pattern, so the UI can explain the rating), not from the raw cost:
+Difficulty is derived from **features** stored on the pattern (`difficulty.features`), so the UI can explain the rating:
 
-```ts
-interface Difficulty {
-	level: 1 | 2 | 3 | 4 | 5; // beginner, elementary, intermediate, advanced, expert
-	features: {
-		notes: number;
-		fretSpan: number;
-		physicalSpanMm: number;
-		stretches: number;
-		shifts: number;
-		maxShift: number;
-		rolls: number;
-		stringSkips: number;
-		pinkyNotes: number;
-		openStrings: number;
-		octaves: number;
-	};
-}
-```
+`notes, fretSpan, handFrets, physicalSpanMm, stretches, shifts, maxShift, rolls, stringSkips, pinkyNotes, openStrings, octaves, sweepStrings`
 
-Rule (the first matching row, from the top):
+Rule (the first matching row, from the top). Octave counts only rate the compact and multi-octave families; a window family's range comes from the window, not from the player.
 
-| Level          | Condition                                                                                               |
-| -------------- | ------------------------------------------------------------------------------------------------------- |
-| 5 expert       | octaves ≥ 3, or shifts ≥ 3, or maxShift ≥ 7, or physical span over the profile limit                    |
-| 4 advanced     | shifts ≥ 1 with octaves ≥ 2, or a sweep over ≥ 5 strings, or stretches ≥ 2, or rolls ≥ 2 outside sweeps |
-| 3 intermediate | octaves = 2 with no shift, or stretches = 1, or a sweep over 3–4 strings, or rolls = 1, or fretSpan = 5 |
-| 2 elementary   | one octave, fretSpan ≤ 4, no stretch, pinky used                                                        |
-| 1 beginner     | one octave, fretSpan ≤ 3, no stretch, no roll, no shift                                                 |
+| Level          | Condition                                                                                                               |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| 5 expert       | octaves ≥ 3, or shifts ≥ 3, or a shift ≥ 7 frets, or the span is over the profile limit                                 |
+| 4 advanced     | a shift in a two-octave pattern, or a sweep over ≥ 5 strings, or ≥ 2 stretches, or ≥ 4 rolls (not sweeps), or ≥ 2 skips |
+| 3 intermediate | two octaves, or any shift, or one stretch, or any sweep, or ≥ 3 rolls, or a fret span ≥ 5, or one string skip           |
+| 2 elementary   | the pinky is used, or a fret span of 4, or 1–2 rolls                                                                    |
+| 1 beginner     | everything else                                                                                                         |
 
-The thresholds are a starting point. The test suite pins the level of a set of well-known shapes (§10.3), so a threshold change that reclassifies them shows up as a test failure.
+The golden tests pin the level of well-known shapes (§10.3): a threshold change that reclassifies them fails the build.
 
 ## 9. Validation
 
-`validatePattern(pattern, chord, instrument, profile): Violation[]` is independent of the generator: it recomputes everything from the raw string/fret data and Tonal, without trusting any field the generator filled in. The generator calls it on every pattern and throws in development or tests (and silently drops the pattern in production) if it is not empty.
+`validatePattern(pattern, instrument): Violation[]` is independent of the generator: it recomputes everything from the raw string/fret data, the tuning and Tonal, without trusting any field the generator filled in (the hand profile comes from `pattern.profile`). The generator calls it on every pattern and throws under Vitest (and drops the pattern in the app) if it is not empty.
 
-| Code              | Check                                                                                                    |
-| ----------------- | -------------------------------------------------------------------------------------------------------- |
-| `bad-string`      | `0 ≤ string < tuning.strings.length`                                                                     |
-| `bad-fret`        | `0 ≤ fret ≤ instrument.frets`                                                                            |
-| `pitch-mismatch`  | `midi === Note.midi(tuning.strings[string]) + fret`                                                      |
-| `not-chord-tone`  | `midi % 12` is in the chord's pitch-class set (from `Chord.getChord(type, root).notes`)                  |
-| `label-mismatch`  | `label`/`name` equal what Tonal gives for that tone (spelling check)                                     |
-| `not-monotonic`   | pitches strictly ascending (`up`) / descending (`down`)                                                  |
-| `skipped-tone`    | each step goes to the adjacent chord tone in cyclic order (P2)                                           |
-| `wrong-start`     | the first note is the inversion's tone                                                                   |
-| `wrong-range`     | the note count and end tone match `octaves` (non-window families)                                        |
-| `duplicate-pitch` | no MIDI pitch twice in one direction                                                                     |
-| `finger-range`    | fretted notes use 1–4, open strings 0                                                                    |
-| `finger-position` | each note's fret fits its finger and hand (in position or a legal stretch)                               |
-| `finger-order`    | H2/H5: no crossed fingers within a hand position                                                         |
-| `illegal-roll`    | rolls only on adjacent strings at the same fret                                                          |
-| `span`            | fret span and physical span within the profile                                                           |
-| `shift-budget`    | shifts ≤ family budget, each ≤ profile max shift                                                         |
-| `family-shape`    | family rules: CAGED/position notes inside the window; sweep: one note per string except the allowed ends |
-
-Recorded variants from `arpeggio-variants.json` go through the same checks except the fingering ones (they have no fingers). Failing variants are hidden with a dev-console warning.
+| Code                 | Check                                                                                                         |
+| -------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `bad-string`         | `0 ≤ string < tuning.strings.length`                                                                          |
+| `bad-fret`           | `0 ≤ fret ≤ instrument.frets`                                                                                 |
+| `pitch-mismatch`     | `midi === Note.midi(tuning.strings[string]) + fret`                                                           |
+| `not-chord-tone`     | `midi % 12` is in the chord's pitch-class set (from `Chord.getChord(type, root).notes`)                       |
+| `label-mismatch`     | `label`/`name` equal what Tonal gives for that tone (spelling check)                                          |
+| `not-monotonic`      | pitches strictly ascending (`up`) / descending (`down`)                                                       |
+| `skipped-tone`       | each step goes to the adjacent chord tone in cyclic order (P2)                                                |
+| `wrong-start`        | the first note is the inversion's tone                                                                        |
+| `wrong-range`        | the note count and end tone match `octaves` (non-window families)                                             |
+| `duplicate-pitch`    | no MIDI pitch twice in one direction                                                                          |
+| `finger-range`       | fretted notes use 1–4, open strings 0                                                                         |
+| `finger-position`    | each note's fret fits its finger and hand (in position or a legal stretch)                                    |
+| `finger-order`       | H2/H5: no crossed fingers within a hand position                                                              |
+| `illegal-roll`       | rolls only on adjacent strings at the same fret                                                               |
+| `span`               | fret span and physical span within the profile                                                                |
+| `shift-budget`       | shifts ≤ family budget, each ≤ profile max shift                                                              |
+| `family-shape`       | string order (H1); sweep: consecutive strings, one note per string except the allowed ends; compact: no shift |
+| `direction-mismatch` | `up`/`down` labelled correctly, and the descending notes are the ascending ones reversed                      |
 
 ## 10. Test strategy
 
-Tests are Vitest unit tests in `src/lib/theory/arpeggio/*.test.ts`, run by `pnpm test`.
+Tests are Vitest unit tests in `src/lib/theory/arpeggio/engine.test.ts`, run by `pnpm test`. The Playwright smoke test covers the page (pattern types, sweep picker, finger labels, the remembered hand size, the extra chord types).
 
 ### 10.1 Unit tests per module
 
@@ -421,15 +390,12 @@ Tests are Vitest unit tests in `src/lib/theory/arpeggio/*.test.ts`, run by `pnpm
 
 ### 10.2 Exhaustive property sweep
 
-For every combination of:
+Because `generateArpeggios` throws under Vitest when any pattern fails validation, generating is the assertion. The sweep covers:
 
-- 12 roots (spelled with `rootName`),
-- all 43 chord types,
-- tunings: E standard, Eb standard, drop D, DADGAD, open G, B-standard 7-string, F#-standard 8-string, 4-string bass EADG, ukulele GCEA (re-entrant),
-- fret counts 12, 22, 24,
-- all families, inversions, start strings, octave counts and both directions,
+- standard guitar: all 43 chord types × four roots (C, F#, Bb, Eb), every family, inversion, start string, octave count and both directions; plus the 15 app types with the small and large hand;
+- Eb standard (22 frets), drop D, DADGAD, open G (12 frets), B-standard 7-string, F#-standard 8-string, 4-string bass EADG (864 mm), ukulele GCEA (re-entrant, 330 mm): the 15 app types plus `Madd9`, `quartal`, `7sus4` and `Maddb9`, on E.
 
-assert: `validatePattern(...)` returns `[]`; ids are unique per request; the generator never throws for a valid instrument; and generation for one chord on one instrument stays within a time budget (target under 20 ms per chord type on CI hardware, measured as a total for the sweep so it is not flaky). The sweep is about 12 × 43 × 9 × 3 ≈ 14 000 requests, so it runs as one test file and only checks invariants.
+It also checks that ids are unique per request and that every chord yields patterns. The whole engine suite runs in about 9 seconds.
 
 ### 10.3 Musical golden tests
 
@@ -445,8 +411,8 @@ A golden test may only change with a commit message explaining why the new finge
 
 ### 10.4 Determinism tests
 
-- The same request run twice (and with the Tonal chord list shuffled through a test seam) gives deep-equal output.
-- A hash of the full output for a fixed set of requests is stored as a snapshot. Unintentional ranking changes break it.
+- The same request run twice gives deep-equal output.
+- A summary of every pattern (id, level, path, fingers) for G maj, m7, 7 and dim7 is stored as a snapshot. Unintentional ranking changes break it.
 
 ### 10.5 Independent cross-check against reference principles
 
@@ -454,86 +420,79 @@ A short manual checklist (kept in this spec, executed once per family before rel
 
 ## 11. Edge cases
 
-| Case                                                                                  | Behaviour                                                                                                               |
-| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Symmetric chords (dim7, aug)                                                          | Inversions merged (§4.3); positions that are exact transpositions within the shown range deduplicated, `symmetric` set. |
-| Semitone-adjacent chord tones (`maj7` 7→1, `Madd4` 3→4, `Maddb9` 1→b2, `M7b6`)        | Usually same string, consecutive fingers; the DP handles it; golden test for maj7.                                      |
-| Compound Tonal intervals (`9M`, `10m`, `13m`)                                         | Folded for ordering, labels keep the original (§4.2).                                                                   |
-| Same pitch reachable on two strings (G–B overlap in standard tuning, any open tuning) | One location per pitch, chosen by the DP; never both.                                                                   |
-| Open strings                                                                          | Allowed (finger 0) when the window reaches fret 0 and `allowOpen` (default on); open-position CAGED shapes use them.    |
-| Low frets / window would cross the nut                                                | Window moves up an octave (as in `caged.ts` and `scalePositions`).                                                      |
-| Few frets (12-fret instrument) or few strings (4-string bass)                         | Families that do not fit return `unavailable` with a reason; never a truncated multi-octave pattern.                    |
-| Re-entrant tunings                                                                    | Pitch order used everywhere; sweeps only on runs where pitch and string order agree; CAGED unavailable.                 |
-| Large string intervals (open tunings, drop tunings)                                   | Handled by candidates; more notes per string expected; no special casing.                                               |
-| Unison or octave courses (12-string)                                                  | Unsupported, instrument validation error.                                                                               |
-| Tonal type with no inversion meaning (`7no5`, 3 tones)                                | Treated like any 3-tone chord.                                                                                          |
-| Enharmonic roots (Gb vs F#, double flats in dim7)                                     | Spelling from Tonal for the selected root name; pitch math unaffected.                                                  |
-| Chord tones not reachable at all in a window (wide-interval chords like `quartal`)    | Run truncated at the gap with warning `truncated`; if fewer than `k + 1` notes remain, the window is dropped.           |
-| Left-handed players                                                                   | Fingering is identical; mirroring is a display concern (fretboard), not an engine concern.                              |
-| Recorded variants for chord types or tunings they no longer fit                       | Validator rejects them; hidden.                                                                                         |
+| Case                                                                                  | Behaviour                                                                                                                                               |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Symmetric chords (dim7, aug)                                                          | Repeating inversions merged (§4.3), `symmetric` set; window families keep one window per chord tone (they cover the neck).                              |
+| Semitone-adjacent chord tones (`maj7` 7→1, `Madd4` 3→4, `Maddb9` 1→b2, `M7b6`)        | Usually same string, consecutive fingers; the DP handles it; golden test for maj7.                                                                      |
+| Compound Tonal intervals (`9M`, `10m`, `13m`)                                         | Folded for ordering, labels keep the original (§4.2).                                                                                                   |
+| Same pitch reachable on two strings (G–B overlap in standard tuning, any open tuning) | One location per pitch, chosen by the DP; never both.                                                                                                   |
+| Open strings                                                                          | Allowed (finger 0) when the window reaches fret 0 and `allowOpen` (default on); open-position CAGED shapes use them.                                    |
+| Low frets / window at the nut                                                         | Windows start at frets 0–11; a window at fret 0 uses open strings. Octave families and sweeps try an octave higher when the low placement does not fit. |
+| Few frets (12-fret instrument) or few strings (4-string bass)                         | Families that do not fit return `unavailable` with a reason; never a truncated multi-octave pattern.                                                    |
+| Re-entrant tunings                                                                    | Pitch order used everywhere; sweeps only on runs where pitch and string order agree; CAGED unavailable.                                                 |
+| Large string intervals (open tunings, drop tunings)                                   | Handled by candidates; more notes per string expected; no special casing.                                                                               |
+| Unison or octave courses (12-string)                                                  | Unsupported, instrument validation error.                                                                                                               |
+| Tonal type with no inversion meaning (`7no5`, 3 tones)                                | Treated like any 3-tone chord.                                                                                                                          |
+| Enharmonic roots (Gb vs F#, double flats in dim7)                                     | Spelling from Tonal for the selected root name; pitch math unaffected.                                                                                  |
+| Chord tones not reachable at all in a window (wide-interval chords like `quartal`)    | Run truncated at the gap with warning `truncated`; if fewer than `k + 1` notes remain, the window is dropped.                                           |
+| Left-handed players                                                                   | Fingering is identical; mirroring is a display concern (fretboard), not an engine concern.                                                              |
+| Recorded variants for chord types or tunings they no longer fit                       | Validator rejects them; hidden.                                                                                                                         |
 
 ## 12. Architecture and public API
 
 ```
 src/lib/theory/arpeggio/
-  index.ts            public API (below)
-  chord-source.ts     Tonal adapter, folding, inversions, symmetry, QUALITY_TO_TONAL
-  instrument.ts       Instrument, validation, pitch order, standardLike
-  note-map.ts         NoteMap
-  targets.ts          target pitch sequences (octave runs, window runs)
-  search.ts           joint K-best DP over (note, string, finger, hand)
-  ergonomics.ts       ERGONOMICS weights, profiles, physical span
-  families/
-    caged.ts
-    position.ts
-    compact.ts
-    multi-octave.ts
-    sweep.ts
-  difficulty.ts
-  validate.ts
-  to-position.ts      ArpeggioPattern → Position (fretboard adapter)
+  index.ts            public API: generateArpeggios, shiftPattern, re-exports
+  types.ts            MapNote, PathNote, FingeredNote, Fingering, ArpeggioPattern, PatternName, Difficulty
+  chord-source.ts     Tonal adapter: catalogue, folding, inversions, symmetry, spelling
+  instrument.ts       Instrument, validation, pitch order, standardBase, physical span
+  board.ts            note map, located notes, tone runs, window runs
+  search.ts           the K-best DP over (string, finger, hand, stretch, shifts)
+  ergonomics.ts       ERGONOMICS weights and hand profiles
+  families.ts         position, CAGED, compact, multi-octave and sweep
+  difficulty.ts       features and level
+  validate.ts         independent validator
+  engine.test.ts      unit, golden, property and determinism tests
+src/lib/theory/arpeggios.ts   patternPosition (→ Position), arpeggioPositions, walkRoute
 ```
 
 ```ts
 interface ArpeggioRequest {
 	root: string; // spelled: 'C', 'F#', 'Bb'
-	type: string; // Tonal type name or alias: 'maj7', 'half-diminished'
-	instrument: Instrument;
-	families?: ArpeggioPattern['family'][]; // default: all applicable
-	inversions?: number[]; // default: all
-	octaves?: number[]; // default: family defaults
+	type: string; // chord type id or Tonal alias: 'maj7', 'half-diminished'
+	instrument?: Instrument; // default: 6-string standard, 24 frets, 648 mm
+	families?: Family[]; // default: all
 	profile?: 'small' | 'standard' | 'large'; // default 'standard'
 	allowOpen?: boolean; // default true
-	sweepTriadOnly?: boolean; // default false
-	limit?: number; // per family slot, default 3
 }
 
 interface ArpeggioResult {
-	patterns: ArpeggioPattern[]; // ordered: family order, then position on the neck, then cost
-	unavailable: { family: string; slot: string; reason: string }[];
+	patterns: ArpeggioPattern[]; // family order, then slot order
+	unavailable: { family: Family; slot: string; reason: string }[];
 }
 
 function generateArpeggios(req: ArpeggioRequest): ArpeggioResult;
-function arpeggioChordTypes(): { name: string; aliases: string[]; size: 3 | 4 }[];
-function validatePattern(p: ArpeggioPattern, instrument: Instrument, profile?: string): Violation[];
-function toPosition(p: ArpeggioPattern, direction: 'up' | 'down'): Position;
+function shiftPattern(
+	p: ArpeggioPattern,
+	semitones: number,
+	instrument?: Instrument
+): ArpeggioPattern | null;
+function arpeggioChordTypes(): ArpeggioChordType[];
+function validatePattern(p: ArpeggioPattern, instrument: Instrument): Violation[];
 ```
 
-Generation runs on demand in the browser for the current selection (one chord type, one root). No precomputed database is shipped: the engine itself is the database, and it is cheap enough (§10.2 budget). Results are memoised per request key in the UI.
+Generation runs on demand in the browser for the current selection; no precomputed database is shipped. Under Vitest an invalid pattern throws; in the app it is dropped and reported as `invalid`.
 
-## 13. Implementation plan
+## 13. Implementation status
 
-Each phase passes `pnpm lint`, `pnpm check`, `pnpm test` and `pnpm build` and is committed to `main` on its own.
+1. **Engine** (done): every module above, 54 tests including the property sweep over nine tunings.
+2. **Position family behind `arpeggioPositions()`** (done): the Progressions page and the old position links use the engine.
+3. **Arpeggios page** (done): pattern type (positions, CAGED, compact, multi-octave, sweep), a pattern picker per type, finger labels on the board and in the route, the difficulty line, the hand-size switch, and the chord picker in three groups. The hand-recorded variants (editor, JSON file, dev endpoint) are gone: the engine covers those patterns.
+4. **Instrument settings** (later): the engine already takes any tuning, string count and fret count; the app has no tuning picker yet.
 
-1. **Foundations**: `chord-source`, `instrument`, `note-map`, `ergonomics`, `validate` with their unit tests. No UI change.
-2. **Search core + position and compact families**, difficulty, property sweep for those families. Swap `arpeggioPositions()` to call the position family (same ids, same UI, now validated and fingered).
-3. **CAGED, sweep and multi-octave families**, golden tests, descending fingerings, determinism snapshot.
-4. **UI**: family / inversion / octave / direction pickers, finger numbers as a label mode on the fretboard, difficulty badge, the full Tonal type list in the quality picker (new strings in `messages.ts`, `en` and `hu`), URL state in `arpeggio-selection.ts`.
-5. **Instrument settings** (tuning, string count, fret count) if the app gains a tuning picker; the engine supports it from phase 1.
+## 14. Decisions
 
-## 14. Open questions
-
-1. Should the quality picker offer all 43 Tonal types, or a curated subset with the rest behind a "more" group?
-2. Should the descending pattern default to the reversed ascending path (proposed) or to its own optimal path?
-3. Do recorded variants stay as a manual override layer, or are they retired once the engine covers the same shapes?
-4. Is the `standard` ergonomic profile the right default for the target audience, and should the profile be user-selectable?
+1. The chord picker on the Arpeggios page has three groups: triads, four-note chords, and "More" (every other three- or four-note Tonal type, listed by symbol). The Chords page keeps its two groups.
+2. The descending pattern is the ascending path reversed, with its own fingering.
+3. Hand-recorded variants are retired, because the engine generates those patterns.
+4. The hand profile is user-selectable (small, medium, large) and remembered in the browser.

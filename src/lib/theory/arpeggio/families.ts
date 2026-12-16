@@ -25,6 +25,7 @@ export interface Draft {
 	sweep: boolean;
 	allowJump: boolean;
 	warnings: string[];
+	window?: [number, number];
 }
 
 export interface Unavailable {
@@ -68,7 +69,8 @@ function windowPattern(
 		maxShifts: 0,
 		sweep: false,
 		allowJump: false,
-		warnings: run.truncated ? ['truncated'] : []
+		warnings: run.truncated ? ['truncated'] : [],
+		window: core
 	};
 }
 

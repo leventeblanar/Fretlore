@@ -10,9 +10,8 @@
 	import Volume2 from '@lucide/svelte/icons/volume-2';
 	import VolumeX from '@lucide/svelte/icons/volume-x';
 	import { play, preload, stopAll } from '#lib/audio/guitar.ts';
-	import { qualityOptions } from '#lib/catalog.ts';
+	import { arpeggioQualityOptions } from '#lib/catalog.ts';
 	import { t } from '#lib/i18n/locale.svelte.ts';
-	import variantData from '#lib/data/arpeggio-variants.json';
 	import Fretboard from '#lib/fretboard/Fretboard.svelte';
 	import {
 		DEFAULT_ARPEGGIO_SELECTION,
@@ -22,17 +21,17 @@
 	} from '#lib/state/arpeggio-selection.ts';
 	import { rootName } from '#lib/state/chord-selection.ts';
 	import {
-		applyVariant,
-		parseVariants,
-		toVariantRoute,
-		variantsFor,
-		type ArpeggioVariant
-	} from '#lib/theory/arpeggio-variants.ts';
-	import { arpeggioPositions, upAndDown } from '#lib/theory/arpeggios.ts';
+		FAMILIES,
+		PROFILE_IDS,
+		generateArpeggios,
+		shiftPattern,
+		type ArpeggioPattern,
+		type Family,
+		type ProfileId
+	} from '#lib/theory/arpeggio/index.ts';
+	import { patternPosition, walkRoute } from '#lib/theory/arpeggios.ts';
 	import { buildChord, chordOnBoard } from '#lib/theory/chords.ts';
-	import { midiAt, type FretPos } from '#lib/theory/notes.ts';
-	import type { BoardNote } from '#lib/theory/scales.ts';
-	import { shiftPosition } from '#lib/theory/positions.ts';
+	import { midiAt } from '#lib/theory/notes.ts';
 	import { STANDARD } from '#lib/theory/tuning.ts';
 	import Card from '#lib/ui/Card.svelte';
 	import KeyWheel from '#lib/ui/KeyWheel.svelte';
@@ -41,36 +40,29 @@
 	import Select from '#lib/ui/Select.svelte';
 
 	const FRETS = 24;
-	/** The variant editor only exists on the dev server (pnpm dev). */
-	const dev = import.meta.env.DEV;
+	/** The chosen hand size, kept in the browser like the language. */
+	const HAND_KEY = 'fretnoesis-hand';
 
 	let sel = $state<ArpeggioSelection>({ ...DEFAULT_ARPEGGIO_SELECTION });
+	let hand = $state<ProfileId>('standard');
 
 	const root = $derived(rootName(sel.rootPc, sel.quality));
 	const chord = $derived(buildChord(root, sel.quality));
 	const notes = $derived(chordOnBoard(chord, STANDARD, FRETS));
-	const positions = $derived(arpeggioPositions(chord, STANDARD));
-	const base = $derived(positions.find((p) => p.id === sel.position) ?? null);
+	// Every pattern of every family for this chord and hand (src/lib/theory/arpeggio).
+	const result = $derived(generateArpeggios({ root, type: sel.quality, profile: hand }));
+	const families = $derived(FAMILIES.filter((f) => result.patterns.some((p) => p.family === f)));
+	const inFamily = $derived(result.patterns.filter((p) => p.family === sel.family));
+	const pattern = $derived(inFamily.find((p) => p.id === sel.position) ?? null);
+	// The same pattern an octave up, fingered again (open strings become fretted notes).
+	const upper = $derived(
+		pattern && patternPosition(pattern).maxFret + 12 <= FRETS ? shiftPattern(pattern, 12) : null
+	);
+	const shown = $derived(sel.octave && upper ? upper : pattern);
+	const active = $derived(shown ? patternPosition(shown) : null);
 
-	// Recorded variants of this position (src/lib/data/arpeggio-variants.json), in every key.
-	let allVariants = $state<ArpeggioVariant[]>(parseVariants(variantData));
-	const variants = $derived(base ? variantsFor(allVariants, sel.quality, base.id) : []);
-	const variant = $derived(variants[Number(sel.variant) - 1] ?? null);
-	const shape = $derived(base && variant ? applyVariant(variant, base) : base);
-	const upper = $derived(shape && shape.maxFret + 12 <= FRETS ? shiftPosition(shape, 12) : null);
-	const shown = $derived(sel.octave && upper ? upper : shape);
-
-	// Variant editor (dev server only): click the notes of a new route on the board.
-	let recording = $state(false);
-	let draft = $state<FretPos[]>([]);
-	let draftName = $state('');
-	let draftNote = $state('');
-	let saveError = $state('');
-	const editing = $derived(dev && recording && shown !== null);
-	const active = $derived(editing && shown ? { ...shown, notes: draft } : shown);
-
-	// The route: up through the position and back down. `step` is where we are on it.
-	const walk = $derived(active ? upAndDown(active.notes) : []);
+	// The route: up with the ascending fingering, back down with the descending one.
+	const walk = $derived(shown ? walkRoute(shown) : []);
 	const routeKey = $derived(walk.map((n) => `${n.string}-${n.fret}`).join(','));
 	let step = $state(0);
 	let playing = $state(false);
@@ -111,9 +103,16 @@
 
 	onDestroy(stopAll);
 
-	const current = $derived(editing ? (draft.at(-1) ?? null) : (walk[step] ?? null));
+	const current = $derived(walk[step] ?? null);
 	const noteAt = (n: { string: number; fret: number }) =>
 		notes.find((x) => x.string === n.string && x.fret === n.fret);
+
+	// Fingers on the board follow the direction being played.
+	const fingers = $derived.by(() => {
+		if (!shown) return undefined;
+		const going = step < shown.up.notes.length ? shown.up : shown.down;
+		return new Map(going.notes.map((n) => [`${n.string}-${n.fret}`, n.finger as number]));
+	});
 
 	const go = (delta: number) => {
 		playing = false;
@@ -122,75 +121,20 @@
 		sing(step);
 	};
 
-	// Keep the selection consistent: a position only if this chord has it, a variant only if
-	// recorded, an octave only if it fits.
+	// Keep the selection consistent: a family this chord has, a pattern of that family,
+	// an octave only if it fits.
 	$effect(() => {
-		if (sel.position && !base) sel.position = DEFAULT_ARPEGGIO_SELECTION.position;
-		if (sel.variant && !variant) sel.variant = '';
+		if (!families.includes(sel.family)) sel.family = 'position';
+		if (sel.position && !pattern) sel.position = inFamily[0]?.id ?? '';
 		if (sel.octave && !upper) sel.octave = false;
 	});
-
-	function startRecording() {
-		playing = false;
-		stopAll();
-		sel.variant = '';
-		draft = [];
-		draftName = '';
-		draftNote = '';
-		saveError = '';
-		recording = true;
-	}
-
-	function pick(n: BoardNote) {
-		if (draft.some((d) => d.string === n.string && d.fret === n.fret)) return;
-		draft = [...draft, { string: n.string, fret: n.fret }];
-		if (sound) void play(midiAt(STANDARD, n));
-	}
-
-	async function store(next: ArpeggioVariant[]): Promise<boolean> {
-		saveError = '';
-		try {
-			const res = await fetch('/__fretnoesis/arpeggio-variants', {
-				method: 'PUT',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify(next)
-			});
-			if (!res.ok) throw new Error(await res.text());
-			allVariants = next;
-			return true;
-		} catch (e) {
-			saveError = t().arpeggios.saveFailed(e instanceof Error ? e.message : String(e));
-			return false;
-		}
-	}
-
-	async function save() {
-		if (!base || !shown || draft.length < 2) return;
-		const name = draftName.trim() || `v${variants.length + 1}`;
-		const note = draftNote.trim();
-		const entry: ArpeggioVariant = {
-			quality: sel.quality,
-			position: base.id,
-			name,
-			...(note ? { note } : {}),
-			// Relative to the position as shown (maybe 12 frets up): the same shape in every key.
-			route: toVariantRoute(draft, shown)
-		};
-		const next = [...allVariants, entry];
-		if (!(await store(next))) return;
-		recording = false;
-		draft = [];
-		sel.variant = String(variantsFor(next, sel.quality, base.id).length);
-	}
-
-	async function remove(v: ArpeggioVariant) {
-		if (await store(allVariants.filter((x) => x !== v))) sel.variant = '';
-	}
 
 	// URL state: read once in the browser (the page is prerendered), then keep the URL in step.
 	let ready = false;
 	onMount(() => {
 		sel = parseArpeggioSelection(page.url.searchParams);
+		const stored = localStorage.getItem(HAND_KEY);
+		if (stored && (PROFILE_IDS as readonly string[]).includes(stored)) hand = stored as ProfileId;
 		ready = true;
 	});
 	$effect(() => {
@@ -203,27 +147,72 @@
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		void goto(`${page.url.pathname}${search}`, { shallow: true, replace: true });
 	});
+	$effect(() => {
+		const value = hand;
+		if (ready) localStorage.setItem(HAND_KEY, value);
+	});
 
 	const nameFor = (pc: number) => rootName(pc, sel.quality);
 	const range = (p: { minFret: number; maxFret: number }) => t().common.frets(p.minFret, p.maxFret);
 	const where = (n: { string: number; fret: number }) => t().arpeggios.where(n.string, n.fret);
-	// The shown position's name: 'From the 3rd', with the variant if one is laid on it.
-	const shownName = $derived(
-		shown?.name
-			? `${t().positions.name(shown.name)}${shown.variant ? ` · ${shown.variant}` : ''}`
-			: null
-	);
 
-	const variantOptions = $derived([
-		{ value: '', label: t().arpeggios.basic },
-		...variants.map((v, i) => ({ value: String(i + 1), label: v.name }))
-	]);
+	/** A pattern's name in the current language: 'From the 3rd', 'E shape', 'From the A (5th) string · 1st inversion'. */
+	function title(p: ArpeggioPattern): string {
+		const m = t().arpeggios;
+		const n = p.name;
+		if (n.kind === 'from' || n.kind === 'shape') return t().positions.name(n);
+		if (n.kind === 'sweep')
+			return `${m.families.sweep} · ${m.strings(n.strings)} · ${m.inversion(n.inversion)}`;
+		return `${m.fromString(n.string)} · ${m.inversion(n.inversion)} · ${m.octaves(n.octaves)}`;
+	}
+	const shownName = $derived(shown ? title(shown) : null);
+
+	/** The picker for the families with many patterns: grouped by start string or string count. */
+	const patternGroups = $derived.by(() => {
+		const m = t().arpeggios;
+		const groups: { label: string; options: { value: string; label: string }[] }[] = [];
+		for (const p of inFamily) {
+			const n = p.name;
+			let group = '';
+			let label = '';
+			if (n.kind === 'sweep') {
+				group = m.strings(n.strings);
+				label = `${m.fromString(n.from)} · ${m.inversion(n.inversion)}`;
+			} else if (n.kind === 'string') {
+				group = m.fromString(n.string);
+				label = `${m.inversion(n.inversion)} · ${m.octaves(n.octaves)}`;
+			}
+			let target = groups.find((g) => g.label === group);
+			if (!target) groups.push((target = { label: group, options: [] }));
+			target.options.push({ value: p.id, label: `${label} · ${range(p)}` });
+		}
+		return [
+			{ label: t().positions.legend, options: [{ value: '', label: t().positions.wholeNeck }] },
+			...groups
+		];
+	});
+	const windowFamily = $derived(sel.family === 'position' || sel.family === 'caged');
+
+	const familyOptions = $derived(
+		families.map((f) => ({ value: f, label: t().arpeggios.families[f] ?? f }))
+	);
+	const familyChoice = {
+		get value(): string {
+			return sel.family;
+		},
+		set value(v: string) {
+			const family = v as Family;
+			sel.family = family;
+			sel.octave = false;
+			sel.position = result.patterns.find((p) => p.family === family)?.id ?? '';
+		}
+	};
 
 	const octaveOptions = $derived(
-		shape && upper
+		pattern && upper
 			? [
-					{ value: 'low', label: range(shape) },
-					{ value: 'high', label: range(upper) }
+					{ value: 'low', label: range(patternPosition(pattern)) },
+					{ value: 'high', label: range(patternPosition(upper)) }
 				]
 			: []
 	);
@@ -236,9 +225,14 @@
 		}
 	};
 
+	const handOptions = $derived(
+		PROFILE_IDS.map((id) => ({ value: id, label: t().arpeggios.hands[id] ?? id }))
+	);
+
 	const labelOptions = $derived([
 		{ value: 'name', label: t().common.note },
-		{ value: 'interval', label: t().common.interval }
+		{ value: 'interval', label: t().common.interval },
+		{ value: 'finger', label: t().arpeggios.finger }
 	] as const);
 
 	const tempoOptions = $derived([
@@ -254,7 +248,20 @@
 		{ family: 'other', text: t().common.otherChordTones }
 	]);
 
-	const qualityGroups = $derived(qualityOptions(t()));
+	/** What makes the shown pattern hard, for the difficulty line. */
+	const facts = $derived.by(() => {
+		if (!shown) return [];
+		const m = t().arpeggios;
+		const x = shown.difficulty.features;
+		return [
+			m.handFrets(x.handFrets),
+			...(x.shifts ? [m.shifts(x.shifts)] : []),
+			...(x.stretches ? [m.stretches(x.stretches)] : []),
+			...(x.rolls ? [m.rolls(x.rolls)] : [])
+		];
+	});
+
+	const qualityGroups = $derived(arpeggioQualityOptions(t()));
 </script>
 
 <svelte:head><title>{chord.symbol} arpeggio · FretNoesis</title></svelte:head>
@@ -288,9 +295,9 @@
 			{active}
 			route={active?.notes ?? []}
 			step={current}
-			onselect={editing ? pick : undefined}
+			{fingers}
 			describeAs="chord"
-			name={t().arpeggios.boardName(chord.symbol, active ? shownName : null)}
+			name={t().arpeggios.boardName(chord.symbol, shownName)}
 		/>
 
 		<ul class="legend" aria-label={t().common.legend}>
@@ -305,17 +312,21 @@
 		</ul>
 
 		<div class="positions">
-			<PositionPicker {positions} bind:value={sel.position} />
-			{#if variants.length && !editing}
-				<div class="control">
-					<span aria-hidden="true">{t().arpeggios.variant}</span>
-					<SegmentedControl
-						label={t().arpeggios.variants}
-						options={variantOptions}
-						bind:value={sel.variant}
-					/>
-					{#if variant?.note}<span class="variant-note">{variant.note}</span>{/if}
-				</div>
+			<div class="control">
+				<span aria-hidden="true">{t().arpeggios.family}</span>
+				<SegmentedControl
+					label={t().arpeggios.family}
+					options={familyOptions}
+					bind:value={familyChoice.value}
+				/>
+			</div>
+			<p class="family-hint">{t().arpeggios.familyHints[sel.family]}</p>
+			{#if windowFamily}
+				<PositionPicker positions={inFamily.map(patternPosition)} bind:value={sel.position} />
+			{:else if inFamily.length}
+				<Select label={t().arpeggios.pattern} groups={patternGroups} bind:value={sel.position} />
+			{:else}
+				<p class="family-hint">{t().arpeggios.noPatterns}</p>
 			{/if}
 			{#if octaveOptions.length}
 				<div class="control">
@@ -327,13 +338,28 @@
 					/>
 				</div>
 			{/if}
+			{#if shown}
+				<p class="difficulty">
+					<span class="caption">{t().arpeggios.difficulty}</span>
+					<span class="dots" aria-hidden="true">
+						{#each [1, 2, 3, 4, 5] as level (level)}
+							<span class:on={level <= shown.difficulty.level}></span>
+						{/each}
+					</span>
+					<strong>{t().arpeggios.levels[shown.difficulty.level - 1]}</strong>
+					<span>{facts.join(' · ')}</span>
+				</p>
+			{/if}
+			<div class="control">
+				<span aria-hidden="true">{t().arpeggios.hand}</span>
+				<SegmentedControl label={t().arpeggios.handName} options={handOptions} bind:value={hand} />
+				<span class="family-hint">{t().arpeggios.handHint}</span>
+			</div>
 		</div>
 	</Card>
 
 	<Card title={t().arpeggios.route}>
-		{#if editing}
-			<p class="hint">{t().arpeggios.recordHint}</p>
-		{:else if active && current}
+		{#if active && current}
 			<div class="walk">
 				<div class="transport">
 					<button
@@ -390,7 +416,7 @@
 				<p class="now" aria-live={playing ? 'off' : 'polite'}>
 					<span class="count">{step + 1} / {walk.length}</span>
 					<strong>{noteAt(current)?.name} ({noteAt(current)?.interval})</strong>
-					<span>{where(current)}</span>
+					<span>{where(current)}, {t().arpeggios.fingerN(current.finger)}</span>
 				</p>
 
 				<ol class="steps" aria-label={t().arpeggios.steps}>
@@ -404,7 +430,7 @@
 								aria-current={i === step ? 'step' : undefined}
 								aria-label={t().arpeggios.step(
 									i + 1,
-									`${note?.name} (${note?.interval}), ${where(n)}`
+									`${note?.name} (${note?.interval}), ${where(n)}, ${t().arpeggios.fingerN(n.finger)}`
 								)}
 								onclick={() => {
 									playing = false;
@@ -414,6 +440,7 @@
 							>
 								<span class="tone">{sel.label === 'name' ? note?.name : note?.interval}</span>
 								<span class="pos">{n.fret}</span>
+								<span class="finger">{n.finger === 0 ? '○' : n.finger}</span>
 							</button>
 						</li>
 					{/each}
@@ -422,71 +449,6 @@
 			</div>
 		{:else}
 			<p class="empty">{t().arpeggios.empty}</p>
-		{/if}
-
-		{#if dev && base}
-			<section class="editor" aria-label={t().arpeggios.editor}>
-				<h3>{t().arpeggios.ownVariants} <span>{t().arpeggios.devOnly}</span></h3>
-				{#if recording}
-					<p class="count">{t().arpeggios.recorded(draft.length)}</p>
-					<div class="fields">
-						<label>
-							<span>{t().arpeggios.name}</span>
-							<input bind:value={draftName} placeholder="v{variants.length + 1}" />
-						</label>
-						<label class="wide">
-							<span>{t().arpeggios.remark}</span>
-							<input bind:value={draftNote} placeholder={t().arpeggios.remarkPlaceholder} />
-						</label>
-					</div>
-					<div class="actions">
-						<button
-							type="button"
-							class="secondary"
-							disabled={!draft.length}
-							onclick={() => (draft = draft.slice(0, -1))}
-						>
-							{t().arpeggios.undo}
-						</button>
-						<button
-							type="button"
-							class="secondary"
-							onclick={() => {
-								recording = false;
-								draft = [];
-							}}
-						>
-							{t().arpeggios.discard}
-						</button>
-						<button type="button" class="primary" disabled={draft.length < 2} onclick={save}>
-							{t().arpeggios.save}
-						</button>
-					</div>
-				{:else}
-					<ul class="variant-list">
-						{#each variants as v (v)}
-							<li>
-								<strong>{v.name}</strong>
-								{#if v.note}<span>{v.note}</span>{/if}
-								<button type="button" class="secondary" onclick={() => remove(v)}>
-									{t().arpeggios.remove}
-								</button>
-							</li>
-						{/each}
-					</ul>
-					<button type="button" class="secondary" onclick={startRecording}>
-						{t().arpeggios.newVariant(
-							base.name ? t().positions.name(base.name) : base.id,
-							t().qualities.names[sel.quality] ?? sel.quality
-						)}
-					</button>
-					<p class="hint">
-						{t().arpeggios.saveHint[0]} <code>src/lib/data/arpeggio-variants.json</code>
-						{t().arpeggios.saveHint[1]}
-					</p>
-				{/if}
-				{#if saveError}<p class="error">{saveError}</p>{/if}
-			</section>
 		{/if}
 	</Card>
 
@@ -820,110 +782,50 @@
 		color: var(--color-primary);
 	}
 
-	.variant-note {
-		font-weight: 400;
-		color: var(--color-text-secondary);
-	}
-
-	.editor {
-		display: grid;
-		gap: var(--space-3);
-		margin-top: var(--space-5);
-		padding-top: var(--space-4);
-		border-top: 1px dashed var(--color-border);
-	}
-
-	.editor h3 {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: var(--space-3);
-		font-size: 15px;
-	}
-
-	.editor h3 span {
-		font-size: 12px;
-		font-weight: 500;
-		color: var(--color-text-muted);
-	}
-
-	.editor .count {
-		font-family: var(--font-ui);
-	}
-
-	.fields,
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-3);
-	}
-
-	.fields label {
-		display: grid;
-		gap: var(--space-1);
+	.family-hint {
+		max-width: 60ch;
 		font-size: 13px;
-		font-weight: 500;
 		color: var(--color-text-muted);
 	}
 
-	.fields .wide {
-		flex: 1 1 280px;
-	}
-
-	input {
-		min-height: 40px;
-		padding: var(--space-2) var(--space-3);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		background: var(--color-surface-raised);
-		color: var(--color-text);
-		font: inherit;
-	}
-
-	input:focus-visible {
-		outline: 2px solid var(--color-focus);
-		outline-offset: 1px;
-	}
-
-	.secondary {
-		justify-self: start;
-		min-height: 36px;
-		padding: var(--space-1) var(--space-3);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		background: var(--color-surface-raised);
-		color: var(--color-text);
-		font-weight: 600;
-		transition: background-color var(--duration);
-	}
-
-	.secondary:hover:not(:disabled) {
-		background: var(--color-surface-hover);
-	}
-
-	button:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
-
-	.variant-list {
-		display: grid;
-		gap: var(--space-2);
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-
-	.variant-list li {
+	.difficulty {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-3);
+		gap: var(--space-2) var(--space-3);
+		font-size: 13px;
 		color: var(--color-text-secondary);
 	}
 
-	.error {
-		color: var(--color-danger);
+	.difficulty .caption {
+		font-weight: 500;
+		color: var(--color-text-muted);
+	}
+
+	.dots {
+		display: inline-flex;
+		gap: 4px;
+	}
+
+	.dots span {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--color-border);
+	}
+
+	.dots span.on {
+		background: var(--color-text-secondary);
+	}
+
+	.difficulty strong {
+		color: var(--color-text);
+	}
+
+	.finger {
+		font-family: var(--font-mono);
+		font-size: 11px;
+		color: var(--color-text-secondary);
 	}
 
 	@media (max-width: 900px) {

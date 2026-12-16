@@ -1,36 +1,38 @@
 /**
  * What the Arpeggios page shows, and how it is written to and read from the URL,
- * e.g. /arpeggios?root=Fs&q=m7&pos=3&oct=1&alt=2, or /arpeggios?pos=all for the whole neck.
- * Defaults are left out of the URL; anything invalid falls back to its default.
+ * e.g. /arpeggios?root=Fs&q=m7&fam=sweep&pos=sweep-s3-3-i1&oct=1, or /arpeggios?pos=all
+ * for the whole neck. Defaults are left out of the URL; anything invalid falls back to
+ * its default. A pattern id the chord does not have is fixed by the page.
  */
+import { ARPEGGIO_QUALITIES } from '../catalog.ts';
 import type { LabelMode } from '../fretboard/types.ts';
-import { QUALITIES } from '../theory/chords.ts';
+import { FAMILIES, type Family } from '../theory/arpeggio/types.ts';
 import { pitchClass } from '../theory/notes.ts';
 import { rootName } from './chord-selection.ts';
 
 export interface ArpeggioSelection {
 	rootPc: number;
-	/** Quality id: 'maj', 'm7b5'. */
+	/** Quality id: 'maj', 'm7b5', or any other Tonal three- or four-note type id. */
 	quality: string;
-	/** Position id ('1' = from the root, '2' = from the next chord tone …); '' = the whole neck. */
+	family: Family;
+	/** Pattern id within the family ('1', 'caged-E', 'sweep-s3-3-i0'); '' = the whole neck. */
 	position: string;
-	/** Show the position 12 frets higher, when it fits. */
+	/** Show the pattern 12 frets higher, when it fits. */
 	octave: boolean;
-	/** Recorded variant of the position: '1' = the first one; '' = the generated route. */
-	variant: string;
-	label: Extract<LabelMode, 'name' | 'interval'>;
+	label: Extract<LabelMode, 'name' | 'interval' | 'finger'>;
 }
 
 export const DEFAULT_ARPEGGIO_SELECTION: Readonly<ArpeggioSelection> = {
 	rootPc: 0,
 	quality: 'maj',
+	family: 'position',
 	position: '1',
 	octave: false,
-	variant: '',
 	label: 'interval'
 };
 
 const toUrl = (s: string) => s.replace(/#/g, 's');
+const LABELS = ['name', 'interval', 'finger'] as const;
 
 export function parseArpeggioSelection(params: Pick<URLSearchParams, 'get'>): ArpeggioSelection {
 	const sel: ArpeggioSelection = { ...DEFAULT_ARPEGGIO_SELECTION };
@@ -42,16 +44,19 @@ export function parseArpeggioSelection(params: Pick<URLSearchParams, 'get'>): Ar
 	}
 
 	const q = params.get('q');
-	if (q && QUALITIES.some((x) => x.id === q)) sel.quality = q;
+	if (q && ARPEGGIO_QUALITIES.includes(q)) sel.quality = q;
+
+	const fam = params.get('fam');
+	if (fam && (FAMILIES as readonly string[]).includes(fam)) sel.family = fam as Family;
 
 	const pos = params.get('pos');
 	if (pos === 'all') sel.position = '';
-	else if (pos && /^[1-4]$/.test(pos)) sel.position = pos;
+	else if (pos && /^[A-Za-z0-9-]{1,32}$/.test(pos)) sel.position = pos;
 
 	if (params.get('oct') === '1') sel.octave = true;
-	const alt = params.get('alt');
-	if (alt && /^[1-9]\d?$/.test(alt) && sel.position) sel.variant = alt;
-	if (params.get('label') === 'name') sel.label = 'name';
+	const label = params.get('label');
+	if (label && (LABELS as readonly string[]).includes(label))
+		sel.label = label as ArpeggioSelection['label'];
 	return sel;
 }
 
@@ -60,9 +65,9 @@ export function serializeArpeggioSelection(sel: ArpeggioSelection): URLSearchPar
 	const d = DEFAULT_ARPEGGIO_SELECTION;
 	if (sel.rootPc !== d.rootPc) params.set('root', toUrl(rootName(sel.rootPc, sel.quality)));
 	if (sel.quality !== d.quality) params.set('q', sel.quality);
+	if (sel.family !== d.family) params.set('fam', sel.family);
 	if (sel.position !== d.position) params.set('pos', sel.position || 'all');
 	if (sel.octave && sel.position) params.set('oct', '1');
-	if (sel.variant && sel.position) params.set('alt', sel.variant);
 	if (sel.label !== d.label) params.set('label', sel.label);
 	return params;
 }

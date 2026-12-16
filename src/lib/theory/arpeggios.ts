@@ -1,45 +1,46 @@
-import { Note } from 'tonal';
+import {
+	generateArpeggios,
+	GUITAR,
+	type ArpeggioPattern,
+	type FingeredNote
+} from './arpeggio/index.ts';
 import type { Chord } from './chords.ts';
-import type { FretPos } from './notes.ts';
 import type { Position } from './positions.ts';
 import type { Tuning } from './tuning.ts';
 
-/** Frets one arpeggio position covers: the starting fret and four above it. */
-export const ARPEGGIO_WIDTH = 5;
+/**
+ * A pattern as a fretboard position: the ascending notes in playing order, framed by its
+ * window (window families) or by the frets it uses.
+ */
+export function patternPosition(p: ArpeggioPattern): Position {
+	const [lo, hi] = p.window ?? [p.minFret, p.maxFret];
+	const name = p.name.kind === 'from' || p.name.kind === 'shape' ? p.name : undefined;
+	return {
+		id: p.id,
+		...(name ? { name } : {}),
+		minFret: Math.min(lo, p.minFret),
+		maxFret: Math.max(hi, p.maxFret),
+		notes: p.up.notes.map(({ string, fret }) => ({ string, fret }))
+	};
+}
 
 /**
- * One arpeggio position per chord tone. Position n starts on chord tone n on the
- * lowest string (first octave, frets 0–11) and takes every chord tone in the
- * five frets from there, each pitch once (where the G–B step repeats a pitch,
- * the lower fret wins). The notes come in playing order, from low to high: the
- * route through the position. Together the positions cover the whole neck.
+ * One arpeggio position per chord tone: a five-fret window starting on that tone on the
+ * lowest string (frets 0–11), with every chord tone in it as one fingered run from low to
+ * high (the engine's position family). Added tones are left out.
  */
 export function arpeggioPositions(chord: Chord, tuning: Tuning): Position[] {
-	const opens = tuning.strings.map((s) => Note.midi(s) ?? 0);
-	const lowest = opens[0] ?? 0;
-	const tones = chord.tones.filter((t) => t.role !== 'added');
-	const pcs = new Set(tones.map((t) => t.pc));
+	return generateArpeggios({
+		root: chord.root,
+		type: chord.quality.id,
+		instrument: { ...GUITAR, tuning },
+		families: ['position']
+	}).patterns.map(patternPosition);
+}
 
-	return tones.map((tone, i) => {
-		const start = (tone.pc - (lowest % 12) + 12) % 12;
-		const byMidi = new Map<number, FretPos>();
-		opens.forEach((open, string) => {
-			for (let fret = start; fret < start + ARPEGGIO_WIDTH; fret++) {
-				const midi = open + fret;
-				if (!pcs.has(midi % 12)) continue;
-				const seen = byMidi.get(midi);
-				if (!seen || fret < seen.fret) byMidi.set(midi, { string, fret });
-			}
-		});
-		const notes = [...byMidi.entries()].sort(([a], [b]) => a - b).map(([, pos]) => pos);
-		return {
-			id: String(i + 1),
-			name: { kind: 'from', interval: Number.parseInt(tone.interval, 10) },
-			minFret: start,
-			maxFret: start + ARPEGGIO_WIDTH - 1,
-			notes
-		};
-	});
+/** Up through the pattern with its ascending fingering, then down with the descending one. */
+export function walkRoute(p: ArpeggioPattern): FingeredNote[] {
+	return [...p.up.notes, ...p.down.notes.slice(1)];
 }
 
 /** Up through the route and back down, without playing the top note twice. */

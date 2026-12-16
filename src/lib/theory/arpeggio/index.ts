@@ -16,6 +16,7 @@ import {
 	type Unavailable
 } from './families.ts';
 import { analyzeInstrument, GUITAR, type Instrument } from './instrument.ts';
+import { pathNote } from './board.ts';
 import { search } from './search.ts';
 import {
 	FAMILIES,
@@ -101,6 +102,7 @@ function assemble(ctx: Context, d: Draft): ArpeggioPattern | null {
 		down,
 		minFret: Math.min(...frets),
 		maxFret: Math.max(...frets),
+		...(d.window ? { window: d.window } : {}),
 		difficulty: diff,
 		profile: ctx.profile.id,
 		warnings
@@ -153,4 +155,50 @@ export function generateArpeggios(req: ArpeggioRequest): ArpeggioResult {
 		}
 	}
 	return { patterns, unavailable };
+}
+
+/**
+ * The same pattern `semitones` frets higher (12 = an octave up), fingered again: open
+ * strings become fretted notes, so the fingers can change. Null if it leaves the neck or
+ * cannot be fingered there.
+ */
+export function shiftPattern(
+	p: ArpeggioPattern,
+	semitones: number,
+	instrument: Instrument = GUITAR
+): ArpeggioPattern | null {
+	const info = analyzeInstrument(instrument);
+	const profile = PROFILES[p.profile];
+	if (p.up.notes.some((n) => n.fret + semitones < 0 || n.fret + semitones > instrument.frets))
+		return null;
+	const ctx: Context = { spec: p.chord, info, profile, allowOpen: true };
+	const notes = p.up.notes.map((n) => pathNote(p.chord, info, n.string, n.fret + semitones));
+	const maxShifts = p.family === 'multi-octave' ? p.octaves : 0;
+	const sweep = p.family === 'sweep';
+	const allowJump = p.family === 'multi-octave';
+	const [up] = search({
+		info,
+		profile,
+		direction: 'up',
+		choices: notes.map((n) => [n]),
+		maxShifts,
+		sweep,
+		allowJump
+	});
+	if (!up) return null;
+	const shifted = assemble(ctx, {
+		id: p.id,
+		family: p.family,
+		name: p.name,
+		inversion: p.inversion,
+		octaves: p.octaves,
+		up,
+		maxShifts,
+		sweep,
+		allowJump,
+		warnings: p.warnings.filter((w) => w === 'truncated'),
+		...(p.window ? { window: [p.window[0] + semitones, p.window[1] + semitones] } : {})
+	});
+	if (!shifted || validatePattern(shifted, instrument).length) return null;
+	return shifted;
 }

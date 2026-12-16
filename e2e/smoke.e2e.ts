@@ -138,8 +138,6 @@ test('the arpeggio page walks a position step by step, and keeps it in the URL',
 	await page.goto('/arpeggios');
 	expect((await sample).status()).toBe(200);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('C');
-	// The variant editor only exists on the dev server.
-	await expect(page.getByText('Custom variants')).toHaveCount(0);
 	const steps = page.getByRole('list', { name: 'Notes of the route in order' }).getByRole('button');
 	// From the root (8–12): C E G C E G C E up, then back down.
 	await expect(steps).toHaveCount(15);
@@ -164,6 +162,27 @@ test('the arpeggio page walks a position step by step, and keeps it in the URL',
 
 	await page.reload();
 	await expect(steps.nth(0)).toHaveAccessibleName(/fret 12/);
+
+	// Sweep patterns: one note per string, with the finger in every step.
+	await page.getByRole('group', { name: 'Pattern type' }).getByText('Sweep').click();
+	await expect(page).toHaveURL(/fam=sweep/);
+	await page.getByLabel('Pattern').selectOption('sweep-s3-3-i0');
+	await expect(page).toHaveURL(/pos=sweep-s3-3-i0/);
+	await expect(steps.nth(0)).toHaveAccessibleName(/G \(3rd\) string, .*finger \d/);
+	await expect(page.getByText('Difficulty')).toBeVisible();
+
+	// The hand size is remembered in the browser.
+	await page.getByRole('group', { name: 'Hand size' }).getByText('Large').click();
+	await page.reload();
+	await expect(
+		page.getByRole('group', { name: 'Hand size' }).getByRole('radio', { name: 'Large' })
+	).toBeChecked();
+});
+
+test('the arpeggio chord picker offers every Tonal three- and four-note type', async ({ page }) => {
+	await page.goto('/arpeggios?q=7%235sus4');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('C7#5sus4');
+	await expect(page.locator('optgroup[label="More"] option')).toHaveCount(28);
 });
 
 test('a progression is built from degree blocks, reordered by dragging, and played', async ({

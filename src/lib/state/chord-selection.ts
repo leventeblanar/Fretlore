@@ -6,7 +6,7 @@
  * Defaults are left out of the URL; anything invalid falls back to its default.
  */
 import type { LabelMode } from '../fretboard/types.ts';
-import { ADDED_TONES, QUALITIES } from '../theory/chords.ts';
+import { ADDED_TONES, QUALITIES, findQuality } from '../theory/chords.ts';
 import { pitchClass } from '../theory/notes.ts';
 import { tonicName } from '../theory/scales.ts';
 import { REGIONS } from '../theory/voicings.ts';
@@ -59,7 +59,7 @@ export const DEFAULT_CHORD_SELECTION: Readonly<ChordSelection> = {
 
 /** How to spell the root: flats or sharps, whichever reads better for the chord's third. */
 export function rootName(rootPc: number, quality: string): string {
-	const minor = QUALITIES.find((q) => q.id === quality)?.intervals.includes('3m');
+	const minor = findQuality(quality)?.intervals.includes('3m');
 	return tonicName(rootPc, minor ? 'aeolian' : 'major');
 }
 

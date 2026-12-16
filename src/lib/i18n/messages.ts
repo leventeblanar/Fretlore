@@ -123,7 +123,7 @@ const en = {
 		} as Record<string, { label: string; title: string }>
 	},
 	qualities: {
-		groups: { triads: 'Triads', fourNote: 'Four-note chords' },
+		groups: { triads: 'Triads', fourNote: 'Four-note chords', more: 'More' },
 		names: {
 			maj: 'Major',
 			m: 'Minor',
@@ -197,12 +197,7 @@ const en = {
 	arpeggios: {
 		boardName: (symbol: string, position: string | null) =>
 			`Guitar fretboard, ${symbol} arpeggio${position ? `, ${position}` : ''}`,
-		variant: 'Variant',
-		variants: 'Variants of the position',
-		basic: 'Basic',
 		route: 'Route',
-		recordHint:
-			'Click the notes on the fretboard in playing order, from low to high; the way back down comes by itself. Notes outside the position (grey) can be picked too.',
 		previousNote: 'Previous note',
 		nextNote: 'Next note',
 		restart: 'Back to the start',
@@ -211,26 +206,42 @@ const en = {
 			`${EN_STRINGS[string] ?? ''} string, ${fret === 0 ? 'open' : `fret ${fret}`}`,
 		step: (n: number, what: string) => `Note ${n}: ${what}`,
 		walkHint:
-			'Up from the lowest note of the position to the highest, then back down. The small number is the fret.',
-		empty: 'Pick a position and it walks you through it step by step.',
-		editor: 'Variant editor',
-		ownVariants: 'Custom variants',
-		devOnly: 'only shown in dev mode',
-		recorded: (n: number) => `${n} ${n === 1 ? 'note' : 'notes'} recorded`,
-		name: 'Name',
-		remark: 'Remark',
-		remarkPlaceholder: 'e.g. pinky stretch on the G string',
-		undo: 'Undo',
-		discard: 'Discard',
-		save: 'Save',
-		remove: 'Delete',
-		newVariant: (position: string, quality: string) =>
-			`+ New variant: ${position.toLowerCase()} (${quality.toLowerCase()})`,
-		saveHint: [
-			'Saved in',
-			'as offsets from the position’s starting fret, so it works in every key. Commit and push to publish it.'
-		],
-		saveFailed: (error: string) => `Could not save: ${error}`
+			'Up with the ascending fingering, then back down with the descending one. The small numbers are the fret and the finger.',
+		empty: 'Pick a pattern and it walks you through it step by step.',
+		family: 'Pattern type',
+		families: {
+			position: 'Positions',
+			caged: 'CAGED',
+			compact: 'Compact',
+			'multi-octave': 'Multi-octave',
+			sweep: 'Sweep'
+		} as Record<string, string>,
+		familyHints: {
+			position: 'One five-fret window per chord tone, starting on the low E string.',
+			caged: 'The five CAGED shapes, each built around a barre-chord shape.',
+			compact: 'One or two octaves in a single hand position, from the string you choose.',
+			'multi-octave': 'Two or three octaves up the neck, with position shifts.',
+			sweep: 'One note per string, for sweep picking; rolls and hammer-ons at the ends.'
+		} as Record<string, string>,
+		pattern: 'Pattern',
+		inversion: (i: number) => (i === 0 ? 'Root position' : `${ordinal(i)} inversion`),
+		octaves: (n: number) => `${n} ${n === 1 ? 'octave' : 'octaves'}`,
+		fromString: (s: number) => `From ${enString(s)}`,
+		strings: (n: number) => `${n} strings`,
+		noPatterns:
+			'No playable pattern of this type for this chord. Try another type or a larger hand.',
+		difficulty: 'Difficulty',
+		levels: ['Beginner', 'Elementary', 'Intermediate', 'Advanced', 'Expert'],
+		shifts: (n: number) => `${n} position ${n === 1 ? 'shift' : 'shifts'}`,
+		stretches: (n: number) => `${n} ${n === 1 ? 'stretch' : 'stretches'}`,
+		rolls: (n: number) => `${n} finger ${n === 1 ? 'roll' : 'rolls'}`,
+		handFrets: (n: number) => `hand spans ${n} frets`,
+		finger: 'Finger',
+		fingerN: (n: number) => (n === 0 ? 'open string' : `finger ${n}`),
+		hand: 'Hand',
+		handName: 'Hand size',
+		hands: { small: 'Small', standard: 'Medium', large: 'Large' } as Record<string, string>,
+		handHint: 'How far the fingers may stretch and the hand may shift.'
 	},
 	progressions: {
 		title: 'Progressions',
@@ -378,7 +389,7 @@ const hu: Messages = {
 		}
 	},
 	qualities: {
-		groups: { triads: 'Hármashangzatok', fourNote: 'Négyeshangzatok' },
+		groups: { triads: 'Hármashangzatok', fourNote: 'Négyeshangzatok', more: 'Továbbiak' },
 		names: {
 			maj: 'Dúr',
 			m: 'Moll',
@@ -453,12 +464,7 @@ const hu: Messages = {
 	arpeggios: {
 		boardName: (symbol, position) =>
 			`Gitár fogólap, ${symbol} arpeggio${position ? `, ${position}` : ''}`,
-		variant: 'Változat',
-		variants: 'A fekvés változatai',
-		basic: 'Alap',
 		route: 'Bejárás',
-		recordHint:
-			'Kattints a fogólapon a hangokra a lejátszás sorrendjében, mélyről felfelé; visszafelé magától megy. A fekvésen kívüli (szürke) hangok is választhatók.',
 		previousNote: 'Előző hang',
 		nextNote: 'Következő hang',
 		restart: 'Vissza az elejére',
@@ -467,26 +473,42 @@ const hu: Messages = {
 			`${HU_STRINGS[string] ?? ''} húr, ${fret === 0 ? 'üres' : `${fret}. bund`}`,
 		step: (n, what) => `${n}. hang: ${what}`,
 		walkHint:
-			'Felfelé a fekvés legmélyebb hangjától a legmagasabbig, majd vissza. A kis szám a bund.',
-		empty: 'Válassz egy fekvést, és lépésenként végigvezet rajta.',
-		editor: 'Változatszerkesztő',
-		ownVariants: 'Saját változatok',
-		devOnly: 'csak fejlesztői módban látszik',
-		recorded: (n) => `${n} hang felvéve`,
-		name: 'Név',
-		remark: 'Megjegyzés',
-		remarkPlaceholder: 'pl. kisujjas nyújtás a G húron',
-		undo: 'Visszavonás',
-		discard: 'Elvetés',
-		save: 'Mentés',
-		remove: 'Törlés',
-		newVariant: (position, quality) =>
-			`+ Új változat: ${position.toLowerCase()} (${quality.toLowerCase()})`,
-		saveHint: [
-			'A mentés a',
-			'fájlba ír, a fekvés kezdőbundjához képest, így minden hangnemben működik. Commit és push után élesben is megjelenik.'
-		],
-		saveFailed: (error) => `Nem sikerült menteni: ${error}`
+			'Felfelé a felfelé menő ujjrenddel, majd vissza a lefelé menővel. A kis számok a bund és az ujj.',
+		empty: 'Válassz egy mintát, és lépésenként végigvezet rajta.',
+		family: 'Mintatípus',
+		families: {
+			position: 'Fekvések',
+			caged: 'CAGED',
+			compact: 'Kompakt',
+			'multi-octave': 'Többoktávos',
+			sweep: 'Sweep'
+		},
+		familyHints: {
+			position: 'Akkordhangonként egy ötbundos ablak, a mély E húrtól indulva.',
+			caged: 'Az öt CAGED forma, mindegyik egy barréakkord-forma köré épül.',
+			compact: 'Egy vagy két oktáv egyetlen kéztartásban, a választott húrtól.',
+			'multi-octave': 'Két vagy három oktáv a nyakon felfelé, pozícióváltással.',
+			sweep: 'Húronként egy hang sweep pengetéshez; a végeken gördítés és hammer-on.'
+		},
+		pattern: 'Minta',
+		inversion: (i) => (i === 0 ? 'Alaphelyzet' : `${i}. fordítás`),
+		octaves: (n) => `${n} oktáv`,
+		fromString: (s) => `${capitalized(huArticle(s))}ról`,
+		strings: (n) => `${n} húr`,
+		noPatterns:
+			'Ehhez az akkordhoz nincs játszható minta ebben a típusban. Próbálj másik típust vagy nagyobb kezet.',
+		difficulty: 'Nehézség',
+		levels: ['Kezdő', 'Alapfok', 'Középhaladó', 'Haladó', 'Mester'],
+		shifts: (n) => `${n} pozícióváltás`,
+		stretches: (n) => `${n} nyújtás`,
+		rolls: (n) => `${n} ujjgördítés`,
+		handFrets: (n) => `${n} bundnyi kéztávolság`,
+		finger: 'Ujj',
+		fingerN: (n) => (n === 0 ? 'üres húr' : `${n}. ujj`),
+		hand: 'Kéz',
+		handName: 'Kézméret',
+		hands: { small: 'Kicsi', standard: 'Közepes', large: 'Nagy' },
+		handHint: 'Mennyit nyújthatnak az ujjak, és mekkorát válthat a kéz.'
 	},
 	progressions: {
 		title: 'Progressziók',

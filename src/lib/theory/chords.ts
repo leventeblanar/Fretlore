@@ -1,4 +1,5 @@
 import { Note } from 'tonal';
+import { findChordType } from './arpeggio/chord-source.ts';
 import { boardPositions, pitchClass, type PitchClass } from './notes.ts';
 import { intervalLabel, type BoardNote } from './scales.ts';
 import type { Tuning } from './tuning.ts';
@@ -80,8 +81,19 @@ function roleOf(interval: string): ToneRole {
 	return 'added';
 }
 
+/**
+ * A quality by id: one of QUALITIES, or any other three- or four-note Tonal chord type
+ * (the Arpeggios page offers them all), named by its Tonal alias.
+ */
+export function findQuality(id: string): ChordQuality | undefined {
+	const known = QUALITIES.find((q) => q.id === id);
+	if (known) return known;
+	const t = findChordType(id);
+	return t && t.id === id ? { id: t.id, symbol: t.id, intervals: t.intervals } : undefined;
+}
+
 export function buildChord(root: string, qualityId: string, added: readonly string[] = []): Chord {
-	const quality = QUALITIES.find((q) => q.id === qualityId);
+	const quality = findQuality(qualityId);
 	if (!quality) throw new Error(`unknown chord quality: ${qualityId}`);
 	const extra = ADDED_TONES.filter((t) => added.includes(t.id));
 	if (extra.length !== new Set(added).size)

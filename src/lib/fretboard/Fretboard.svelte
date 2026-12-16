@@ -39,8 +39,10 @@
 		route?: readonly FretPos[];
 		/** The note being played now, ringed. */
 		step?: FretPos | null;
-		/** Makes every note a button (the arpeggio variant editor). */
+		/** Makes every note a button. */
 		onselect?: ((n: BoardNote) => void) | undefined;
+		/** Finger per note ('string-fret' → 0–4), shown when label is 'finger'. */
+		fingers?: ReadonlyMap<string, number>;
 	}
 
 	let {
@@ -55,7 +57,8 @@
 		name,
 		route = [],
 		step = null,
-		onselect
+		onselect,
+		fingers
 	}: Props = $props();
 
 	const inPosition = $derived(
@@ -107,6 +110,7 @@
 			{describeAs}
 			{onhover}
 			{onselect}
+			{fingers}
 		/>
 		<RouteMarker {g} at={step} />
 	</svg>

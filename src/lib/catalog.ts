@@ -1,4 +1,5 @@
 import type { Messages } from './i18n/messages.ts';
+import { arpeggioChordTypes } from './theory/arpeggio/chord-source.ts';
 
 /** The scales offered on the Scales page (tonal names), grouped; src/lib/i18n names them. */
 export const SCALE_GROUPS = [
@@ -31,4 +32,24 @@ export function qualityOptions(m: Messages): Groups {
 		label: m.qualities.groups[g.id],
 		options: g.qualities.map((q) => ({ value: q, label: m.qualities.names[q] ?? q }))
 	}));
+}
+
+/** Every quality id the Arpeggios page offers: the two groups above, then every other Tonal type. */
+export const ARPEGGIO_QUALITIES: readonly string[] = [
+	...QUALITY_GROUPS.flatMap((g) => g.qualities),
+	...arpeggioChordTypes()
+		.map((t) => t.id)
+		.filter((id) => !QUALITY_GROUPS.some((g) => (g.qualities as readonly string[]).includes(id)))
+];
+
+/** The Arpeggios page's picker: triads, four-note chords, and "more" (the other Tonal types by symbol). */
+export function arpeggioQualityOptions(m: Messages): Groups {
+	const named = new Set<string>(QUALITY_GROUPS.flatMap((g) => g.qualities));
+	return [
+		...qualityOptions(m),
+		{
+			label: m.qualities.groups.more,
+			options: ARPEGGIO_QUALITIES.filter((q) => !named.has(q)).map((q) => ({ value: q, label: q }))
+		}
+	];
 }
