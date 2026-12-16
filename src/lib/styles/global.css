@@ -18,6 +18,11 @@ body {
 	min-height: 100vh;
 }
 
+/* Until the app switches to a remembered non-default language (see src/app.html). */
+html[data-locale-pending] body {
+	visibility: hidden;
+}
+
 h1,
 h2,
 h3 {

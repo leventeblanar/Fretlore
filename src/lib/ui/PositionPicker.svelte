@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '#lib/i18n/locale.svelte.ts';
 	import type { Position } from '../theory/positions.ts';
 
 	interface Props {
@@ -10,15 +11,22 @@
 	let { positions, value = $bindable() }: Props = $props();
 	const id = $props.id();
 
-	const range = (p: Position) => `${p.minFret}–${p.maxFret}. bund`;
+	const title = (p: Position) => {
+		const name = p.name ? t().positions.name(p.name) : p.id;
+		return p.variant ? `${name} · ${p.variant}` : name;
+	};
 	const options = $derived([
-		{ value: '', title: 'Teljes nyak', sub: 'minden hang' },
-		...positions.map((p) => ({ value: p.id, title: p.label, sub: range(p) }))
+		{ value: '', title: t().positions.wholeNeck, sub: t().positions.everyNote },
+		...positions.map((p) => ({
+			value: p.id,
+			title: title(p),
+			sub: t().common.frets(p.minFret, p.maxFret)
+		}))
 	]);
 </script>
 
 <fieldset class="positions">
-	<legend>Fekvés</legend>
+	<legend>{t().positions.legend}</legend>
 	<div class="options">
 		{#each options as option (option.value || 'all')}
 			<label class:selected={option.value === value}>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { createGeometry } from './geometry';
+	import { t } from '../i18n/locale.svelte.ts';
 	import Wood from './layers/Wood.svelte';
 	import Inlays from './layers/Inlays.svelte';
 	import Frets from './layers/Frets.svelte';
@@ -28,7 +29,7 @@
 		active?: Position | null;
 		/** Strings marked as not played (×), for chord voicings. */
 		muted?: readonly number[];
-		/** Read out for notes outside `active`. */
+		/** Read out for notes outside `active` (default: 'outside the position'). */
 		outText?: string;
 		/** Read out for each note: scale degree, or just the interval for chords. */
 		describeAs?: 'scale' | 'chord';
@@ -49,7 +50,7 @@
 		label = 'interval',
 		active = null,
 		muted = [],
-		outText = 'fekvésen kívül',
+		outText,
 		describeAs = 'scale',
 		name,
 		route = [],
@@ -85,7 +86,7 @@
 		data-fretboard
 		data-frets={g.frets}
 		role="group"
-		aria-label={name ?? `Gitár fogólap, ${g.frets} bund, standard hangolás`}
+		aria-label={name ?? t().board.describe(g.frets)}
 	>
 		<Wood {g} />
 		<Inlays {g} />

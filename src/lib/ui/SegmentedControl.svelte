@@ -5,7 +5,7 @@
 	}
 
 	interface Props {
-		/** Accessible name of the group, e.g. 'Bundok száma'. */
+		/** Accessible name of the group, e.g. 'Number of frets'. */
 		label: string;
 		options: readonly Option[];
 		value: T;

@@ -40,7 +40,7 @@ export function parseSelection(params: Pick<URLSearchParams, 'get'>): Selection 
 	const sel: Selection = { ...DEFAULT_SELECTION };
 
 	const scale = params.get('scale')?.replace(/-/g, ' ');
-	if (scale && SCALES.some((s) => s.id === scale)) sel.scale = scale;
+	if (scale && SCALES.includes(scale)) sel.scale = scale;
 
 	const key = params.get('key')?.match(/^([A-Ga-g])(s|#|b)?$/);
 	if (key) {

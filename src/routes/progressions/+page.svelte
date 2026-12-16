@@ -11,7 +11,8 @@
 	import VolumeX from '@lucide/svelte/icons/volume-x';
 	import X from '@lucide/svelte/icons/x';
 	import { play, preload, stopAll, strum } from '#lib/audio/guitar.ts';
-	import { SCALE_GROUPS, SCALES } from '#lib/catalog.ts';
+	import { scaleOptions } from '#lib/catalog.ts';
+	import { t } from '#lib/i18n/locale.svelte.ts';
 	import Fretboard from '#lib/fretboard/Fretboard.svelte';
 	import {
 		DEFAULT_PROGRESSION_SELECTION,
@@ -41,7 +42,7 @@
 
 	let sel = $state<ProgressionSelection>({ ...DEFAULT_PROGRESSION_SELECTION, items: [] });
 
-	const info = $derived(SCALES.find((s) => s.id === sel.scale) ?? SCALES[0]);
+	const scaleTitle = $derived(t().scales.names[sel.scale]?.title ?? sel.scale);
 	const tonic = $derived(tonicName(sel.tonicPc, sel.scale));
 	const degrees = $derived(scaleDegrees(tonic, sel.scale));
 	const triads = $derived(diatonicChords(tonic, sel.scale, false));
@@ -232,69 +233,66 @@
 
 	const nameFor = (pc: number) => tonicName(pc, sel.scale);
 
-	const regionOptions = REGIONS.map((r, i) => ({
-		value: i,
-		label: r.minFret === 0 ? 'Nyitott' : `${r.minFret}–${r.maxFret}`
-	}));
+	const regionOptions = $derived(
+		REGIONS.map((r, i) => ({
+			value: i,
+			label: r.minFret === 0 ? t().common.open : `${r.minFret}–${r.maxFret}`
+		}))
+	);
 
-	const scaleGroups = SCALE_GROUPS.map((g) => ({
-		label: g.label,
-		options: g.options
-			.filter((s) => PROGRESSION_SCALES.includes(s))
-			.map((s) => ({ value: s.id, label: s.label }))
-	})).filter((g) => g.options.length);
+	const scaleGroups = $derived(scaleOptions(t(), (s) => PROGRESSION_SCALES.includes(s)));
 
-	const labelOptions = [
-		{ value: 'name', label: 'Hang' },
-		{ value: 'interval', label: 'Intervallum' }
-	] as const;
+	const labelOptions = $derived([
+		{ value: 'name', label: t().common.note },
+		{ value: 'interval', label: t().common.interval }
+	] as const);
 
-	const tempoOptions = [
-		{ value: 'slow', label: 'Lassú' },
-		{ value: 'medium', label: 'Közepes' },
-		{ value: 'fast', label: 'Gyors' }
-	] as const;
+	const tempoOptions = $derived([
+		{ value: 'slow', label: t().common.slow },
+		{ value: 'medium', label: t().common.medium },
+		{ value: 'fast', label: t().common.fast }
+	] as const);
 
 	const legend = $derived([
-		{ family: 'root', text: 'Alaphang' },
-		{ family: 'third', text: 'Terc' },
-		{ family: 'seventh', text: 'Szeptim' },
-		{ family: 'other', text: current ? 'Többi akkordhang' : 'Többi skálahang' }
+		{ family: 'root', text: t().common.root },
+		{ family: 'third', text: t().common.third },
+		{ family: 'seventh', text: t().common.seventh },
+		{ family: 'other', text: current ? t().common.otherChordTones : t().common.otherScaleNotes }
 	]);
 
 	const palette = $derived([
-		{ title: 'Hármashangzatok', seventh: false, chords: triads },
-		{ title: 'Négyeshangzatok', seventh: true, chords: sevenths }
+		{ title: t().qualities.groups.triads, seventh: false, chords: triads },
+		{ title: t().qualities.groups.fourNote, seventh: true, chords: sevenths }
 	]);
 </script>
 
 <svelte:head>
-	<title>{tonic} {info?.title} · Progressziók · FretNoesis</title>
+	<title>{tonic} {scaleTitle} · {t().progressions.title} · FretNoesis</title>
 </svelte:head>
 
 {#snippet block(c: DiatonicChord)}
 	<span class="block-numeral">{c.numeral}</span>
 	<span class="block-symbol">{c.chord.symbol}</span>
-	<span class="block-notes">{c.chord.tones.map((t) => t.name).join(' ')}</span>
+	<span class="block-notes">{c.chord.tones.map((tone) => tone.name).join(' ')}</span>
 {/snippet}
 
 <div class="page">
 	<Card variant="panel">
 		<div class="hero">
 			<div>
-				<p class="eyebrow">Progresszió · {tonic} {info?.title}</p>
+				<p class="eyebrow">{t().progressions.eyebrow} · {tonic} {scaleTitle}</p>
 				<h1>
 					{#if current}
 						<span class="numeral">{current.numeral}</span>
 						{current.chord.symbol}
 					{:else}
-						{tonic} {info?.title}
+						{tonic} {scaleTitle}
 					{/if}
 				</h1>
 				<p class="formula">
 					{#if current}
-						{#each current.chord.tones as t (t.label)}
-							<span>{t.label}<small>{t.name}</small></span>
+						{#each current.chord.tones as tone (tone.label)}
+							<span>{tone.label}<small>{tone.name}</small></span>
 						{/each}
 					{:else}
 						{#each degrees as d (d.degree)}
@@ -304,9 +302,9 @@
 				</p>
 			</div>
 			<div class="control">
-				<span aria-hidden="true">Felirat</span>
+				<span aria-hidden="true">{t().common.labels}</span>
 				<SegmentedControl
-					label="Hangpontok felirata"
+					label={t().common.labelsName}
 					options={labelOptions}
 					bind:value={sel.label}
 				/>
@@ -322,18 +320,18 @@
 			step={current ? (route[note] ?? null) : null}
 			describeAs={current ? 'chord' : 'scale'}
 			name={current
-				? `Gitár fogólap, ${current.chord.symbol} arpeggio`
-				: `Gitár fogólap, ${tonic} ${info?.title ?? ''}`}
+				? t().arpeggios.boardName(current.chord.symbol, null)
+				: `${t().board.name}, ${tonic} ${scaleTitle}`}
 		/>
 
-		<ul class="legend" aria-label="Jelmagyarázat">
+		<ul class="legend" aria-label={t().common.legend}>
 			{#each legend as item (item.family)}
 				<li><span class="swatch {item.family}" aria-hidden="true"></span>{item.text}</li>
 			{/each}
 			{#if current}
-				<li><span class="swatch out" aria-hidden="true"></span>Fekvésen kívül</li>
-				<li><span class="line" aria-hidden="true"></span>Bejárás</li>
-				<li><span class="ring" aria-hidden="true"></span>Most szóló hang</li>
+				<li><span class="swatch out" aria-hidden="true"></span>{t().common.outside}</li>
+				<li><span class="line" aria-hidden="true"></span>{t().common.route}</li>
+				<li><span class="ring" aria-hidden="true"></span>{t().common.sounding}</li>
 			{/if}
 		</ul>
 
@@ -341,7 +339,7 @@
 			<button
 				type="button"
 				class="icon"
-				aria-label="Előző akkord"
+				aria-label={t().progressions.previousChord}
 				disabled={!lane.length}
 				onclick={() => focus(sel.step - 1)}
 			>
@@ -354,12 +352,13 @@
 				disabled={!lane.length}
 				onclick={toggle}
 			>
-				{#if playing}<Pause size={18} /> Szünet{:else}<Play size={18} /> Lejátszás{/if}
+				{#if playing}<Pause size={18} /> {t().common.pause}{:else}<Play size={18} />
+					{t().common.play}{/if}
 			</button>
 			<button
 				type="button"
 				class="icon"
-				aria-label="Következő akkord"
+				aria-label={t().progressions.nextChord}
 				disabled={!lane.length}
 				onclick={() => focus(sel.step + 1)}
 			>
@@ -368,9 +367,9 @@
 			<button
 				type="button"
 				class="icon"
-				aria-label="Hang"
+				aria-label={t().common.sound}
 				aria-pressed={sound}
-				title={sound ? 'Hang kikapcsolása' : 'Hang bekapcsolása'}
+				title={sound ? t().common.mute : t().common.unmute}
 				onclick={() => {
 					sound = !sound;
 					if (!sound) stopAll();
@@ -379,20 +378,25 @@
 				{#if sound}<Volume2 size={18} />{:else}<VolumeX size={18} />{/if}
 			</button>
 			<div class="control">
-				<span aria-hidden="true">Tempó</span>
-				<SegmentedControl label="Tempó" options={tempoOptions} bind:value={tempo} />
+				<span aria-hidden="true">{t().common.tempo}</span>
+				<SegmentedControl label={t().common.tempo} options={tempoOptions} bind:value={tempo} />
 			</div>
 			<div class="control">
-				<span aria-hidden="true">Hol a nyakon</span>
-				<SegmentedControl label="Régió a nyakon" options={regionOptions} bind:value={sel.region} />
+				<span aria-hidden="true">{t().common.whereOnNeck}</span>
+				<SegmentedControl
+					label={t().common.regionOnNeck}
+					options={regionOptions}
+					bind:value={sel.region}
+				/>
 			</div>
 		</div>
 		<section class="lane-section" aria-labelledby="lane-title">
 			<div class="lane-head">
-				<h2 id="lane-title">Progresszió</h2>
+				<h2 id="lane-title">{t().progressions.lane}</h2>
 				{#if lane.length}
 					<button type="button" class="secondary" onclick={clear}>
-						<Trash size={16} /> Ürítés
+						<Trash size={16} />
+						{t().progressions.clear}
 					</button>
 				{/if}
 			</div>
@@ -401,7 +405,7 @@
 				class:drop-end={dropAt !== null && dropAt >= lane.length}
 				class:empty={!lane.length}
 				bind:this={laneEl}
-				aria-label="A progresszió akkordjai"
+				aria-label={t().progressions.laneName}
 				ondragover={dragOver}
 				ondragleave={(e) => {
 					if (!laneEl?.contains(e.relatedTarget as Node | null)) dropAt = null;
@@ -422,7 +426,7 @@
 							class="block"
 							class:current={i === sel.step}
 							aria-current={i === sel.step ? 'step' : undefined}
-							aria-label="{i + 1}. akkord: {c.numeral}, {c.chord.symbol}"
+							aria-label={t().progressions.item(i + 1, c.numeral, c.chord.symbol)}
 							aria-keyshortcuts="Delete Shift+ArrowLeft Shift+ArrowRight"
 							onclick={() => focus(i)}
 							onkeydown={(e) => laneKey(e, i)}
@@ -432,7 +436,7 @@
 						<button
 							type="button"
 							class="remove"
-							aria-label="{i + 1}. akkord ({c.chord.symbol}) törlése"
+							aria-label={t().progressions.removeItem(i + 1, c.chord.symbol)}
 							onclick={() => remove(i)}
 						>
 							<X size={14} />
@@ -440,14 +444,14 @@
 					</li>
 				{:else}
 					<li class="placeholder">
-						Húzd ide a lenti akkordokat, vagy kattints rájuk: a sorrend a progresszió.
+						{t().progressions.placeholder}
 					</li>
 				{/each}
 			</ol>
 		</section>
 
 		<section class="palette-section" aria-labelledby="palette-title">
-			<h2 id="palette-title">A skála fokaira épülő akkordok</h2>
+			<h2 id="palette-title">{t().progressions.palette}</h2>
 			<div class="palette">
 				{#each palette as row (row.title)}
 					<div class="palette-row">
@@ -465,10 +469,10 @@
 									<button
 										type="button"
 										class="block"
-										aria-label="{c.numeral}, {c.chord.symbol}: hozzáadás a progresszióhoz"
+										aria-label={t().progressions.add(c.numeral, c.chord.symbol)}
 										onclick={() => add({ degree: c.degree, seventh: row.seventh })}
 									>
-										<span class="degree">{c.degree}. fok</span>
+										<span class="degree">{t().common.degreeN(c.degree)}</span>
 										{@render block(c)}
 									</button>
 								</li>
@@ -476,27 +480,23 @@
 						</ul>
 					</div>
 				{/each}
-				<p class="hint">
-					Húzd a blokkokat a progresszió sávba (oda, ahová szeretnéd), vagy kattints rájuk, és a
-					végére kerülnek. A sávban húzással átrendezhetők; billentyűzettel Shift + nyilak
-					mozgatnak, a Delete töröl.
-				</p>
+				<p class="hint">{t().progressions.paletteHint}</p>
 			</div>
 		</section>
 	</Card>
 
 	<div class="grid">
-		<Card title="Hangnem">
+		<Card title={t().common.key}>
 			<KeyWheel bind:value={sel.tonicPc} name={nameFor} />
 		</Card>
 
-		<Card title="Skála">
+		<Card title={t().common.scale}>
 			<div class="scale">
-				<Select label="Skálatípus" groups={scaleGroups} bind:value={sel.scale} />
-				<ol class="degrees" aria-label="Skálafokok">
+				<Select label={t().common.scaleType} groups={scaleGroups} bind:value={sel.scale} />
+				<ol class="degrees" aria-label={t().common.scaleDegrees}>
 					{#each degrees as d (d.degree)}
 						<li class:root={d.degree === 1}>
-							<span class="degree">{d.degree}. fok</span>
+							<span class="degree">{t().common.degreeN(d.degree)}</span>
 							<span class="note">{d.note}</span>
 							<span class="interval">{d.interval}</span>
 						</li>

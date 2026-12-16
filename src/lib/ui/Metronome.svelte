@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '#lib/i18n/locale.svelte.ts';
 	import { onDestroy, onMount } from 'svelte';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Pause from '@lucide/svelte/icons/pause';
@@ -120,8 +121,8 @@
 		class="play"
 		class:running
 		onclick={toggle}
-		aria-label={running ? 'Metronóm megállítása (Szóköz)' : 'Metronóm indítása (Szóköz)'}
-		title={running ? 'Megállítás (Szóköz)' : 'Indítás (Szóköz)'}
+		aria-label={running ? t().metronome.stop : t().metronome.start}
+		title={running ? t().metronome.stopShort : t().metronome.startShort}
 	>
 		{#if running}
 			<Pause size={18} strokeWidth={1.75} aria-hidden="true" />
@@ -133,7 +134,7 @@
 	<button
 		class="toggle"
 		onclick={() => (open = !open)}
-		aria-label="Metronóm beállításai"
+		aria-label={t().metronome.settings}
 		aria-expanded={open}
 		aria-controls={panelId}
 	>
@@ -156,13 +157,13 @@
 				step="1"
 				value={bpm}
 				onchange={commitBpm}
-				aria-label="Tempó (BPM)"
+				aria-label={t().metronome.tempo}
 			/>
 			<span aria-hidden="true">BPM</span>
 		</label>
 
 		<div class="meter">
-			<select value={String(beats)} onchange={onMeter} aria-label="Ütemmutató">
+			<select value={String(beats)} onchange={onMeter} aria-label={t().metronome.meter}>
 				{#each METERS as m (m)}
 					<option value={String(m)}>{m}/4</option>
 				{/each}
@@ -172,7 +173,14 @@
 
 		<label class="volume">
 			<Volume2 size={18} strokeWidth={1.75} aria-hidden="true" />
-			<input type="range" min="0" max="100" step="1" bind:value={volume} aria-label="Hangerő" />
+			<input
+				type="range"
+				min="0"
+				max="100"
+				step="1"
+				bind:value={volume}
+				aria-label={t().metronome.volume}
+			/>
 		</label>
 	</div>
 </div>

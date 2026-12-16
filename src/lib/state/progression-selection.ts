@@ -12,7 +12,7 @@ import { tonicName } from '../theory/scales.ts';
 import { REGIONS } from '../theory/voicings.ts';
 
 /** Scales the page offers: the seven-note ones (no pentatonics). */
-export const PROGRESSION_SCALES = SCALES.filter((s) => hasSevenNotes('C', s.id));
+export const PROGRESSION_SCALES = SCALES.filter((s) => hasSevenNotes('C', s));
 
 /** Longest progression the URL keeps. */
 export const MAX_ITEMS = 32;
@@ -68,7 +68,7 @@ export function parseProgressionSelection(
 	const sel: ProgressionSelection = { ...DEFAULT_PROGRESSION_SELECTION, items: [] };
 
 	const scale = params.get('scale')?.replace(/-/g, ' ');
-	if (scale && PROGRESSION_SCALES.some((s) => s.id === scale)) sel.scale = scale;
+	if (scale && PROGRESSION_SCALES.includes(scale)) sel.scale = scale;
 
 	const key = params.get('key')?.match(/^([A-Ga-g])(s|#|b)?$/);
 	if (key) {

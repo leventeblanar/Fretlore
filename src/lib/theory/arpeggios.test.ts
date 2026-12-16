@@ -12,10 +12,10 @@ describe('arpeggioPositions', () => {
 	const positions = arpeggioPositions(c, STANDARD);
 
 	it('gives one position per chord tone, named by the tone it starts on', () => {
-		expect(positions.map((p) => [p.id, p.label, p.minFret, p.maxFret])).toEqual([
-			['1', 'Alaphangról', 8, 12],
-			['2', 'Tercről', 0, 4],
-			['3', 'Kvintről', 3, 7]
+		expect(positions.map((p) => [p.id, p.name, p.minFret, p.maxFret])).toEqual([
+			['1', { kind: 'from', interval: 1 }, 8, 12],
+			['2', { kind: 'from', interval: 3 }, 0, 4],
+			['3', { kind: 'from', interval: 5 }, 3, 7]
 		]);
 	});
 
@@ -72,12 +72,9 @@ describe('arpeggioPositions', () => {
 	});
 
 	it('gives seventh chords four positions, and leaves added tones out', () => {
-		expect(arpeggioPositions(buildChord('G', '7'), STANDARD).map((p) => p.label)).toEqual([
-			'Alaphangról',
-			'Tercről',
-			'Kvintről',
-			'Szeptimről'
-		]);
+		expect(arpeggioPositions(buildChord('G', '7'), STANDARD).map((p) => p.name)).toEqual(
+			[1, 3, 5, 7].map((interval) => ({ kind: 'from', interval }))
+		);
 		expect(arpeggioPositions(buildChord('C', 'maj', ['9']), STANDARD)).toHaveLength(3);
 	});
 });

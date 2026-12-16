@@ -44,7 +44,7 @@ describe('progression selection in the URL', () => {
 			DEFAULT_PROGRESSION_SELECTION
 		);
 		expect(parse('prog=1-5&step=3').step).toBe(0);
-		expect(PROGRESSION_SCALES.map((s) => s.id)).not.toContain('major pentatonic');
+		expect(PROGRESSION_SCALES).not.toContain('major pentatonic');
 	});
 
 	it('round-trips items', () => {

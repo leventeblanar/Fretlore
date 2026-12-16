@@ -4,17 +4,6 @@ import type { FretPos } from './notes.ts';
 import type { Position } from './positions.ts';
 import type { Tuning } from './tuning.ts';
 
-/** Hungarian "starting from …" by interval number: 'Tercről'. */
-const FROM: Readonly<Record<number, string>> = {
-	1: 'Alaphangról',
-	2: 'Szekundról',
-	3: 'Tercről',
-	4: 'Kvartról',
-	5: 'Kvintről',
-	6: 'Szextről',
-	7: 'Szeptimről'
-};
-
 /** Frets one arpeggio position covers: the starting fret and four above it. */
 export const ARPEGGIO_WIDTH = 5;
 
@@ -43,10 +32,9 @@ export function arpeggioPositions(chord: Chord, tuning: Tuning): Position[] {
 			}
 		});
 		const notes = [...byMidi.entries()].sort(([a], [b]) => a - b).map(([, pos]) => pos);
-		const num = Number.parseInt(tone.interval, 10);
 		return {
 			id: String(i + 1),
-			label: FROM[num] ?? `${tone.label} hangról`,
+			name: { kind: 'from', interval: Number.parseInt(tone.interval, 10) },
 			minFret: start,
 			maxFret: start + ARPEGGIO_WIDTH - 1,
 			notes

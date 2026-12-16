@@ -69,6 +69,13 @@
 	--iv-teal: #83c8ba;
 	--iv-lavender: #c9a7ea;
 
+	/* Flags on the language switch (their official colors) */
+	--flag-white: #ffffff;
+	--flag-uk-blue: #012169;
+	--flag-uk-red: #c8102e;
+	--flag-hu-red: #ce2939;
+	--flag-hu-green: #477050;
+
 	/* Typography */
 	--font-ui:
 		'Inter Variable', Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;

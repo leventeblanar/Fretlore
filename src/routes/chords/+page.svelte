@@ -4,7 +4,8 @@
 	import { preload, strum } from '#lib/audio/guitar.ts';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { QUALITY_GROUPS } from '#lib/catalog.ts';
+	import { qualityOptions } from '#lib/catalog.ts';
+	import { t } from '#lib/i18n/locale.svelte.ts';
 	import Fretboard from '#lib/fretboard/Fretboard.svelte';
 	import {
 		BASS_STRINGS,
@@ -84,7 +85,6 @@
 	const active = $derived<Position | null>(
 		played && {
 			id: played.id,
-			label: chord.symbol,
 			...(byString ? voicingRange(played) : region),
 			notes: played.frets.flatMap((fret, string) => (fret === null ? [] : [{ string, fret }]))
 		}
@@ -106,47 +106,38 @@
 	const strumChosen = () => strum(chosenMidis);
 
 	const roles = (v: (typeof all)[number]) =>
-		voicingTones(chord, v, STANDARD).map((t) => t?.role ?? null);
-
-	// With the Hungarian article: 'az A (5.) húr', 'a mély E (6.) húr'.
-	const STRING_NAMES = ['a mély E (6.)', 'az A (5.)', 'a D (4.)', 'a G (3.)'];
-	const stringText = (s: number) => `${STRING_NAMES[s] ?? ''} húr`;
-	const capitalized = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+		voicingTones(chord, v, STANDARD).map((tone) => tone?.role ?? null);
 
 	const rangeText = (i: number) => {
 		const r = REGIONS[i];
 		return r
 			? r.minFret === 0
-				? 'nyitott fekvés (0–4. bund)'
-				: `${r.minFret}–${r.maxFret}. bund`
+				? t().chords.openPosition
+				: t().common.frets(r.minFret, r.maxFret)
 			: '';
 	};
 
 	// Added-tone chips: faded when the chord with that tone has no voicing in this region.
 	const chips = $derived(
-		(close ? [] : ADDED_TONES).map((t) => {
-			if (sel.added.includes(t.id)) return { id: t.id };
-			const withIt = buildChord(root, sel.quality, [...sel.added, t.id]);
+		(close ? [] : ADDED_TONES).map((tone) => {
+			if (sel.added.includes(tone.id)) return { id: tone.id };
+			const withIt = buildChord(root, sel.quality, [...sel.added, tone.id]);
 			if (byString) {
 				const on = (s: number) =>
 					voicingsOnString(withIt, { tuning: STANDARD, string: s, perInversion: 1 }).length > 0;
-				if (on(sel.bass)) return { id: t.id };
+				if (on(sel.bass)) return { id: tone.id };
 				const others = BASS_STRINGS.filter((s) => s !== sel.bass && on(s));
 				return {
-					id: t.id,
-					unavailable: others.length
-						? `Ezen a húron nem fogható le. Próbáld: ${others.map(stringText).join(', ')}.`
-						: 'Ezzel a hanggal egyik basszushúron sem fogható le.'
+					id: tone.id,
+					unavailable: others.length ? t().chords.notOnString(others) : t().chords.notOnAnyString
 				};
 			}
-			if (voicings(withIt, { tuning: STANDARD, ...region, limit: 1 }).length) return { id: t.id };
+			if (voicings(withIt, { tuning: STANDARD, ...region, limit: 1 }).length)
+				return { id: tone.id };
 			const near = nearestRegion(withIt, sel.region, STANDARD);
 			return {
-				id: t.id,
-				unavailable:
-					near === null
-						? 'Ezzel a hanggal sehol nem fogható le.'
-						: `Itt nem fogható le. Legközelebb: ${rangeText(near)}.`
+				id: tone.id,
+				unavailable: near === null ? t().chords.nowhere : t().chords.notHere(rangeText(near))
 			};
 		})
 	);
@@ -190,7 +181,7 @@
 
 	const fretText = (v: Voicing) => {
 		const { minFret, maxFret } = voicingRange(v);
-		return `${minFret}–${maxFret}. bund`;
+		return t().common.frets(minFret, maxFret);
 	};
 	const octaveOptions = $derived(
 		byString && chosen && fitsHigher(chosen)
@@ -210,75 +201,82 @@
 	};
 
 	const modeOptions = $derived<{ value: StringMode; label: string }[]>([
-		{ value: 'close', label: `Szűk (${buildChord(root, sel.quality).tones.length} hang)` },
-		{ value: 'full', label: 'Teljes fordítás' }
+		{ value: 'close', label: t().chords.close(buildChord(root, sel.quality).tones.length) },
+		{ value: 'full', label: t().chords.full }
 	]);
 
 	const nameFor = (pc: number) => rootName(pc, sel.quality);
 
-	const viewOptions: { value: ChordView; label: string }[] = [
-		{ value: 'region', label: 'Fekvés szerint' },
-		{ value: 'string', label: 'Húr szerint' }
-	];
+	const viewOptions = $derived<{ value: ChordView; label: string }[]>([
+		{ value: 'region', label: t().chords.byRegion },
+		{ value: 'string', label: t().chords.byString }
+	]);
 
 	const bassOptions = $derived(
 		BASS_STRINGS.filter((s) => !close || s + chord.tones.length <= STANDARD.strings.length).map(
 			(s) => ({
 				value: s,
-				label: ['E (6.)', 'A (5.)', 'D (4.)', 'G (3.)'][s] ?? ''
+				label: t().chords.bassOptions[s] ?? ''
 			})
 		)
 	);
 
-	const regionOptions = REGIONS.map((r, i) => ({
-		value: i,
-		label: r.minFret === 0 ? 'Nyitott' : `${r.minFret}–${r.maxFret}`
-	}));
+	const regionOptions = $derived(
+		REGIONS.map((r, i) => ({
+			value: i,
+			label: r.minFret === 0 ? t().common.open : `${r.minFret}–${r.maxFret}`
+		}))
+	);
 
 	const inversionOptions = $derived<{ value: InversionFilter; label: string }[]>([
-		{ value: 'all', label: 'Mind' },
-		{ value: '0', label: 'Alap' },
-		{ value: '1', label: 'Terc' },
-		{ value: '2', label: 'Kvint' },
-		...(chord.tones.some((t) => t.role === 'seventh')
-			? [{ value: '3' as const, label: 'Szeptim' }]
+		{ value: 'all', label: t().chords.inversions.all },
+		{ value: '0', label: t().chords.inversions['0'] },
+		{ value: '1', label: t().chords.inversions['1'] },
+		{ value: '2', label: t().chords.inversions['2'] },
+		...(chord.tones.some((tone) => tone.role === 'seventh')
+			? [{ value: '3' as const, label: t().chords.inversions['3'] }]
 			: [])
 	]);
 
-	const labelOptions = [
-		{ value: 'name', label: 'Hang' },
-		{ value: 'interval', label: 'Intervallum' }
-	] as const;
+	const labelOptions = $derived([
+		{ value: 'name', label: t().common.note },
+		{ value: 'interval', label: t().common.interval }
+	] as const);
 
-	const legend = [
-		{ family: 'root', text: 'Alaphang' },
-		{ family: 'third', text: 'Terc' },
-		{ family: 'seventh', text: 'Szeptim' },
-		{ family: 'other', text: 'Többi akkordhang' },
-		{ family: 'out', text: 'Nem része a fogásnak' }
-	] as const;
+	const legend = $derived([
+		{ family: 'root', text: t().common.root },
+		{ family: 'third', text: t().common.third },
+		{ family: 'seventh', text: t().common.seventh },
+		{ family: 'other', text: t().common.otherChordTones },
+		{ family: 'out', text: t().chords.notInVoicingLegend }
+	]);
+
+	const qualityGroups = $derived(qualityOptions(t()));
 </script>
 
-<svelte:head><title>{chord.symbol} · Akkordok · FretNoesis</title></svelte:head>
+<svelte:head><title>{chord.symbol} · {t().chords.title} · FretNoesis</title></svelte:head>
 
 <div class="page">
 	<Card variant="panel">
 		<div class="hero">
 			<div>
-				<p class="eyebrow">Akkord</p>
+				<p class="eyebrow">{t().chords.eyebrow}</p>
 				<h1>{chord.symbol}</h1>
 				<p class="formula">
-					{#each chord.tones as t (t.label)}
-						<span class:optional={!t.required} title={t.required ? undefined : 'elhagyható'}>
-							{t.label}<small>{t.name}</small>
+					{#each chord.tones as tone (tone.label)}
+						<span
+							class:optional={!tone.required}
+							title={tone.required ? undefined : t().chords.optional}
+						>
+							{tone.label}<small>{tone.name}</small>
 						</span>
 					{/each}
 				</p>
 			</div>
 			<div class="control">
-				<span aria-hidden="true">Felirat</span>
+				<span aria-hidden="true">{t().common.labels}</span>
 				<SegmentedControl
-					label="Hangpontok felirata"
+					label={t().common.labelsName}
 					options={labelOptions}
 					bind:value={sel.label}
 				/>
@@ -291,37 +289,45 @@
 			label={sel.label}
 			{active}
 			{muted}
-			outText="nem része a fogásnak"
+			outText={t().chords.notInVoicing}
 			describeAs="chord"
-			name="Gitár fogólap, {chord.symbol}{played ? `, fogás: ${played.id}` : ''}"
+			name={t().chords.boardName(chord.symbol, played?.id ?? null)}
 		/>
 
-		<ul class="legend" aria-label="Jelmagyarázat">
+		<ul class="legend" aria-label={t().common.legend}>
 			{#each legend as item (item.family)}
 				<li><span class="swatch {item.family}" aria-hidden="true"></span>{item.text}</li>
 			{/each}
-			<li><span class="mute" aria-hidden="true">×</span>Nem szóló húr</li>
+			<li><span class="mute" aria-hidden="true">×</span>{t().chords.mutedString}</li>
 		</ul>
 
 		<div class="filters">
 			<div class="control">
-				<span aria-hidden="true">Nézet</span>
-				<SegmentedControl label="Fogások keresése" options={viewOptions} bind:value={sel.view} />
+				<span aria-hidden="true">{t().chords.view}</span>
+				<SegmentedControl label={t().chords.viewName} options={viewOptions} bind:value={sel.view} />
 			</div>
 			{#if byString}
 				<div class="control">
-					<span aria-hidden="true">Basszushúr</span>
-					<SegmentedControl label="Basszushúr" options={bassOptions} bind:value={sel.bass} />
+					<span aria-hidden="true">{t().chords.bassString}</span>
+					<SegmentedControl
+						label={t().chords.bassString}
+						options={bassOptions}
+						bind:value={sel.bass}
+					/>
 				</div>
 				<div class="control">
-					<span aria-hidden="true">Fogás</span>
-					<SegmentedControl label="Fogás típusa" options={modeOptions} bind:value={sel.mode} />
+					<span aria-hidden="true">{t().chords.voicing}</span>
+					<SegmentedControl
+						label={t().chords.voicingType}
+						options={modeOptions}
+						bind:value={sel.mode}
+					/>
 				</div>
 				{#if octaveOptions.length}
 					<div class="control">
-						<span aria-hidden="true">Hol a nyakon</span>
+						<span aria-hidden="true">{t().common.whereOnNeck}</span>
 						<SegmentedControl
-							label="A fogás helye a nyakon"
+							label={t().chords.voicingOnNeck}
 							options={octaveOptions}
 							bind:value={octaveChoice.value}
 						/>
@@ -329,18 +335,18 @@
 				{/if}
 			{:else}
 				<div class="control">
-					<span aria-hidden="true">Régió</span>
+					<span aria-hidden="true">{t().common.region}</span>
 					<SegmentedControl
-						label="Régió a nyakon"
+						label={t().common.regionOnNeck}
 						options={regionOptions}
 						bind:value={sel.region}
 					/>
 				</div>
 			{/if}
 			<div class="control">
-				<span aria-hidden="true">Fordítás</span>
+				<span aria-hidden="true">{t().chords.inversion}</span>
 				<SegmentedControl
-					label="Fordítás szerinti szűrés"
+					label={t().chords.inversionName}
 					options={inversionOptions}
 					bind:value={sel.inversion}
 				/>
@@ -349,77 +355,71 @@
 	</Card>
 
 	<div class="grid">
-		<Card title="Alaphang">
+		<Card title={t().common.root}>
 			<KeyWheel bind:value={sel.rootPc} name={nameFor} />
 		</Card>
 
-		<Card title="Akkord">
+		<Card title={t().common.chord}>
 			<div class="chord-controls">
-				<Select label="Akkordtípus" groups={QUALITY_GROUPS} bind:value={sel.quality} />
+				<Select label={t().common.chordType} groups={qualityGroups} bind:value={sel.quality} />
 				<div class="field">
-					<span class="field-label" id="added-label">Hozzáadott hangok</span>
+					<span class="field-label" id="added-label">{t().chords.addedTones}</span>
 					{#if close}
 						<p class="hint">
-							Szűk fogásban csak az alapakkord hangjai szólnak ({chord.tones
-								.map((t) => t.label)
-								.join('–')}), egy-egy szomszédos húron. A hozzáadott hangokhoz válts teljes
-							fordításra.
+							{t().chords.closeHint(chord.tones.map((tone) => tone.label).join('–'))}
 						</p>
 						<button type="button" class="primary" onclick={() => (sel.mode = 'full')}>
-							Teljes fordítás
+							{t().chords.full}
 						</button>
 					{:else}
 						<ToneChips
-							label="Hozzáadott hangok"
+							label={t().chords.addedTones}
 							{chips}
 							bind:value={sel.added}
-							order={ADDED_TONES.map((t) => t.id)}
+							order={ADDED_TONES.map((tone) => tone.id)}
 						/>
-						<p class="hint">
-							A szaggatott keretes hangokkal {byString ? 'ezen a basszushúron' : 'ebben a régióban'} nincs
-							lefogható fogás; vidd fölé az egeret, és megmutatja, hol van.
-						</p>
+						<p class="hint">{t().chords.chipsHint(byString)}</p>
 					{/if}
 				</div>
 			</div>
 		</Card>
 	</div>
 
-	<Card title="Fogások · {byString ? `basszus ${stringText(sel.bass)}on` : rangeText(sel.region)}">
+	<Card
+		title={byString
+			? t().chords.voicingsOnString(sel.bass)
+			: t().chords.voicingsIn(rangeText(sel.region))}
+	>
 		{#if shown.length}
 			<div class="voicing-list">
 				<button type="button" class="strum" onclick={strumChosen}>
-					<Play size={16} /> Pengetés
+					<Play size={16} />
+					{t().chords.strum}
 				</button>
 				<VoicingPicker voicings={listed} {roles} bind:value={voicingChoice.value} />
 			</div>
 		{:else if all.length}
-			<p class="empty">
-				{byString ? 'Ezen a húron' : 'Ebben a régióban'} nincs ilyen fordítás. Válaszd a „Mind” szűrőt.
-			</p>
+			<p class="empty">{t().chords.noSuchInversion(byString)}</p>
 		{:else if byString}
 			<div class="empty">
-				<p>{capitalized(stringText(sel.bass))}ról nincs lefogható {chord.symbol}.</p>
+				<p>{t().chords.noneFromString(sel.bass, chord.symbol)}</p>
 				{#each otherStrings as s (s)}
 					<button type="button" class="primary" onclick={() => (sel.bass = s)}>
-						Basszus {stringText(s)}on
+						{t().chords.bassOn(s)}
 					</button>
 				{:else}
-					<p>
-						Egyik basszushúron sem fogható le 4 bundos fesztávval: próbálj kevesebb hozzáadott
-						hangot.
-					</p>
+					<p>{t().chords.noneOnAnyString}</p>
 				{/each}
 			</div>
 		{:else}
 			<div class="empty">
-				<p>Ebben a régióban nincs lefogható {chord.symbol}.</p>
+				<p>{t().chords.noneInRegion(chord.symbol)}</p>
 				{#if elsewhere !== null}
 					<button type="button" class="primary" onclick={() => (sel.region = elsewhere ?? 0)}>
-						Ugrás ide: {rangeText(elsewhere)}
+						{t().chords.goTo(rangeText(elsewhere))}
 					</button>
 				{:else}
-					<p>Sehol nem fogható le 4 bundos fesztávval: próbálj kevesebb hozzáadott hangot.</p>
+					<p>{t().chords.noneAnywhere}</p>
 				{/if}
 			</div>
 		{/if}

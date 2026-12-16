@@ -2,6 +2,7 @@
 	import { intervalFamily, type BoardNote } from '../../theory/scales.ts';
 	import type { BoardGeometry } from '../geometry';
 	import type { LabelMode } from '../types';
+	import { t } from '../../i18n/locale.svelte.ts';
 
 	interface Props {
 		g: BoardGeometry;
@@ -11,7 +12,7 @@
 		highlight: number | null;
 		/** Keys ('string-fret') of the active position; null = no position, all in color. */
 		inPosition: ReadonlySet<string> | null;
-		outText: string;
+		outText: string | undefined;
 		describeAs: 'scale' | 'chord';
 		onhover: (pc: number | null) => void;
 		/** When set, every note is a button that calls it (the arpeggio variant editor). */
@@ -40,13 +41,14 @@
 
 	function describe(n: BoardNote): string {
 		// Strings are numbered the guitarist's way: 1 = high E, 6 = low E.
-		const fret = n.fret === 0 ? 'üres húr' : `${n.fret}. bund`;
-		const where = isOut(n) ? `, ${outText}` : '';
+		const m = t().board;
+		const fret = n.fret === 0 ? m.openString : m.fret(n.fret);
+		const where = isOut(n) ? `, ${outText ?? m.outside}` : '';
 		const what =
 			describeAs === 'chord'
 				? `${n.name} (${n.interval})`
-				: `${n.name}, ${n.degree}. fok (${n.interval})`;
-		return `${what}, ${stringCount - n.string}. húr, ${fret}${where}`;
+				: `${n.name}, ${m.degree(n.degree)} (${n.interval})`;
+		return `${what}, ${m.string(stringCount - n.string)}, ${fret}${where}`;
 	}
 </script>
 
@@ -59,7 +61,7 @@
 
 {#if onselect}
 	<!-- Editor: every note is a button. -->
-	<g class="notes" class:dimmed={highlight !== null} role="group" aria-label="Kattintható hangok">
+	<g class="notes" class:dimmed={highlight !== null} role="group" aria-label={t().board.clickable}>
 		{#each notes as n (`${n.string}-${n.fret}`)}
 			<g
 				class="note selectable {intervalFamily(n.interval)}"
@@ -79,7 +81,7 @@
 		{/each}
 	</g>
 {:else}
-	<g class="notes" class:dimmed={highlight !== null} role="list" aria-label="Skálahangok">
+	<g class="notes" class:dimmed={highlight !== null} role="list" aria-label={t().board.scaleNotes}>
 		{#each notes as n (`${n.string}-${n.fret}`)}
 			<g
 				class="note {intervalFamily(n.interval)}"

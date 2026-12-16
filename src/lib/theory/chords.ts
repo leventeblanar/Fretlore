@@ -8,7 +8,7 @@ export type ToneRole = 'root' | 'third' | 'fifth' | 'seventh' | 'added';
 export interface ChordTone {
 	/** tonal interval name: '3M', '9m'. */
 	interval: string;
-	/** Guitarist label: '3', 'b9', '#11'. */
+	/** Guitarist 'b9', '#11'. */
 	label: string;
 	/** Spelled from the root: 'Bb' in C7. */
 	name: string;
@@ -22,37 +22,33 @@ export interface ChordQuality {
 	id: string;
 	/** Printed after the root: 'm7b5'. */
 	symbol: string;
-	/** Hungarian name for the picker. */
-	label: string;
 	intervals: readonly string[];
 }
 
 export const QUALITIES: readonly ChordQuality[] = [
-	{ id: 'maj', symbol: '', label: 'Dúr', intervals: ['1P', '3M', '5P'] },
-	{ id: 'm', symbol: 'm', label: 'Moll', intervals: ['1P', '3m', '5P'] },
-	{ id: '7', symbol: '7', label: 'Domináns szeptim (7)', intervals: ['1P', '3M', '5P', '7m'] },
-	{ id: 'maj7', symbol: 'maj7', label: 'Nagy szeptim (maj7)', intervals: ['1P', '3M', '5P', '7M'] },
-	{ id: 'm7', symbol: 'm7', label: 'Moll szeptim (m7)', intervals: ['1P', '3m', '5P', '7m'] },
+	{ id: 'maj', symbol: '', intervals: ['1P', '3M', '5P'] },
+	{ id: 'm', symbol: 'm', intervals: ['1P', '3m', '5P'] },
+	{ id: '7', symbol: '7', intervals: ['1P', '3M', '5P', '7m'] },
+	{ id: 'maj7', symbol: 'maj7', intervals: ['1P', '3M', '5P', '7M'] },
+	{ id: 'm7', symbol: 'm7', intervals: ['1P', '3m', '5P', '7m'] },
 	{
 		id: 'mMaj7',
 		symbol: 'm(maj7)',
-		label: 'Moll nagy szeptim',
 		intervals: ['1P', '3m', '5P', '7M']
 	},
-	{ id: 'm7b5', symbol: 'm7b5', label: 'Félszűkített (m7b5)', intervals: ['1P', '3m', '5d', '7m'] },
-	{ id: 'dim', symbol: 'dim', label: 'Szűkített', intervals: ['1P', '3m', '5d'] },
-	{ id: 'dim7', symbol: 'dim7', label: 'Szűkített szeptim', intervals: ['1P', '3m', '5d', '7d'] },
-	{ id: 'aug', symbol: 'aug', label: 'Bővített', intervals: ['1P', '3M', '5A'] },
+	{ id: 'm7b5', symbol: 'm7b5', intervals: ['1P', '3m', '5d', '7m'] },
+	{ id: 'dim', symbol: 'dim', intervals: ['1P', '3m', '5d'] },
+	{ id: 'dim7', symbol: 'dim7', intervals: ['1P', '3m', '5d', '7d'] },
+	{ id: 'aug', symbol: 'aug', intervals: ['1P', '3M', '5A'] },
 	{
 		id: 'maj7#5',
 		symbol: 'maj7#5',
-		label: 'Bővített nagy szeptim (maj7#5)',
 		intervals: ['1P', '3M', '5A', '7M']
 	},
-	{ id: '6', symbol: '6', label: 'Dúr szext (6)', intervals: ['1P', '3M', '5P', '6M'] },
-	{ id: 'm6', symbol: 'm6', label: 'Moll szext (m6)', intervals: ['1P', '3m', '5P', '6M'] },
-	{ id: 'sus2', symbol: 'sus2', label: 'sus2', intervals: ['1P', '2M', '5P'] },
-	{ id: 'sus4', symbol: 'sus4', label: 'sus4', intervals: ['1P', '4P', '5P'] }
+	{ id: '6', symbol: '6', intervals: ['1P', '3M', '5P', '6M'] },
+	{ id: 'm6', symbol: 'm6', intervals: ['1P', '3m', '5P', '6M'] },
+	{ id: 'sus2', symbol: 'sus2', intervals: ['1P', '2M', '5P'] },
+	{ id: 'sus4', symbol: 'sus4', intervals: ['1P', '4P', '5P'] }
 ];
 
 /** Notes that can be added on top of any chord. */

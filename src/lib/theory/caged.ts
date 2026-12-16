@@ -63,6 +63,6 @@ export function cagedPositions(tonic: string, scale: string, tuning: Tuning): Po
 		const notes = board
 			.filter((p) => p.fret >= start && p.fret <= end)
 			.map(({ string, fret }) => ({ string, fret }));
-		return { id, label: `${id} forma`, ...fretRange(notes), notes };
+		return { id, name: { kind: 'shape', shape: id }, ...fretRange(notes), notes };
 	});
 }

@@ -2,7 +2,8 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { SCALE_GROUPS, SCALES } from '#lib/catalog.ts';
+	import { scaleOptions } from '#lib/catalog.ts';
+	import { t } from '#lib/i18n/locale.svelte.ts';
 	import Fretboard from '#lib/fretboard/Fretboard.svelte';
 	import type { LabelMode } from '#lib/fretboard/types.ts';
 	import {
@@ -24,7 +25,7 @@
 
 	let sel = $state<Selection>({ ...DEFAULT_SELECTION });
 
-	const info = $derived(SCALES.find((s) => s.id === sel.scale) ?? SCALES[0]);
+	const scaleTitle = $derived(t().scales.names[sel.scale]?.title ?? sel.scale);
 	const tonic = $derived(tonicName(sel.tonicPc, sel.scale));
 	const degrees = $derived(scaleDegrees(tonic, sel.scale));
 	const notes = $derived(scaleOnBoard(tonic, sel.scale, STANDARD, sel.frets));
@@ -64,23 +65,23 @@
 	});
 
 	const nameFor = (pc: number) => tonicName(pc, sel.scale);
-	const range = (p: { minFret: number; maxFret: number }) => `${p.minFret}–${p.maxFret}. bund`;
+	const range = (p: { minFret: number; maxFret: number }) => t().common.frets(p.minFret, p.maxFret);
 
 	const fretOptions = [
 		{ value: 22, label: '22' },
 		{ value: 24, label: '24' }
 	] as const;
 
-	const labelOptions: { value: LabelMode; label: string }[] = [
-		{ value: 'name', label: 'Hang' },
-		{ value: 'interval', label: 'Intervallum' },
-		{ value: 'degree', label: 'Fok' }
-	];
+	const labelOptions = $derived<{ value: LabelMode; label: string }[]>([
+		{ value: 'name', label: t().common.note },
+		{ value: 'interval', label: t().common.interval },
+		{ value: 'degree', label: t().common.degree }
+	]);
 
-	const systemOptions: { value: PositionSystem; label: string }[] = [
-		{ value: '3nps', label: '3 hang/húr' },
+	const systemOptions = $derived<{ value: PositionSystem; label: string }[]>([
+		{ value: '3nps', label: t().scales.threeNps },
 		{ value: 'caged', label: 'CAGED' }
-	];
+	]);
 
 	const octaveOptions = $derived(
 		base && upper
@@ -99,63 +100,64 @@
 		}
 	};
 
-	const scaleGroups = SCALE_GROUPS.map((g) => ({
-		label: g.label,
-		options: g.options.map((s) => ({ value: s.id, label: s.label }))
-	}));
+	const scaleGroups = $derived(scaleOptions(t()));
 
-	const legend = [
-		{ family: 'root', text: 'Alaphang' },
-		{ family: 'third', text: 'Terc' },
-		{ family: 'seventh', text: 'Szeptim' },
-		{ family: 'other', text: 'Többi skálahang' }
-	] as const;
+	const legend = $derived([
+		{ family: 'root', text: t().common.root },
+		{ family: 'third', text: t().common.third },
+		{ family: 'seventh', text: t().common.seventh },
+		{ family: 'other', text: t().common.otherScaleNotes }
+	]);
 </script>
 
-<svelte:head><title>{tonic} {info?.title} · FretNoesis</title></svelte:head>
+<svelte:head><title>{tonic} {scaleTitle} · FretNoesis</title></svelte:head>
 
 <div class="page">
 	<Card variant="panel">
 		<div class="hero">
 			<div>
-				<p class="eyebrow">Skála</p>
-				<h1>{tonic} {info?.title}</h1>
+				<p class="eyebrow">{t().scales.eyebrow}</p>
+				<h1>{tonic} {scaleTitle}</h1>
 				<p class="formula">{degrees.map((d) => d.interval).join('  ')}</p>
 			</div>
 			<div class="controls">
 				<div class="control">
-					<span aria-hidden="true">Felirat</span>
+					<span aria-hidden="true">{t().common.labels}</span>
 					<SegmentedControl
-						label="Hangpontok felirata"
+						label={t().common.labelsName}
 						options={labelOptions}
 						bind:value={sel.label}
 					/>
 				</div>
 				<div class="control">
-					<span aria-hidden="true">Bundok</span>
-					<SegmentedControl label="Bundok száma" options={fretOptions} bind:value={sel.frets} />
+					<span aria-hidden="true">{t().scales.frets}</span>
+					<SegmentedControl
+						label={t().scales.fretCount}
+						options={fretOptions}
+						bind:value={sel.frets}
+					/>
 				</div>
 			</div>
 		</div>
 
 		<Fretboard frets={sel.frets} {notes} label={sel.label} {active} />
 
-		<ul class="legend" aria-label="Jelmagyarázat">
+		<ul class="legend" aria-label={t().common.legend}>
 			{#each legend as item (item.family)}
 				<li><span class="swatch {item.family}" aria-hidden="true"></span>{item.text}</li>
 			{/each}
 			{#if active}
-				<li><span class="swatch out" aria-hidden="true"></span>Fekvésen kívül</li>
+				<li><span class="swatch out" aria-hidden="true"></span>{t().common.outside}</li>
 			{/if}
-			<li class="hint">Vidd az egeret egy hangra: az összes ugyanilyen hang kiemelődik.</li>
+			<li class="hint">{t().scales.hoverHint}</li>
 		</ul>
 
 		<div class="positions">
 			{#if caged}
 				<div class="control">
-					<span aria-hidden="true">Rendszer</span>
+					<span aria-hidden="true">{t().scales.system}</span>
 					<SegmentedControl
-						label="Fekvésrendszer"
+						label={t().scales.systemName}
 						options={systemOptions}
 						bind:value={sel.system}
 					/>
@@ -164,9 +166,9 @@
 			<PositionPicker {positions} bind:value={sel.position} />
 			{#if octaveOptions.length}
 				<div class="control">
-					<span aria-hidden="true">Hol a nyakon</span>
+					<span aria-hidden="true">{t().common.whereOnNeck}</span>
 					<SegmentedControl
-						label="A fekvés helye a nyakon"
+						label={t().common.positionOnNeck}
 						options={octaveOptions}
 						bind:value={octaveChoice.value}
 					/>
@@ -176,17 +178,17 @@
 	</Card>
 
 	<div class="grid">
-		<Card title="Hangnem">
+		<Card title={t().common.key}>
 			<KeyWheel bind:value={sel.tonicPc} name={nameFor} />
 		</Card>
 
-		<Card title="Skála">
+		<Card title={t().common.scale}>
 			<div class="scale">
-				<Select label="Skálatípus" groups={scaleGroups} bind:value={sel.scale} />
-				<ol class="degrees" aria-label="Skálafokok">
+				<Select label={t().common.scaleType} groups={scaleGroups} bind:value={sel.scale} />
+				<ol class="degrees" aria-label={t().common.scaleDegrees}>
 					{#each degrees as d (d.degree)}
 						<li class:root={d.degree === 1}>
-							<span class="degree">{d.degree}. fok</span>
+							<span class="degree">{t().common.degreeN(d.degree)}</span>
 							<span class="note">{d.note}</span>
 							<span class="interval">{d.interval}</span>
 						</li>

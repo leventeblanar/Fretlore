@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '#lib/i18n/locale.svelte.ts';
 	import ChordDiagram from './ChordDiagram.svelte';
 	import type { ToneRole } from '../theory/chords.ts';
 	import type { Voicing } from '../theory/voicings.ts';
@@ -15,14 +16,14 @@
 	const id = $props.id();
 
 	function inversionText(v: Voicing): string {
-		if (v.inversion === 0) return 'Alaphelyzet';
-		if (v.inversion === null) return `Basszus: ${v.bass}`;
-		return `${['', 'Terc', 'Kvint', 'Szeptim'][v.inversion]} fordítás`;
+		if (v.inversion === 0) return t().voicings.rootPosition;
+		if (v.inversion === null) return t().voicings.bass(v.bass);
+		return t().voicings.inversion(v.inversion);
 	}
 </script>
 
 <fieldset class="voicings">
-	<legend class="visually-hidden">Fogások</legend>
+	<legend class="visually-hidden">{t().voicings.legend}</legend>
 	{#each voicings as v (v.id)}
 		<label class:selected={v.id === value}>
 			<input

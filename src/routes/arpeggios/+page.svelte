@@ -10,7 +10,8 @@
 	import Volume2 from '@lucide/svelte/icons/volume-2';
 	import VolumeX from '@lucide/svelte/icons/volume-x';
 	import { play, preload, stopAll } from '#lib/audio/guitar.ts';
-	import { QUALITY_GROUPS } from '#lib/catalog.ts';
+	import { qualityOptions } from '#lib/catalog.ts';
+	import { t } from '#lib/i18n/locale.svelte.ts';
 	import variantData from '#lib/data/arpeggio-variants.json';
 	import Fretboard from '#lib/fretboard/Fretboard.svelte';
 	import {
@@ -158,7 +159,7 @@
 			allVariants = next;
 			return true;
 		} catch (e) {
-			saveError = `Nem sikerült menteni: ${e instanceof Error ? e.message : String(e)}`;
+			saveError = t().arpeggios.saveFailed(e instanceof Error ? e.message : String(e));
 			return false;
 		}
 	}
@@ -204,14 +205,17 @@
 	});
 
 	const nameFor = (pc: number) => rootName(pc, sel.quality);
-	const range = (p: { minFret: number; maxFret: number }) => `${p.minFret}–${p.maxFret}. bund`;
-	// Guitarist string numbers: 6 = low E … 1 = high E.
-	const STRING_LABELS = ['E (6.)', 'A (5.)', 'D (4.)', 'G (3.)', 'H (2.)', 'e (1.)'];
-	const where = (n: { string: number; fret: number }) =>
-		`${STRING_LABELS[n.string] ?? ''} húr, ${n.fret === 0 ? 'üres' : `${n.fret}. bund`}`;
+	const range = (p: { minFret: number; maxFret: number }) => t().common.frets(p.minFret, p.maxFret);
+	const where = (n: { string: number; fret: number }) => t().arpeggios.where(n.string, n.fret);
+	// The shown position's name: 'From the 3rd', with the variant if one is laid on it.
+	const shownName = $derived(
+		shown?.name
+			? `${t().positions.name(shown.name)}${shown.variant ? ` · ${shown.variant}` : ''}`
+			: null
+	);
 
 	const variantOptions = $derived([
-		{ value: '', label: 'Alap' },
+		{ value: '', label: t().arpeggios.basic },
 		...variants.map((v, i) => ({ value: String(i + 1), label: v.name }))
 	]);
 
@@ -232,23 +236,25 @@
 		}
 	};
 
-	const labelOptions = [
-		{ value: 'name', label: 'Hang' },
-		{ value: 'interval', label: 'Intervallum' }
-	] as const;
+	const labelOptions = $derived([
+		{ value: 'name', label: t().common.note },
+		{ value: 'interval', label: t().common.interval }
+	] as const);
 
-	const tempoOptions = [
-		{ value: 'slow', label: 'Lassú' },
-		{ value: 'medium', label: 'Közepes' },
-		{ value: 'fast', label: 'Gyors' }
-	] as const;
+	const tempoOptions = $derived([
+		{ value: 'slow', label: t().common.slow },
+		{ value: 'medium', label: t().common.medium },
+		{ value: 'fast', label: t().common.fast }
+	] as const);
 
-	const legend = [
-		{ family: 'root', text: 'Alaphang' },
-		{ family: 'third', text: 'Terc' },
-		{ family: 'seventh', text: 'Szeptim' },
-		{ family: 'other', text: 'Többi akkordhang' }
-	] as const;
+	const legend = $derived([
+		{ family: 'root', text: t().common.root },
+		{ family: 'third', text: t().common.third },
+		{ family: 'seventh', text: t().common.seventh },
+		{ family: 'other', text: t().common.otherChordTones }
+	]);
+
+	const qualityGroups = $derived(qualityOptions(t()));
 </script>
 
 <svelte:head><title>{chord.symbol} arpeggio · FretNoesis</title></svelte:head>
@@ -260,15 +266,15 @@
 				<p class="eyebrow">Arpeggio</p>
 				<h1>{chord.symbol}</h1>
 				<p class="formula">
-					{#each chord.tones as t (t.label)}
-						<span>{t.label}<small>{t.name}</small></span>
+					{#each chord.tones as tone (tone.label)}
+						<span>{tone.label}<small>{tone.name}</small></span>
 					{/each}
 				</p>
 			</div>
 			<div class="control">
-				<span aria-hidden="true">Felirat</span>
+				<span aria-hidden="true">{t().common.labels}</span>
 				<SegmentedControl
-					label="Hangpontok felirata"
+					label={t().common.labelsName}
 					options={labelOptions}
 					bind:value={sel.label}
 				/>
@@ -284,17 +290,17 @@
 			step={current}
 			onselect={editing ? pick : undefined}
 			describeAs="chord"
-			name="Gitár fogólap, {chord.symbol} arpeggio{active ? `, ${active.label}` : ''}"
+			name={t().arpeggios.boardName(chord.symbol, active ? shownName : null)}
 		/>
 
-		<ul class="legend" aria-label="Jelmagyarázat">
+		<ul class="legend" aria-label={t().common.legend}>
 			{#each legend as item (item.family)}
 				<li><span class="swatch {item.family}" aria-hidden="true"></span>{item.text}</li>
 			{/each}
 			{#if active}
-				<li><span class="swatch out" aria-hidden="true"></span>Fekvésen kívül</li>
-				<li><span class="line" aria-hidden="true"></span>Bejárás</li>
-				<li><span class="ring" aria-hidden="true"></span>Most szóló hang</li>
+				<li><span class="swatch out" aria-hidden="true"></span>{t().common.outside}</li>
+				<li><span class="line" aria-hidden="true"></span>{t().common.route}</li>
+				<li><span class="ring" aria-hidden="true"></span>{t().common.sounding}</li>
 			{/if}
 		</ul>
 
@@ -302,9 +308,9 @@
 			<PositionPicker {positions} bind:value={sel.position} />
 			{#if variants.length && !editing}
 				<div class="control">
-					<span aria-hidden="true">Változat</span>
+					<span aria-hidden="true">{t().arpeggios.variant}</span>
 					<SegmentedControl
-						label="A fekvés változatai"
+						label={t().arpeggios.variants}
 						options={variantOptions}
 						bind:value={sel.variant}
 					/>
@@ -313,9 +319,9 @@
 			{/if}
 			{#if octaveOptions.length}
 				<div class="control">
-					<span aria-hidden="true">Hol a nyakon</span>
+					<span aria-hidden="true">{t().common.whereOnNeck}</span>
 					<SegmentedControl
-						label="A fekvés helye a nyakon"
+						label={t().common.positionOnNeck}
 						options={octaveOptions}
 						bind:value={octaveChoice.value}
 					/>
@@ -324,28 +330,36 @@
 		</div>
 	</Card>
 
-	<Card title="Bejárás">
+	<Card title={t().arpeggios.route}>
 		{#if editing}
-			<p class="hint">
-				Kattints a fogólapon a hangokra a lejátszás sorrendjében, mélyről felfelé; visszafelé
-				magától megy. A fekvésen kívüli (szürke) hangok is választhatók.
-			</p>
+			<p class="hint">{t().arpeggios.recordHint}</p>
 		{:else if active && current}
 			<div class="walk">
 				<div class="transport">
-					<button type="button" class="icon" aria-label="Előző hang" onclick={() => go(-1)}>
+					<button
+						type="button"
+						class="icon"
+						aria-label={t().arpeggios.previousNote}
+						onclick={() => go(-1)}
+					>
 						<ChevronLeft size={20} />
 					</button>
 					<button type="button" class="primary" aria-pressed={playing} onclick={toggle}>
-						{#if playing}<Pause size={18} /> Szünet{:else}<Play size={18} /> Lejátszás{/if}
+						{#if playing}<Pause size={18} /> {t().common.pause}{:else}<Play size={18} />
+							{t().common.play}{/if}
 					</button>
-					<button type="button" class="icon" aria-label="Következő hang" onclick={() => go(1)}>
+					<button
+						type="button"
+						class="icon"
+						aria-label={t().arpeggios.nextNote}
+						onclick={() => go(1)}
+					>
 						<ChevronRight size={20} />
 					</button>
 					<button
 						type="button"
 						class="icon"
-						aria-label="Vissza az elejére"
+						aria-label={t().arpeggios.restart}
 						onclick={() => {
 							playing = false;
 							stopAll();
@@ -357,9 +371,9 @@
 					<button
 						type="button"
 						class="icon"
-						aria-label="Hang"
+						aria-label={t().common.sound}
 						aria-pressed={sound}
-						title={sound ? 'Hang kikapcsolása' : 'Hang bekapcsolása'}
+						title={sound ? t().common.mute : t().common.unmute}
 						onclick={() => {
 							sound = !sound;
 							if (!sound) stopAll();
@@ -368,8 +382,8 @@
 						{#if sound}<Volume2 size={18} />{:else}<VolumeX size={18} />{/if}
 					</button>
 					<div class="control">
-						<span aria-hidden="true">Tempó</span>
-						<SegmentedControl label="Tempó" options={tempoOptions} bind:value={tempo} />
+						<span aria-hidden="true">{t().common.tempo}</span>
+						<SegmentedControl label={t().common.tempo} options={tempoOptions} bind:value={tempo} />
 					</div>
 				</div>
 
@@ -379,7 +393,7 @@
 					<span>{where(current)}</span>
 				</p>
 
-				<ol class="steps" aria-label="A bejárás hangjai sorrendben">
+				<ol class="steps" aria-label={t().arpeggios.steps}>
 					{#each walk as n, i (i)}
 						{@const note = noteAt(n)}
 						<li>
@@ -388,7 +402,10 @@
 								class="step"
 								class:current={i === step}
 								aria-current={i === step ? 'step' : undefined}
-								aria-label="{i + 1}. hang: {note?.name} ({note?.interval}), {where(n)}"
+								aria-label={t().arpeggios.step(
+									i + 1,
+									`${note?.name} (${note?.interval}), ${where(n)}`
+								)}
 								onclick={() => {
 									playing = false;
 									step = i;
@@ -401,27 +418,25 @@
 						</li>
 					{/each}
 				</ol>
-				<p class="hint">
-					Felfelé a fekvés legmélyebb hangjától a legmagasabbig, majd vissza. A kis szám a bund.
-				</p>
+				<p class="hint">{t().arpeggios.walkHint}</p>
 			</div>
 		{:else}
-			<p class="empty">Válassz egy fekvést, és lépésenként végigvezet rajta.</p>
+			<p class="empty">{t().arpeggios.empty}</p>
 		{/if}
 
 		{#if dev && base}
-			<section class="editor" aria-label="Változatszerkesztő">
-				<h3>Saját változatok <span>csak fejlesztői módban látszik</span></h3>
+			<section class="editor" aria-label={t().arpeggios.editor}>
+				<h3>{t().arpeggios.ownVariants} <span>{t().arpeggios.devOnly}</span></h3>
 				{#if recording}
-					<p class="count">{draft.length} hang felvéve</p>
+					<p class="count">{t().arpeggios.recorded(draft.length)}</p>
 					<div class="fields">
 						<label>
-							<span>Név</span>
+							<span>{t().arpeggios.name}</span>
 							<input bind:value={draftName} placeholder="v{variants.length + 1}" />
 						</label>
 						<label class="wide">
-							<span>Megjegyzés</span>
-							<input bind:value={draftNote} placeholder="pl. kisujjas nyújtás a G húron" />
+							<span>{t().arpeggios.remark}</span>
+							<input bind:value={draftNote} placeholder={t().arpeggios.remarkPlaceholder} />
 						</label>
 					</div>
 					<div class="actions">
@@ -431,7 +446,7 @@
 							disabled={!draft.length}
 							onclick={() => (draft = draft.slice(0, -1))}
 						>
-							Visszavonás
+							{t().arpeggios.undo}
 						</button>
 						<button
 							type="button"
@@ -441,10 +456,10 @@
 								draft = [];
 							}}
 						>
-							Elvetés
+							{t().arpeggios.discard}
 						</button>
 						<button type="button" class="primary" disabled={draft.length < 2} onclick={save}>
-							Mentés
+							{t().arpeggios.save}
 						</button>
 					</div>
 				{:else}
@@ -453,18 +468,21 @@
 							<li>
 								<strong>{v.name}</strong>
 								{#if v.note}<span>{v.note}</span>{/if}
-								<button type="button" class="secondary" onclick={() => remove(v)}>Törlés</button>
+								<button type="button" class="secondary" onclick={() => remove(v)}>
+									{t().arpeggios.remove}
+								</button>
 							</li>
 						{/each}
 					</ul>
 					<button type="button" class="secondary" onclick={startRecording}>
-						+ Új változat: {base.label.toLowerCase()} ({sel.quality === 'maj'
-							? 'dúr'
-							: chord.quality.label.toLowerCase()})
+						{t().arpeggios.newVariant(
+							base.name ? t().positions.name(base.name) : base.id,
+							t().qualities.names[sel.quality] ?? sel.quality
+						)}
 					</button>
 					<p class="hint">
-						A mentés a <code>src/lib/data/arpeggio-variants.json</code> fájlba ír, a fekvés kezdőbundjához
-						képest, így minden hangnemben működik. Commit és push után élesben is megjelenik.
+						{t().arpeggios.saveHint[0]} <code>src/lib/data/arpeggio-variants.json</code>
+						{t().arpeggios.saveHint[1]}
 					</p>
 				{/if}
 				{#if saveError}<p class="error">{saveError}</p>{/if}
@@ -473,18 +491,18 @@
 	</Card>
 
 	<div class="grid">
-		<Card title="Alaphang">
+		<Card title={t().common.root}>
 			<KeyWheel bind:value={sel.rootPc} name={nameFor} />
 		</Card>
 
-		<Card title="Akkord">
+		<Card title={t().common.chord}>
 			<div class="chord">
-				<Select label="Akkordtípus" groups={QUALITY_GROUPS} bind:value={sel.quality} />
-				<ol class="tones" aria-label="Akkordhangok">
-					{#each chord.tones as t (t.label)}
-						<li class:root={t.role === 'root'}>
-							<span class="interval">{t.label}</span>
-							<span class="note">{t.name}</span>
+				<Select label={t().common.chordType} groups={qualityGroups} bind:value={sel.quality} />
+				<ol class="tones" aria-label={t().common.chordTones}>
+					{#each chord.tones as tone (tone.label)}
+						<li class:root={tone.role === 'root'}>
+							<span class="interval">{tone.label}</span>
+							<span class="note">{tone.name}</span>
 						</li>
 					{/each}
 				</ol>

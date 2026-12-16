@@ -43,7 +43,8 @@ export function applyVariant(variant: ArpeggioVariant, position: Position): Posi
 	const frets = notes.map((n) => n.fret);
 	return {
 		id: `${position.id}-${variant.name}`,
-		label: `${position.label} · ${variant.name}`,
+		name: position.name,
+		variant: variant.name,
 		minFret: Math.min(...frets),
 		maxFret: Math.max(...frets),
 		notes

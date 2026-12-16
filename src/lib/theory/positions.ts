@@ -3,11 +3,23 @@ import { pitchClass, type FretPos } from './notes.ts';
 import { scaleDegrees } from './scales.ts';
 import type { Tuning } from './tuning.ts';
 
+/**
+ * A position's name as data, worded by the UI: the n-th 3-notes-per-string pattern,
+ * a CAGED shape, or an arpeggio position starting from the chord tone with this
+ * interval number (1 = root, 3 = third …).
+ */
+export type PositionName =
+	| { kind: 'pattern'; n: number }
+	| { kind: 'shape'; shape: string }
+	| { kind: 'from'; interval: number };
+
 export interface Position {
 	/** Stable id within its system, used in the URL: '1'…'7' or 'C', 'A', 'G', 'E', 'D'. */
 	id: string;
-	/** Shown on the picker: '1. fekvés', 'C forma'. */
-	label: string;
+	/** What the picker calls it (the UI words it per language); absent for ad hoc shapes. */
+	name?: PositionName;
+	/** Name of the recorded variant laid on it, if any: 'v1', 'Sweep'. */
+	variant?: string;
 	minFret: number;
 	maxFret: number;
 	notes: FretPos[];
@@ -58,7 +70,7 @@ export function scalePositions(tonic: string, scale: string, tuning: Tuning): Po
 		const frets = notes.map((n) => n.fret);
 		return {
 			id: String(i + 1),
-			label: `${i + 1}. fekvés`,
+			name: { kind: 'pattern', n: i + 1 },
 			minFret: Math.min(...frets),
 			maxFret: Math.max(...frets),
 			notes

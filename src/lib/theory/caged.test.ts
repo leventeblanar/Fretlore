@@ -23,13 +23,9 @@ describe('cagedPositions', () => {
 		Object.fromEntries(cagedPositions(tonic, scale, STANDARD).map((p) => [p.id, p]));
 
 	it('returns the shapes in C A G E D order', () => {
-		expect(cagedPositions('G', 'major', STANDARD).map((p) => p.label)).toEqual([
-			'C forma',
-			'A forma',
-			'G forma',
-			'E forma',
-			'D forma'
-		]);
+		expect(cagedPositions('G', 'major', STANDARD).map((p) => p.name)).toEqual(
+			['C', 'A', 'G', 'E', 'D'].map((shape) => ({ kind: 'shape', shape }))
+		);
 	});
 
 	it('places G major E shape at frets 2–5 with the textbook fingering', () => {

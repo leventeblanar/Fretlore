@@ -8,6 +8,7 @@
 	import favicon from '#lib/assets/favicon.svg';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
+	import { onMount } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
 	import AudioLines from '@lucide/svelte/icons/audio-lines';
 	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
@@ -18,16 +19,20 @@
 	import Metronome from '#lib/ui/Metronome.svelte';
 	import LogoMark from '#lib/ui/LogoMark.svelte';
 	import Intro from '#lib/intro/Intro.svelte';
+	import LanguageSwitch from '#lib/ui/LanguageSwitch.svelte';
+	import { restoreLocale, t } from '#lib/i18n/locale.svelte.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
 
-	const nav = [
-		{ href: '/scales', label: 'Skálák', icon: AudioLines, soon: false },
-		{ href: '/chords', label: 'Akkordok', icon: LayoutGrid, soon: false },
-		{ href: '/arpeggios', label: 'Arpeggiók', icon: Spline, soon: false },
-		{ href: '/progressions', label: 'Progressziók', icon: ListOrdered, soon: false }
-	] as const;
+	const nav = $derived([
+		{ href: '/scales', label: t().nav.scales, icon: AudioLines, soon: false },
+		{ href: '/chords', label: t().nav.chords, icon: LayoutGrid, soon: false },
+		{ href: '/arpeggios', label: t().nav.arpeggios, icon: Spline, soon: false },
+		{ href: '/progressions', label: t().nav.progressions, icon: ListOrdered, soon: false }
+	] as const);
+
+	onMount(restoreLocale);
 
 	const current = $derived(nav.find((item) => page.url.pathname === item.href));
 
@@ -49,7 +54,7 @@
 <Intro />
 
 <div class="shell">
-	<aside id="sidebar" class:open={menuOpen} aria-label="Fő navigáció">
+	<aside id="sidebar" class:open={menuOpen} aria-label={t().nav.label}>
 		<div class="brand">
 			<a class="logo" href={resolve('/')}>
 				<LogoMark height={26} />
@@ -59,14 +64,14 @@
 			<button
 				class="icon-button close"
 				onclick={() => (menuOpen = false)}
-				aria-label="Menü bezárása"
+				aria-label={t().nav.closeMenu}
 			>
 				<X size={20} strokeWidth={1.75} />
 			</button>
 		</div>
 
 		<nav>
-			<p class="group-label">Gyakorlás</p>
+			<p class="group-label">{t().nav.group}</p>
 			<ul>
 				{#each nav as item (item.href)}
 					<li>
@@ -76,29 +81,32 @@
 						>
 							<item.icon size={18} strokeWidth={1.75} aria-hidden="true" />
 							<span>{item.label}</span>
-							{#if item.soon}<span class="soon">hamarosan</span>{/if}
+							{#if item.soon}<span class="soon">{t().nav.soon}</span>{/if}
 						</a>
 					</li>
 				{/each}
 			</ul>
 		</nav>
-		<p class="credits">
-			Hangminták: FluidR3_GM (Frank Wen),
-			<a
-				href="https://creativecommons.org/licenses/by/3.0/"
-				rel="license noreferrer"
-				target="_blank"
-			>
-				CC BY 3.0
-			</a>
-		</p>
+		<div class="sidebar-footer">
+			<LanguageSwitch />
+			<p class="credits">
+				{t().nav.samples}: FluidR3_GM (Frank Wen),
+				<a
+					href="https://creativecommons.org/licenses/by/3.0/"
+					rel="license noreferrer"
+					target="_blank"
+				>
+					CC BY 3.0
+				</a>
+			</p>
+		</div>
 	</aside>
 
 	{#if menuOpen}
 		<button
 			class="backdrop"
 			onclick={() => (menuOpen = false)}
-			aria-label="Menü bezárása"
+			aria-label={t().nav.closeMenu}
 			tabindex="-1"
 		></button>
 	{/if}
@@ -108,7 +116,7 @@
 			<button
 				class="icon-button menu"
 				onclick={() => (menuOpen = true)}
-				aria-label="Menü megnyitása"
+				aria-label={t().nav.openMenu}
 				aria-controls="sidebar"
 				aria-expanded={menuOpen}
 			>
@@ -346,9 +354,14 @@
 		}
 	}
 
-	.credits {
+	.sidebar-footer {
+		display: grid;
+		gap: var(--space-3);
 		margin-top: auto;
 		padding: var(--space-4) var(--space-3) 0;
+	}
+
+	.credits {
 		font-size: 11px;
 		line-height: 1.5;
 		color: var(--color-text-muted);

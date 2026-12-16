@@ -13,6 +13,19 @@
 				)
 					document.documentElement.dataset.intro = 'on';
 			} catch {}
+			// The language (src/lib/i18n/locale.svelte.ts): pages are prerendered in English, so
+			// hide them until the app has switched to another remembered language.
+			try {
+				var locale = localStorage.getItem('fretnoesis-locale');
+				if (locale && locale !== 'en') {
+					document.documentElement.lang = locale;
+					document.documentElement.dataset.localePending = '';
+					// Never leave the page hidden if the app fails to start.
+					setTimeout(function () {
+						delete document.documentElement.dataset.localePending;
+					}, 3000);
+				}
+			} catch {}
 		</script>
 		%sveltekit.head%
 	</head>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '#lib/i18n/locale.svelte.ts';
 	interface Props {
 		/** Selected tonic as a pitch class (0 = C). */
 		value: number;
@@ -14,7 +15,7 @@
 </script>
 
 <fieldset class="wheel">
-	<legend class="visually-hidden">Hangnem (kvintkör)</legend>
+	<legend class="visually-hidden">{t().common.keyWheel}</legend>
 	<div class="ring" aria-hidden="true"></div>
 	<p class="center" aria-hidden="true">{name(value)}</p>
 	{#each FIFTHS as pc, i (pc)}

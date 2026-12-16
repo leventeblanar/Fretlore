@@ -9,8 +9,8 @@ describe('nearestPosition', () => {
 		const at5 = (root: string, q: string) =>
 			nearestPosition(arpeggioPositions(buildChord(root, q), STANDARD), 5, 24);
 		// Am from the root on the 5th fret; E from its third, G# on the 4th.
-		expect(at5('A', 'm')).toMatchObject({ label: 'Alaphangról', minFret: 5 });
-		expect(at5('E', 'maj')).toMatchObject({ label: 'Tercről', minFret: 4 });
+		expect(at5('A', 'm')).toMatchObject({ name: { kind: 'from', interval: 1 }, minFret: 5 });
+		expect(at5('E', 'maj')).toMatchObject({ name: { kind: 'from', interval: 3 }, minFret: 4 });
 	});
 
 	it('uses the octave copy high up the neck', () => {
