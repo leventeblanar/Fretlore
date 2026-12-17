@@ -195,12 +195,23 @@
 		get value() {
 			return String(tapOf(pattern)?.string ?? '');
 		},
+		// The run on the new string that starts nearest to where the hand is now (either
+		// octave), so switching strings stays in the same area of the neck.
 		set value(v: string) {
-			const inversion = tapOf(pattern)?.inversion ?? 0;
-			const onString = inFamily.filter((p) => String(tapOf(p)?.string) === v);
-			sel.octave = false;
-			sel.position =
-				(onString.find((p) => tapOf(p)?.inversion === inversion) ?? onString[0])?.id ?? '';
+			const from = shown?.minFret ?? 0;
+			let best: { id: string; octave: boolean; distance: number } | null = null;
+			for (const p of inFamily) {
+				if (String(tapOf(p)?.string) !== v) continue;
+				const places = [{ octave: false, start: p.minFret }];
+				if (p.maxFret + 12 <= FRETS) places.push({ octave: true, start: p.minFret + 12 });
+				for (const { octave, start } of places) {
+					const distance = Math.abs(start - from);
+					if (!best || distance < best.distance) best = { id: p.id, octave, distance };
+				}
+			}
+			if (!best) return;
+			sel.position = best.id;
+			sel.octave = best.octave;
 		}
 	};
 

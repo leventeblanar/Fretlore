@@ -221,7 +221,7 @@ const en = {
 			'two-string':
 				'Two notes per string across all six strings: every two strings climb an octave, three octaves in all.',
 			tapping:
-				'The chord on one string, from a chord tone up to its octave. Fret and tap the notes as it suits you; switch strings to learn it all over the neck.'
+				'The chord on one string, each chord tone once from the one you start on. Fret and tap the notes as it suits you; switching strings keeps you in the same area of the neck.'
 		} as Record<string, string>,
 		version: 'Version',
 		onLowString: (group: string) => `${group} on the low string`,
@@ -477,7 +477,7 @@ const hu: Messages = {
 			caged: 'Az öt CAGED forma, mindegyik egy barréakkord-forma köré épül.',
 			'two-string': 'Húronként két hang mind a hat húron: két húronként egy oktáv, összesen három.',
 			tapping:
-				'Az akkord egy húron, egy akkordhangtól az oktávjáig. Hogy mit fogsz le és mit tappelsz, rád van bízva; húrt váltva az egész nyakon megtanulhatod.'
+				'Az akkord egy húron, minden akkordhang egyszer, a kezdőhangtól indulva. Hogy mit fogsz le és mit tappelsz, rád van bízva; húrváltáskor a nyak ugyanazon részén maradsz.'
 		},
 		version: 'Változat',
 		onLowString: (group) => `${group} a mély húron`,

@@ -247,8 +247,8 @@ export function unfingered(notes: readonly PathNote[], direction: 'up' | 'down')
 }
 
 /**
- * Tapping family: the chord on one string, from a chord tone up to its octave
- * (1 3 5 7 1), on every string and from every chord tone, at the lowest place it fits.
+ * Tapping family: the chord on one string, every chord tone once from the start tone
+ * (1 3 5 7, 3 5 7 1 …), on every string and from every chord tone, at the lowest place it fits.
  */
 export function tappingFamily(ctx: Context): Result {
 	const { spec, info } = ctx;
@@ -259,7 +259,7 @@ export function tappingFamily(ctx: Context): Result {
 			const open = info.opens[string] ?? 0;
 			let fret = lowestFret(info, string, tone.pc);
 			if (fret === 0 && !ctx.allowOpen) fret = 12;
-			const pitches = toneRun(spec, open + fret, spec.tones.length + 1);
+			const pitches = toneRun(spec, open + fret, spec.tones.length);
 			const top = (pitches.at(-1) ?? 0) - open;
 			if (top > info.instrument.frets) {
 				items.push({ family: 'tapping', slot: id, reason: 'no-fit' });

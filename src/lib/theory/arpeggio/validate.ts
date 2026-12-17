@@ -178,8 +178,9 @@ function checkFingering(
 		const startPc = dir === 'up' ? pcOf(first.midi) : pcOf(lastNote.midi);
 		if (startPc !== sortedPcs[p.inversion]) add('wrong-start');
 		if (p.family === 'tapping') {
-			const expected = sortedPcs.length + 1;
-			if (f.notes.length !== expected || Math.abs(lastNote.midi - first.midi) !== 12)
+			// Every chord tone once, within an octave.
+			const expected = sortedPcs.length;
+			if (f.notes.length !== expected || Math.abs(lastNote.midi - first.midi) >= 12)
 				add('wrong-range', undefined, `${f.notes.length} notes`);
 		}
 	}

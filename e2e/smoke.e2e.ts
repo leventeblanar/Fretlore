@@ -171,17 +171,20 @@ test('the arpeggio page walks a position step by step, and keeps it in the URL',
 	await page.getByRole('group', { name: 'Version' }).getByText('3–5 on the low string').click();
 	await expect(page).toHaveURL(/pos=two-string-2/);
 
-	// Tapping: one string at a time, from any chord tone, without fingers.
+	// Tapping: one string at a time, from any chord tone, without fingers. Switching strings
+	// keeps the hand near where it was: from C on the low E's 8th fret to E on the G's 9th.
 	await page.getByRole('group', { name: 'Pattern type' }).getByText('Tapping').click();
 	await expect(page).toHaveURL(/fam=tapping/);
 	await page
 		.getByRole('group', { name: 'String', exact: true })
 		.getByText('G', { exact: true })
 		.click();
+	await expect(page).toHaveURL(/pos=tap-s3-i1/);
+	await expect(steps.nth(0)).toHaveAccessibleName(/G \(3rd\) string, fret 9$/);
+	await expect(steps).toHaveCount(5);
+	await page.getByRole('group', { name: 'Start on' }).getByText('1', { exact: true }).click();
 	await expect(page).toHaveURL(/pos=tap-s3-i0/);
 	await expect(steps.nth(0)).toHaveAccessibleName(/G \(3rd\) string, fret 5$/);
-	await page.getByRole('group', { name: 'Start on' }).getByText('3', { exact: true }).click();
-	await expect(page).toHaveURL(/pos=tap-s3-i1/);
 	await expect(page.getByText('Difficulty')).toHaveCount(0);
 });
 

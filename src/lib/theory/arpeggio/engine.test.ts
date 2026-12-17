@@ -257,15 +257,15 @@ describe('families (standard guitar)', () => {
 		expect(path(find('C', 'maj', 'two-string-2'))).toBe('0:0 0:3 1:3 2:2 2:5 3:5 4:5 4:8 5:8');
 	});
 
-	it('taps the chord on every string from every chord tone, up to its octave', () => {
+	it('taps the chord on every string from every chord tone, each tone once', () => {
 		const tap = generateArpeggios({ root: 'C', type: 'maj7', families: ['tapping'] }).patterns;
 		expect(tap).toHaveLength(24);
 		const g = tap.find((p) => p.id === 'tap-s3-i0');
-		expect(path(g)).toBe('3:5 3:9 3:12 3:16 3:17');
+		expect(path(g)).toBe('3:5 3:9 3:12 3:16');
 		expect(g?.name).toEqual({ kind: 'tapping', string: 3, inversion: 0 });
 		// No fingers: which hand plays which note is the player's choice.
 		expect(g?.up.notes.every((n) => n.finger === 0 && n.hand === null)).toBe(true);
-		expect(path(tap.find((p) => p.id === 'tap-s0-i1'))).toBe('0:0 0:3 0:7 0:8 0:12');
+		expect(path(tap.find((p) => p.id === 'tap-s0-i1'))).toBe('0:0 0:3 0:7 0:8');
 	});
 
 	it('has no CAGED shapes off standard tuning', () => {
@@ -360,6 +360,13 @@ describe('validator', () => {
 		const short = structuredClone(tap);
 		short.up.notes.pop();
 		expect(codes(short)).toContain('wrong-range');
+		const long = structuredClone(tap);
+		long.up.notes.push({
+			...pathNote(long.chord, analyzeInstrument(GUITAR), 3, 17),
+			finger: 0,
+			hand: null
+		});
+		expect(codes(long)).toContain('wrong-range');
 		const fingered = structuredClone(tap);
 		(fingered.up.notes[1] as { finger: number }).finger = 2;
 		expect(codes(fingered)).toContain('finger-range');

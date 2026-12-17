@@ -268,7 +268,7 @@ Replaced the compact, multi-octave and sweep families (2026-12-17): the page fel
 
 ### 6.4 Tapping family (one string)
 
-The chord on one string, from a chord tone up to its octave (`1 3 5 7 1`): every string, every chord tone (`tap-s{string}-i{tone}`), at the lowest fret it fits. Which notes the fretting hand plays and which the picking hand taps is left to the player, so the pattern carries **no fingering**: every note has finger 0 and no hand position, and the validator skips the finger rules for this family but checks the string (one) and the range (`k + 1` notes, one octave).
+The chord on one string, every chord tone once from the start tone (`1 3 5 7`, `3 5 7 1` …): every string, every chord tone (`tap-s{string}-i{tone}`), at the lowest fret it fits. On the page, switching strings picks the run (either octave) that starts nearest to the one shown, so the hand stays in the same area of the neck. Which notes the fretting hand plays and which the picking hand taps is left to the player, so the pattern carries **no fingering**: every note has finger 0 and no hand position, and the validator skips the finger rules for this family but checks the string (one) and the range (`k` notes, within an octave).
 
 ### 6.6 Descending sequences
 
@@ -338,7 +338,7 @@ Removed (2026-12-17): the page no longer shows a difficulty, so the engine no lo
 | `not-monotonic`      | pitches strictly ascending (`up`) / descending (`down`)                                            |
 | `skipped-tone`       | each step goes to the adjacent chord tone in cyclic order (P2)                                     |
 | `wrong-start`        | the first note is the inversion's tone                                                             |
-| `wrong-range`        | tapping: one octave, `k + 1` notes                                                                 |
+| `wrong-range`        | tapping: `k` notes within an octave                                                                |
 | `duplicate-pitch`    | no MIDI pitch twice in one direction                                                               |
 | `finger-range`       | fretted notes use 1–4, open strings 0; tapping notes have no finger (0) and no hand                |
 | `finger-position`    | each note's fret fits its finger and hand (in position or a legal stretch)                         |
@@ -378,7 +378,7 @@ A small set of well-known standard-tuning shapes that every guitar teacher agree
 - C major, A shape at the 3rd fret: root under finger 1 on the A string.
 - G major, E shape at the 3rd fret, from the low G: the familiar 3-fret box.
 - C maj7 two-string, both versions: `7–1 | 3–5` and `3–5 | 7–1` up the neck from the low E; the C triad drops the seventh.
-- C maj7 tapped on the G string: frets 5 9 12 16 17, no fingers.
+- C maj7 tapped on the G string: frets 5 9 12 16, no fingers.
 
 A golden test may only change with a commit message explaining why the new fingering is better.
 
