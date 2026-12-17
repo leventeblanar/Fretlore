@@ -196,17 +196,18 @@
 			return String(tapOf(pattern)?.string ?? '');
 		},
 		// The run on the new string that starts nearest to where the hand is now (either
-		// octave), so switching strings stays in the same area of the neck.
+		// octave), so switching strings stays in the same area of the neck; runs at or above
+		// the current fret first, so the hand moves up the neck rather than towards the nut.
 		set value(v: string) {
 			const from = shown?.minFret ?? 0;
-			let best: { id: string; octave: boolean; distance: number } | null = null;
+			let best: { id: string; octave: boolean; rank: number } | null = null;
 			for (const p of inFamily) {
 				if (String(tapOf(p)?.string) !== v) continue;
 				const places = [{ octave: false, start: p.minFret }];
 				if (p.maxFret + 12 <= FRETS) places.push({ octave: true, start: p.minFret + 12 });
 				for (const { octave, start } of places) {
-					const distance = Math.abs(start - from);
-					if (!best || distance < best.distance) best = { id: p.id, octave, distance };
+					const rank = start >= from ? start - from : 100 + from - start;
+					if (!best || rank < best.rank) best = { id: p.id, octave, rank };
 				}
 			}
 			if (!best) return;

@@ -185,6 +185,13 @@ test('the arpeggio page walks a position step by step, and keeps it in the URL',
 	await page.getByRole('group', { name: 'Start on' }).getByText('1', { exact: true }).click();
 	await expect(page).toHaveURL(/pos=tap-s3-i0/);
 	await expect(steps.nth(0)).toHaveAccessibleName(/G \(3rd\) string, fret 5$/);
+	// C on the A string's 3rd fret and E on its 7th are both two frets away: up the neck wins.
+	await page
+		.getByRole('group', { name: 'String', exact: true })
+		.getByText('A', { exact: true })
+		.click();
+	await expect(page).toHaveURL(/pos=tap-s1-i1/);
+	await expect(steps.nth(0)).toHaveAccessibleName(/A \(5th\) string, fret 7$/);
 	await expect(page.getByText('Difficulty')).toHaveCount(0);
 });
 

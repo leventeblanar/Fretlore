@@ -268,7 +268,7 @@ Replaced the compact, multi-octave and sweep families (2026-12-17): the page fel
 
 ### 6.4 Tapping family (one string)
 
-The chord on one string, every chord tone once from the start tone (`1 3 5 7`, `3 5 7 1` …): every string, every chord tone (`tap-s{string}-i{tone}`), at the lowest fret it fits. On the page, switching strings picks the run (either octave) that starts nearest to the one shown, so the hand stays in the same area of the neck. Which notes the fretting hand plays and which the picking hand taps is left to the player, so the pattern carries **no fingering**: every note has finger 0 and no hand position, and the validator skips the finger rules for this family but checks the string (one) and the range (`k` notes, within an octave).
+The chord on one string, every chord tone once from the start tone (`1 3 5 7`, `3 5 7 1` …): every string, every chord tone (`tap-s{string}-i{tone}`), at the lowest fret it fits. On the page, switching strings picks the run (either octave) that starts nearest to the one shown, preferring runs at or above its fret, so the hand stays in the same area and moves up the neck rather than towards the nut. Which notes the fretting hand plays and which the picking hand taps is left to the player, so the pattern carries **no fingering**: every note has finger 0 and no hand position, and the validator skips the finger rules for this family but checks the string (one) and the range (`k` notes, within an octave).
 
 ### 6.6 Descending sequences
 
