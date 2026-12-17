@@ -704,7 +704,7 @@
 
 	.pager {
 		display: grid;
-		justify-items: center;
+		justify-items: start;
 		gap: var(--space-2);
 		margin-bottom: var(--space-3);
 	}
@@ -717,7 +717,6 @@
 	.pager-now {
 		display: flex;
 		flex-wrap: wrap;
-		justify-content: center;
 		align-items: baseline;
 		gap: var(--space-2);
 		margin: 0;
