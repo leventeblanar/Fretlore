@@ -17,6 +17,7 @@
 	import Spline from '@lucide/svelte/icons/spline';
 	import X from '@lucide/svelte/icons/x';
 	import Metronome from '#lib/ui/Metronome.svelte';
+	import TuningPicker from '#lib/ui/TuningPicker.svelte';
 	import LogoMark from '#lib/ui/LogoMark.svelte';
 	import Intro from '#lib/intro/Intro.svelte';
 	import LanguageSwitch from '#lib/ui/LanguageSwitch.svelte';
@@ -123,7 +124,10 @@
 				<Menu size={20} strokeWidth={1.75} />
 			</button>
 			<p class="context">{current?.label ?? 'FretNoesis'}</p>
-			<Metronome />
+			<div class="tools">
+				<TuningPicker />
+				<Metronome />
+			</div>
 		</header>
 
 		<main>
@@ -254,6 +258,13 @@
 		min-width: 0;
 		background: var(--gradient-main);
 		background-color: var(--color-main);
+	}
+
+	.tools {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		margin-left: auto;
 	}
 
 	header {

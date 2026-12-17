@@ -31,7 +31,7 @@
 	import { midiAt, type FretPos } from '#lib/theory/notes.ts';
 	import { nearestPosition } from '#lib/theory/progressions.ts';
 	import { scaleDegrees, scaleOnBoard, tonicName } from '#lib/theory/scales.ts';
-	import { STANDARD } from '#lib/theory/tuning.ts';
+	import { restoreTuning, tuning, withTuning } from '#lib/state/tuning.svelte.ts';
 	import { REGIONS } from '#lib/theory/voicings.ts';
 	import Card from '#lib/ui/Card.svelte';
 	import KeyWheel from '#lib/ui/KeyWheel.svelte';
@@ -57,14 +57,14 @@
 
 	// Each chord as an arpeggio, in the position nearest the chosen region: the hand stays put.
 	const positionOf = (c: DiatonicChord) =>
-		nearestPosition(arpeggioPositions(c.chord, STANDARD), region.minFret, FRETS);
+		nearestPosition(arpeggioPositions(c.chord, tuning.current), region.minFret, FRETS);
 	const active = $derived(current ? positionOf(current) : null);
 	const route = $derived(active?.notes ?? []);
 	// No chord in focus: the whole scale.
 	const notes = $derived(
 		current
-			? chordOnBoard(current.chord, STANDARD, FRETS)
-			: scaleOnBoard(tonic, sel.scale, STANDARD, FRETS)
+			? chordOnBoard(current.chord, tuning.current, FRETS)
+			: scaleOnBoard(tonic, sel.scale, tuning.current, FRETS)
 	);
 
 	// Playback: up through each chord's arpeggio, then on to the next chord.
@@ -82,12 +82,12 @@
 
 	// Fetch every note of the progression ahead, so playback does not stall at a chord change.
 	$effect(() =>
-		preload(lane.flatMap((c) => positionOf(c)?.notes.map((n) => midiAt(STANDARD, n)) ?? []))
+		preload(lane.flatMap((c) => positionOf(c)?.notes.map((n) => midiAt(tuning.current, n)) ?? []))
 	);
 
 	const sing = (n: FretPos | undefined) => {
 		if (sound && n) {
-			void play(midiAt(STANDARD, n), { length: Math.max(1, (MS[tempo] / 1000) * 2.5) });
+			void play(midiAt(tuning.current, n), { length: Math.max(1, (MS[tempo] / 1000) * 2.5) });
 		}
 	};
 
@@ -119,7 +119,7 @@
 
 	const strumChord = (c: DiatonicChord | undefined) => {
 		const shape = c ? positionOf(c) : null;
-		if (sound && shape) strum(shape.notes.map((n) => midiAt(STANDARD, n)));
+		if (sound && shape) strum(shape.notes.map((n) => midiAt(tuning.current, n)));
 	};
 
 	/** Focus a chord of the progression and strum it. */
@@ -217,11 +217,12 @@
 	// URL state: read once in the browser (the page is prerendered), then keep the URL in step.
 	let ready = false;
 	onMount(() => {
+		restoreTuning(page.url.searchParams);
 		sel = parseProgressionSelection(page.url.searchParams);
 		ready = true;
 	});
 	$effect(() => {
-		const query = serializeProgressionSelection(sel).toString();
+		const query = withTuning(serializeProgressionSelection(sel)).toString();
 		if (!ready) return;
 		const search = query ? `?${query}` : '';
 		if (search === location.search) return;
@@ -312,6 +313,7 @@
 		</div>
 
 		<Fretboard
+			tuning={tuning.current}
 			frets={FRETS}
 			{notes}
 			label={sel.label}

@@ -337,3 +337,27 @@ test.describe('the opening animation', () => {
 		await expect(page.locator('.intro')).toHaveCount(0, { timeout: 2_000 });
 	});
 });
+
+test('the tuning picker switches to a 7-string neck, shared by the pages and the URL', async ({
+	page
+}) => {
+	await page.goto('/scales');
+	const board = page.locator('[data-fretboard]');
+	await expect(board).toHaveAttribute('data-strings', '6');
+
+	await page.getByRole('button', { name: /Tuning settings/ }).click();
+	await page.getByLabel('Preset').selectOption('seven-standard');
+	await expect(board).toHaveAttribute('data-strings', '7');
+	await expect(page).toHaveURL(/tuning=B1-E2-A2-D3-G3-B3-E4/);
+
+	// Drop the low B to A: a custom step on one string.
+	await page.getByRole('button', { name: 'Tune the low B (7th) string down a semitone' }).click();
+	await page.getByRole('button', { name: 'Tune the low A# (7th) string down a semitone' }).click();
+	await expect(page).toHaveURL(/tuning=A1-E2/);
+	await expect(page.getByLabel('Preset')).toHaveValue('seven-drop-a');
+
+	await page.keyboard.press('Escape');
+	await page.getByRole('link', { name: 'Chords' }).click();
+	await expect(page.locator('[data-fretboard]')).toHaveAttribute('data-strings', '7');
+	await expect(page).toHaveURL(/tuning=A1-E2-A2-D3-G3-B3-E4/);
+});

@@ -11,13 +11,14 @@
 
 	let { frets, roles, barre }: Props = $props();
 
-	const W = 84;
 	const H = 104;
 	const LEFT = 18;
 	const TOP = 18;
 	const ROWS = 5;
-	const STRINGS = 6;
-	const gapX = (W - LEFT - 8) / (STRINGS - 1);
+	// 84 units wide for six strings; more strings widen it at the same spacing.
+	const gapX = (84 - LEFT - 8) / 5;
+	const STRINGS = $derived(frets.length);
+	const W = $derived(LEFT + 8 + (STRINGS - 1) * gapX);
 	const rowH = (H - TOP - 6) / ROWS;
 
 	const fretted = $derived(frets.filter((f): f is number => f !== null && f > 0));

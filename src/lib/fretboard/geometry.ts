@@ -23,7 +23,7 @@ export interface GeometryOptions {
 	strings?: number;
 	/** SVG viewBox width. Default 1600. */
 	width?: number;
-	/** SVG viewBox height. Default 320. */
+	/** SVG viewBox height. Default 320 for six strings, taller with more (same string spacing). */
 	height?: number;
 }
 
@@ -35,7 +35,7 @@ export interface Rect {
 }
 
 export interface StringLine {
-	/** 0 = lowest string (low E), drawn at the bottom. */
+	/** 0 = lowest string, drawn at the bottom. */
 	index: number;
 	y: number;
 	/** Stroke width: 1 for the thinnest string, 2.6 for the thickest. */
@@ -81,7 +81,8 @@ const DOUBLE_INLAYS = [12, 24];
 
 const MIN_GAUGE = 1;
 const MAX_GAUGE = 2.6;
-const WOUND_STRINGS = 3;
+/** The three treble strings are plain, the rest wound. */
+const PLAIN_STRINGS = 3;
 
 // Layout, in viewBox units.
 const OPEN_ZONE = 56; // room left of the nut for open-string notes
@@ -89,6 +90,7 @@ const BOARD_OVERHANG = 24; // wood past the last fret
 const BOARD_TOP = 16;
 const LABEL_ROOM = 48; // fret numbers under the board
 const STRING_INSET = 0.07; // outer strings sit this far (of board height) from the edge
+const SIX_STRING_HEIGHT = 320;
 
 /**
  * Position of fret n as a fraction of the nut–last-fret distance (0 = nut, 1 = last fret).
@@ -100,13 +102,11 @@ export function fretRatio(n: number, frets: number, compression: number): number
 }
 
 export function createGeometry(options: GeometryOptions = {}): BoardGeometry {
-	const {
-		frets = 24,
-		compression = 0.3,
-		strings: stringCount = 6,
-		width = 1600,
-		height = 320
-	} = options;
+	const { frets = 24, compression = 0.3, strings: stringCount = 6, width = 1600 } = options;
+	// Six strings fill 320 units; every further string adds one string spacing.
+	const sixBoard = SIX_STRING_HEIGHT - BOARD_TOP - LABEL_ROOM;
+	const sixSpacing = (sixBoard * (1 - 2 * STRING_INSET)) / 5;
+	const height = options.height ?? SIX_STRING_HEIGHT + Math.max(0, stringCount - 6) * sixSpacing;
 
 	if (!Number.isInteger(frets) || frets < 1 || frets > 36) {
 		throw new RangeError(`frets must be an integer between 1 and 36, got ${frets}`);
@@ -149,7 +149,7 @@ export function createGeometry(options: GeometryOptions = {}): BoardGeometry {
 			index,
 			y: stringY(index),
 			gauge: MAX_GAUGE - t * (MAX_GAUGE - MIN_GAUGE),
-			wound: index < WOUND_STRINGS
+			wound: index < stringCount - PLAIN_STRINGS
 		};
 	});
 
@@ -182,8 +182,9 @@ export function createGeometry(options: GeometryOptions = {}): BoardGeometry {
 		if (SINGLE_INLAYS.includes(fret)) {
 			inlays.push({ fret, x: slotCenterX(fret), ys: [middle] });
 		} else if (DOUBLE_INLAYS.includes(fret)) {
-			// Between the 2nd/3rd and the 4th/5th strings, like on a real neck.
-			const offset = spacing || board.height / 4;
+			// Between two strings, like on a real neck: on a 6-string between the 2nd/3rd and
+			// the 4th/5th; with an odd string count the middle is a string, so go half a gap further.
+			const offset = (spacing || board.height / 4) * (stringCount % 2 ? 1.5 : 1);
 			inlays.push({ fret, x: slotCenterX(fret), ys: [middle - offset, middle + offset] });
 		}
 	}

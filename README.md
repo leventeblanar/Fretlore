@@ -32,4 +32,4 @@ A GitHub Actions ([ci.yml](.github/workflows/ci.yml)) ettől függetlenül minde
 
 ## Hangminták
 
-A lejátszás nylonhúros gitármintákat használ a [FluidR3_GM](https://member.keymusician.com/Member/FluidR3_GM/index.html) soundfontból (Frank Wen), a [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) átiratában. Licenc: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). A fájlok: `static/sounds/guitar/40.mp3` … `88.mp3` (MIDI-szám szerint, E2–E6).
+A lejátszás nylonhúros gitármintákat használ a [FluidR3_GM](https://member.keymusician.com/Member/FluidR3_GM/index.html) soundfontból (Frank Wen), a [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) átiratában. Licenc: [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). A fájlok: `static/sounds/guitar/28.mp3` … `88.mp3` (MIDI-szám szerint, E1–E6, a 7 és 8 húros, illetve mélyre hangolt gitárokhoz).

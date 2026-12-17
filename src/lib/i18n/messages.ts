@@ -1,4 +1,5 @@
 import type { PositionName } from '../theory/positions.ts';
+import type { StringName } from './strings.ts';
 
 const ordinal = (n: number) => {
 	const tens = n % 100;
@@ -6,9 +7,28 @@ const ordinal = (n: number) => {
 	return `${n}${['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 };
 
-const EN_STRINGS = ['E (6th)', 'A (5th)', 'D (4th)', 'G (3rd)', 'B (2nd)', 'e (1st)'];
-/** With the definite article, for running text: 'the A (5th) string'. */
-const enString = (s: number) => `the ${s === 0 ? 'low ' : ''}${EN_STRINGS[s] ?? ''} string`;
+/** The highest string is written in lower case, as guitarists do: 'e (1st)'. */
+const enNote = (r: StringName) => (r.highest ? r.note.toLowerCase() : r.note);
+/** 'A (5th)', 'e (1st)'. */
+const enShort = (r: StringName) => `${enNote(r)} (${ordinal(r.number)})`;
+/** With the definite article, for running text: 'the A (5th) string', 'the low E (6th) string'. */
+const enString = (r: StringName) => `the ${r.lowest ? 'low ' : ''}${enShort(r)} string`;
+
+const EN_TUNINGS: Record<string, string> = {
+	standard: 'Standard (E)',
+	'eb-standard': 'E♭ standard',
+	'd-standard': 'D standard',
+	'drop-d': 'Drop D',
+	'drop-c': 'Drop C',
+	dadgad: 'DADGAD',
+	'open-g': 'Open G',
+	'open-d': 'Open D',
+	'seven-standard': '7-string standard (B)',
+	'seven-drop-a': '7-string drop A',
+	'eight-standard': '8-string standard (F♯)',
+	'eight-drop-e': '8-string drop E',
+	custom: 'Custom'
+};
 
 const en = {
 	nav: {
@@ -37,7 +57,9 @@ const en = {
 	board: {
 		/** Accessible name of the fretboard, prefixing what it shows. */
 		name: 'Guitar fretboard',
-		describe: (frets: number) => `Guitar fretboard, ${frets} frets, standard tuning`,
+		describe: (frets: number, tuning: { name: string; strings: readonly string[] }) =>
+			`Guitar fretboard, ${tuning.strings.length} strings, ${frets} frets, ${tuning.name === 'custom' ? `tuned ${tuning.strings.join(' ')}` : `${EN_TUNINGS[tuning.name] ?? tuning.name} tuning`}`,
+		stringShort: enShort,
 		outside: 'outside the position',
 		clickable: 'Clickable notes',
 		scaleNotes: 'Scale notes',
@@ -87,6 +109,21 @@ const en = {
 		degreeN: (n: number) => `${ordinal(n)} degree`,
 		/** A fret range: 'frets 5–9'. */
 		frets: (min: number, max: number) => `frets ${min}–${max}`
+	},
+	tuning: {
+		label: 'Tuning',
+		settings: 'Tuning settings',
+		preset: 'Preset',
+		names: EN_TUNINGS,
+		noteName: (note: string) => note,
+		group: (n: number) => `${n} strings`,
+		strings: 'Strings, lowest first',
+		up: (s: StringName) => `Tune ${enString(s)} up a semitone`,
+		down: (s: StringName) => `Tune ${enString(s)} down a semitone`,
+		addLow: 'Add a low string',
+		removeLow: 'Remove the lowest string',
+		reset: 'Back to standard',
+		hint: 'Each string goes up or down a semitone. Two strings cannot share a pitch.'
 	},
 	positions: {
 		legend: 'Position',
@@ -162,7 +199,6 @@ const en = {
 		byRegion: 'By region',
 		byString: 'By string',
 		bassString: 'Bass string',
-		bassOptions: EN_STRINGS.slice(0, 4),
 		voicing: 'Voicing',
 		voicingType: 'Voicing type',
 		close: (n: number) => `Close (${n} notes)`,
@@ -177,18 +213,18 @@ const en = {
 			`A close voicing plays only the notes of the basic chord (${tones}), one on each adjacent string. For added notes, switch to a full voicing.`,
 		chipsHint: (byString: boolean) =>
 			`Notes with a dashed border have no playable voicing ${byString ? 'on this bass string' : 'in this region'}; hover over one to see where there is one.`,
-		notOnString: (others: number[]) =>
+		notOnString: (others: StringName[]) =>
 			`Not playable on this string. Try ${others.map(enString).join(', ')}.`,
 		notOnAnyString: 'With this note it is not playable on any bass string.',
 		nowhere: 'With this note it is not playable anywhere.',
 		notHere: (nearest: string) => `Not playable here. Nearest: ${nearest}.`,
-		voicingsOnString: (s: number) => `Voicings · bass on ${enString(s)}`,
+		voicingsOnString: (s: StringName) => `Voicings · bass on ${enString(s)}`,
 		voicingsIn: (range: string) => `Voicings · ${range}`,
 		strum: 'Strum',
 		noSuchInversion: (byString: boolean) =>
 			`No such inversion ${byString ? 'on this string' : 'in this region'}. Choose the “All” filter.`,
-		noneFromString: (s: number, symbol: string) => `No playable ${symbol} from ${enString(s)}.`,
-		bassOn: (s: number) => `Bass on ${enString(s)}`,
+		noneFromString: (s: StringName, symbol: string) => `No playable ${symbol} from ${enString(s)}.`,
+		bassOn: (s: StringName) => `Bass on ${enString(s)}`,
 		noneOnAnyString: 'Not playable on any bass string within a 4-fret span: try fewer added notes.',
 		noneInRegion: (symbol: string) => `No playable ${symbol} in this region.`,
 		goTo: (range: string) => `Go to ${range}`,
@@ -202,8 +238,8 @@ const en = {
 		nextNote: 'Next note',
 		restart: 'Back to the start',
 		steps: 'Notes of the route in order',
-		where: (string: number, fret: number) =>
-			`${EN_STRINGS[string] ?? ''} string, ${fret === 0 ? 'open' : `fret ${fret}`}`,
+		where: (string: StringName, fret: number) =>
+			`${enShort(string)} string, ${fret === 0 ? 'open' : `fret ${fret}`}`,
 		step: (n: number, what: string) => `Note ${n}: ${what}`,
 		walkHint:
 			'Up with the ascending fingering, then back down with the descending one. The small numbers are the fret and the finger.',
@@ -216,18 +252,18 @@ const en = {
 			tapping: 'Tapping'
 		} as Record<string, string>,
 		familyHints: {
-			position: 'One five-fret window per chord tone, starting on the low E string.',
+			position: 'One five-fret window per chord tone, starting on the lowest string.',
 			caged: 'The five CAGED shapes, each built around a barre-chord shape.',
 			'two-string':
-				'Two notes per string across all six strings: every two strings climb an octave, three octaves in all.',
+				'Two notes per string across the strings: every two strings climb an octave, three octaves in all.',
 			tapping:
 				'The chord on one string, each chord tone once from the one you start on. Fret and tap the notes as it suits you; switching strings keeps you in the same area of the neck.'
 		} as Record<string, string>,
 		version: 'Version',
 		onLowString: (group: string) => `${group} on the low string`,
 		string: 'String',
-		strings: ['E', 'A', 'D', 'G', 'B', 'e'],
-		onString: (s: number) => `On ${enString(s)}`,
+		stringLabel: enNote,
+		onString: (s: StringName) => `On ${enString(s)}`,
 		startOn: 'Start on',
 		noPatterns: 'No playable pattern of this type for this chord. Try another type.',
 		finger: 'Finger',
@@ -254,9 +290,31 @@ const en = {
 export type Messages = typeof en;
 
 // Hungarian string names with the article, for running text: 'az A (5.) húr', 'a mély E (6.) húr'.
-const HU_STRINGS = ['E (6.)', 'A (5.)', 'D (4.)', 'G (3.)', 'H (2.)', 'e (1.)'];
-const huArticle = (s: number) =>
-	`${s === 1 ? 'az' : 'a'} ${s === 0 ? 'mély ' : ''}${HU_STRINGS[s] ?? ''} húr`;
+// B is H in Hungarian, B flat is B.
+const huLetter = (note: string) => (note === 'B' ? 'H' : note === 'Bb' ? 'B' : note);
+const huNote = (r: StringName) => (r.highest ? huLetter(r.note).toLowerCase() : huLetter(r.note));
+const huShort = (r: StringName) => `${huNote(r)} (${r.number}.)`;
+// 'az' before a vowel sound: A, E and F (ef) among the note names.
+const huArticle = (r: StringName) => {
+	const words = `${r.lowest ? 'mély ' : ''}${huShort(r)} húr`;
+	return `${/^[AEFaef]/.test(words) ? 'az' : 'a'} ${words}`;
+};
+
+const HU_TUNINGS: Record<string, string> = {
+	standard: 'Standard (E)',
+	'eb-standard': 'Esz standard',
+	'd-standard': 'D standard',
+	'drop-d': 'Drop D',
+	'drop-c': 'Drop C',
+	dadgad: 'DADGAD',
+	'open-g': 'Open G',
+	'open-d': 'Open D',
+	'seven-standard': '7 húros standard (H)',
+	'seven-drop-a': '7 húros drop A',
+	'eight-standard': '8 húros standard (Fisz)',
+	'eight-drop-e': '8 húros drop E',
+	custom: 'Egyéni'
+};
 const capitalized = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** Hungarian "starting from …" by interval number: 'Tercről'. */
@@ -296,7 +354,9 @@ const hu: Messages = {
 	},
 	board: {
 		name: 'Gitár fogólap',
-		describe: (frets) => `Gitár fogólap, ${frets} bund, standard hangolás`,
+		describe: (frets, tuning) =>
+			`Gitár fogólap, ${tuning.strings.length} húr, ${frets} bund, ${tuning.name === 'custom' ? `hangolás: ${tuning.strings.join(' ')}` : `${HU_TUNINGS[tuning.name] ?? tuning.name} hangolás`}`,
+		stringShort: huShort,
 		outside: 'fekvésen kívül',
 		clickable: 'Kattintható hangok',
 		scaleNotes: 'Skálahangok',
@@ -344,6 +404,21 @@ const hu: Messages = {
 		chordTones: 'Akkordhangok',
 		degreeN: (n) => `${n}. fok`,
 		frets: (min, max) => `${min}–${max}. bund`
+	},
+	tuning: {
+		label: 'Hangolás',
+		settings: 'Hangolás beállításai',
+		preset: 'Előre beállított',
+		names: HU_TUNINGS,
+		noteName: huLetter,
+		group: (n) => `${n} húr`,
+		strings: 'Húrok, a legmélyebbtől',
+		up: (s) => `${capitalized(huArticle(s))} fél hanggal feljebb`,
+		down: (s) => `${capitalized(huArticle(s))} fél hanggal lejjebb`,
+		addLow: 'Mély húr hozzáadása',
+		removeLow: 'A legmélyebb húr elvétele',
+		reset: 'Vissza a standardra',
+		hint: 'Minden húr fél hangonként hangolható fel vagy le. Két húr nem lehet ugyanazon a hangon.'
 	},
 	positions: {
 		legend: 'Fekvés',
@@ -418,7 +493,6 @@ const hu: Messages = {
 		byRegion: 'Fekvés szerint',
 		byString: 'Húr szerint',
 		bassString: 'Basszushúr',
-		bassOptions: HU_STRINGS.slice(0, 4),
 		voicing: 'Fogás',
 		voicingType: 'Fogás típusa',
 		close: (n) => `Szűk (${n} hang)`,
@@ -459,8 +533,7 @@ const hu: Messages = {
 		nextNote: 'Következő hang',
 		restart: 'Vissza az elejére',
 		steps: 'A bejárás hangjai sorrendben',
-		where: (string, fret) =>
-			`${HU_STRINGS[string] ?? ''} húr, ${fret === 0 ? 'üres' : `${fret}. bund`}`,
+		where: (string, fret) => `${huShort(string)} húr, ${fret === 0 ? 'üres' : `${fret}. bund`}`,
 		step: (n, what) => `${n}. hang: ${what}`,
 		walkHint:
 			'Felfelé a felfelé menő ujjrenddel, majd vissza a lefelé menővel. A kis számok a bund és az ujj.',
@@ -473,16 +546,16 @@ const hu: Messages = {
 			tapping: 'Tapping'
 		},
 		familyHints: {
-			position: 'Akkordhangonként egy ötbundos ablak, a mély E húrtól indulva.',
+			position: 'Akkordhangonként egy ötbundos ablak, a legmélyebb húrtól indulva.',
 			caged: 'Az öt CAGED forma, mindegyik egy barréakkord-forma köré épül.',
-			'two-string': 'Húronként két hang mind a hat húron: két húronként egy oktáv, összesen három.',
+			'two-string': 'Húronként két hang végig a húrokon: két húronként egy oktáv, összesen három.',
 			tapping:
 				'Az akkord egy húron, minden akkordhang egyszer, a kezdőhangtól indulva. Hogy mit fogsz le és mit tappelsz, rád van bízva; húrváltáskor a nyak ugyanazon részén maradsz.'
 		},
 		version: 'Változat',
 		onLowString: (group) => `${group} a mély húron`,
 		string: 'Húr',
-		strings: ['E', 'A', 'D', 'G', 'H', 'e'],
+		stringLabel: huNote,
 		onString: (s) => `${capitalized(huArticle(s))}on`,
 		startOn: 'Kezdőhang',
 		noPatterns: 'Ehhez az akkordhoz nincs játszható minta ebben a típusban. Próbálj másik típust.',

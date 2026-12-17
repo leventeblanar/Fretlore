@@ -16,10 +16,13 @@
 	import type { Position } from '../theory/positions.ts';
 	import type { LabelMode } from './types';
 	import type { BoardNote } from '../theory/scales.ts';
+	import { STANDARD, type Tuning } from '../theory/tuning.ts';
 
 	interface Props {
 		/** 22 or 24 on most guitars. */
 		frets?: number;
+		/** Sets the string count and the accessible name. Default standard tuning. */
+		tuning?: Tuning;
 		/** 0 = real fret spacing, 1 = even. */
 		compression?: number;
 		/** The notes to show, e.g. from scaleOnBoard(). */
@@ -47,6 +50,7 @@
 
 	let {
 		frets = 24,
+		tuning = STANDARD,
 		compression = 0.3,
 		notes = [],
 		label = 'interval',
@@ -68,7 +72,7 @@
 	let highlight = $state<number | null>(null);
 	const onhover = (pc: number | null) => (highlight = pc);
 
-	const g = $derived(createGeometry({ frets, compression }));
+	const g = $derived(createGeometry({ frets, compression, strings: tuning.strings.length }));
 
 	// On narrow screens the board scrolls: bring the active position into view.
 	let scroller = $state<HTMLDivElement>();
@@ -88,8 +92,9 @@
 		viewBox="0 0 {g.width} {g.height}"
 		data-fretboard
 		data-frets={g.frets}
+		data-strings={g.strings.length}
 		role="group"
-		aria-label={name ?? t().board.describe(g.frets)}
+		aria-label={name ?? t().board.describe(g.frets, tuning)}
 	>
 		<Wood {g} />
 		<Inlays {g} />

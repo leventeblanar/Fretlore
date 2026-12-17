@@ -72,7 +72,8 @@ describe('string view in the URL', () => {
 		expect(serializeChordSelection({ ...parse('view=string'), region: 3 }).toString()).toBe(
 			'view=string'
 		);
-		expect(parse('view=string&bass=5').bass).toBe(1);
+		expect(parse('view=string&bass=6').bass).toBe(1);
+		expect(parse('view=string&bass=x').bass).toBe(1);
 	});
 
 	it('reads and writes the full mode and the octave, only in the string view', () => {

@@ -8,7 +8,7 @@
 	import { t } from '#lib/i18n/locale.svelte.ts';
 	import Fretboard from '#lib/fretboard/Fretboard.svelte';
 	import {
-		BASS_STRINGS,
+		bassStrings,
 		DEFAULT_CHORD_SELECTION,
 		parseChordSelection,
 		rootName,
@@ -21,7 +21,8 @@
 	import { ADDED_TONES, buildChord, chordOnBoard } from '#lib/theory/chords.ts';
 	import type { Position } from '#lib/theory/positions.ts';
 	import { midiAt } from '#lib/theory/notes.ts';
-	import { STANDARD } from '#lib/theory/tuning.ts';
+	import { stringNames } from '#lib/i18n/strings.ts';
+	import { restoreTuning, tuning, withTuning } from '#lib/state/tuning.svelte.ts';
 	import {
 		REGIONS,
 		closeVoicings,
@@ -41,6 +42,10 @@
 	import VoicingPicker from '#lib/ui/VoicingPicker.svelte';
 
 	const FRETS = 24;
+	const stringCount = $derived(tuning.current.strings.length);
+	const BASS = $derived(bassStrings(stringCount));
+	const names = $derived(stringNames(tuning.current));
+	const nameOf = (s: number) => names[s] ?? { note: '', number: 0, lowest: false, highest: false };
 
 	let sel = $state<ChordSelection>({ ...DEFAULT_CHORD_SELECTION, added: [] });
 
@@ -52,10 +57,10 @@
 	const region = $derived(REGIONS[sel.region] ?? REGIONS[0] ?? { minFret: 0, maxFret: 4 });
 	const all = $derived(
 		close
-			? closeVoicings(chord, { tuning: STANDARD, string: sel.bass, maxFret: FRETS })
+			? closeVoicings(chord, { tuning: tuning.current, string: sel.bass, maxFret: FRETS })
 			: byString
-				? voicingsOnString(chord, { tuning: STANDARD, string: sel.bass, maxFret: FRETS })
-				: voicings(chord, { tuning: STANDARD, ...region })
+				? voicingsOnString(chord, { tuning: tuning.current, string: sel.bass, maxFret: FRETS })
+				: voicings(chord, { tuning: tuning.current, ...region })
 	);
 	const shown = $derived(
 		sel.inversion === 'all' ? all : all.filter((v) => String(v.inversion) === sel.inversion)
@@ -68,15 +73,15 @@
 	const listed = $derived(shown.map(lift));
 	const played = $derived(chosen && lift(chosen));
 	const elsewhere = $derived(
-		all.length || byString ? null : nearestRegion(chord, sel.region, STANDARD)
+		all.length || byString ? null : nearestRegion(chord, sel.region, tuning.current)
 	);
 	const otherStrings = $derived(
 		all.length || !byString
 			? []
-			: BASS_STRINGS.filter(
+			: BASS.filter(
 					(s) =>
 						s !== sel.bass &&
-						voicingsOnString(chord, { tuning: STANDARD, string: s, perInversion: 1 }).length
+						voicingsOnString(chord, { tuning: tuning.current, string: s, perInversion: 1 }).length
 				)
 	);
 
@@ -91,14 +96,16 @@
 	);
 	const muted = $derived(played ? played.frets.flatMap((f, s) => (f === null ? [s] : [])) : []);
 	const notes = $derived(
-		chordOnBoard(chord, STANDARD, FRETS).filter((n) => !(n.fret === 0 && muted.includes(n.string)))
+		chordOnBoard(chord, tuning.current, FRETS).filter(
+			(n) => !(n.fret === 0 && muted.includes(n.string))
+		)
 	);
 
 	// The chosen voicing's notes, low to high: fetched ahead, strummed on demand.
 	const chosenMidis = $derived(
 		played
 			? played.frets.flatMap((fret, string) =>
-					fret === null ? [] : [midiAt(STANDARD, { string, fret })]
+					fret === null ? [] : [midiAt(tuning.current, { string, fret })]
 				)
 			: []
 	);
@@ -106,7 +113,7 @@
 	const strumChosen = () => strum(chosenMidis);
 
 	const roles = (v: (typeof all)[number]) =>
-		voicingTones(chord, v, STANDARD).map((tone) => tone?.role ?? null);
+		voicingTones(chord, v, tuning.current).map((tone) => tone?.role ?? null);
 
 	const rangeText = (i: number) => {
 		const r = REGIONS[i];
@@ -124,17 +131,20 @@
 			const withIt = buildChord(root, sel.quality, [...sel.added, tone.id]);
 			if (byString) {
 				const on = (s: number) =>
-					voicingsOnString(withIt, { tuning: STANDARD, string: s, perInversion: 1 }).length > 0;
+					voicingsOnString(withIt, { tuning: tuning.current, string: s, perInversion: 1 }).length >
+					0;
 				if (on(sel.bass)) return { id: tone.id };
-				const others = BASS_STRINGS.filter((s) => s !== sel.bass && on(s));
+				const others = BASS.filter((s) => s !== sel.bass && on(s));
 				return {
 					id: tone.id,
-					unavailable: others.length ? t().chords.notOnString(others) : t().chords.notOnAnyString
+					unavailable: others.length
+						? t().chords.notOnString(others.map(nameOf))
+						: t().chords.notOnAnyString
 				};
 			}
-			if (voicings(withIt, { tuning: STANDARD, ...region, limit: 1 }).length)
+			if (voicings(withIt, { tuning: tuning.current, ...region, limit: 1 }).length)
 				return { id: tone.id };
-			const near = nearestRegion(withIt, sel.region, STANDARD);
+			const near = nearestRegion(withIt, sel.region, tuning.current);
 			return {
 				id: tone.id,
 				unavailable: near === null ? t().chords.nowhere : t().chords.notHere(rangeText(near))
@@ -146,8 +156,10 @@
 	// A close shape needs as many strings above the bass as it has notes; the octave only if it fits.
 	$effect(() => {
 		if (sel.voicing && !shown.some((v) => v.id === sel.voicing)) sel.voicing = '';
-		if (close && sel.bass + chord.tones.length > STANDARD.strings.length) {
-			sel.bass = STANDARD.strings.length - chord.tones.length;
+		if (!BASS.includes(sel.bass))
+			sel.bass = Math.min(DEFAULT_CHORD_SELECTION.bass, BASS.length - 1);
+		if (close && sel.bass + chord.tones.length > tuning.current.strings.length) {
+			sel.bass = tuning.current.strings.length - chord.tones.length;
 		}
 		if (sel.octave && !(byString && chosen && fitsHigher(chosen))) sel.octave = false;
 	});
@@ -155,11 +167,12 @@
 	// URL state: read once in the browser (the page is prerendered), then keep the URL in step.
 	let ready = false;
 	onMount(() => {
+		restoreTuning(page.url.searchParams);
 		sel = parseChordSelection(page.url.searchParams);
 		ready = true;
 	});
 	$effect(() => {
-		const query = serializeChordSelection(sel).toString();
+		const query = withTuning(serializeChordSelection(sel)).toString();
 		if (!ready) return;
 		const search = query ? `?${query}` : '';
 		if (search === location.search) return;
@@ -213,10 +226,10 @@
 	]);
 
 	const bassOptions = $derived(
-		BASS_STRINGS.filter((s) => !close || s + chord.tones.length <= STANDARD.strings.length).map(
+		BASS.filter((s) => !close || s + chord.tones.length <= tuning.current.strings.length).map(
 			(s) => ({
 				value: s,
-				label: t().chords.bassOptions[s] ?? ''
+				label: t().board.stringShort(nameOf(s))
 			})
 		)
 	);
@@ -284,6 +297,7 @@
 		</div>
 
 		<Fretboard
+			tuning={tuning.current}
 			frets={FRETS}
 			{notes}
 			label={sel.label}
@@ -387,7 +401,7 @@
 
 	<Card
 		title={byString
-			? t().chords.voicingsOnString(sel.bass)
+			? t().chords.voicingsOnString(nameOf(sel.bass))
 			: t().chords.voicingsIn(rangeText(sel.region))}
 	>
 		{#if shown.length}
@@ -402,10 +416,10 @@
 			<p class="empty">{t().chords.noSuchInversion(byString)}</p>
 		{:else if byString}
 			<div class="empty">
-				<p>{t().chords.noneFromString(sel.bass, chord.symbol)}</p>
+				<p>{t().chords.noneFromString(nameOf(sel.bass), chord.symbol)}</p>
 				{#each otherStrings as s (s)}
 					<button type="button" class="primary" onclick={() => (sel.bass = s)}>
-						{t().chords.bassOn(s)}
+						{t().chords.bassOn(nameOf(s))}
 					</button>
 				{:else}
 					<p>{t().chords.noneOnAnyString}</p>

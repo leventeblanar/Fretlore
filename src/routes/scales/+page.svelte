@@ -13,10 +13,10 @@
 		type PositionSystem,
 		type Selection
 	} from '#lib/state/selection.ts';
-	import { cagedPositions, supportsCaged } from '#lib/theory/caged.ts';
+	import { cagedFits, cagedPositions, supportsCaged } from '#lib/theory/caged.ts';
 	import { scalePositions, shiftPosition } from '#lib/theory/positions.ts';
 	import { scaleDegrees, scaleOnBoard, tonicName } from '#lib/theory/scales.ts';
-	import { STANDARD } from '#lib/theory/tuning.ts';
+	import { restoreTuning, tuning, withTuning } from '#lib/state/tuning.svelte.ts';
 	import Card from '#lib/ui/Card.svelte';
 	import KeyWheel from '#lib/ui/KeyWheel.svelte';
 	import PositionPicker from '#lib/ui/PositionPicker.svelte';
@@ -28,12 +28,12 @@
 	const scaleTitle = $derived(t().scales.names[sel.scale]?.title ?? sel.scale);
 	const tonic = $derived(tonicName(sel.tonicPc, sel.scale));
 	const degrees = $derived(scaleDegrees(tonic, sel.scale));
-	const notes = $derived(scaleOnBoard(tonic, sel.scale, STANDARD, sel.frets));
-	const caged = $derived(supportsCaged(sel.scale));
+	const notes = $derived(scaleOnBoard(tonic, sel.scale, tuning.current, sel.frets));
+	const caged = $derived(supportsCaged(sel.scale) && cagedFits(tuning.current));
 	const positions = $derived(
 		sel.system === 'caged' && caged
-			? cagedPositions(tonic, sel.scale, STANDARD)
-			: scalePositions(tonic, sel.scale, STANDARD)
+			? cagedPositions(tonic, sel.scale, tuning.current)
+			: scalePositions(tonic, sel.scale, tuning.current)
 	);
 	const base = $derived(positions.find((p) => p.id === sel.position) ?? null);
 	const upper = $derived(base && base.maxFret + 12 <= sel.frets ? shiftPosition(base, 12) : null);
@@ -50,11 +50,12 @@
 	// URL state: read once in the browser (the page is prerendered), then keep the URL in step.
 	let ready = false;
 	onMount(() => {
+		restoreTuning(page.url.searchParams);
 		sel = parseSelection(page.url.searchParams);
 		ready = true;
 	});
 	$effect(() => {
-		const query = serializeSelection(sel).toString();
+		const query = withTuning(serializeSelection(sel)).toString();
 		if (!ready) return;
 		const search = query ? `?${query}` : '';
 		if (search === location.search) return;
@@ -140,7 +141,7 @@
 			</div>
 		</div>
 
-		<Fretboard frets={sel.frets} {notes} label={sel.label} {active} />
+		<Fretboard frets={sel.frets} tuning={tuning.current} {notes} label={sel.label} {active} />
 
 		<ul class="legend" aria-label={t().common.legend}>
 			{#each legend as item (item.family)}

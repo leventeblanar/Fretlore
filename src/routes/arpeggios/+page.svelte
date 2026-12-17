@@ -22,6 +22,7 @@
 	import { rootName } from '#lib/state/chord-selection.ts';
 	import {
 		FAMILIES,
+		GUITAR,
 		generateArpeggios,
 		shiftPattern,
 		type ArpeggioPattern,
@@ -30,7 +31,8 @@
 	import { patternPosition, walkRoute } from '#lib/theory/arpeggios.ts';
 	import { buildChord, chordOnBoard } from '#lib/theory/chords.ts';
 	import { midiAt } from '#lib/theory/notes.ts';
-	import { STANDARD } from '#lib/theory/tuning.ts';
+	import { stringNames } from '#lib/i18n/strings.ts';
+	import { restoreTuning, tuning, withTuning } from '#lib/state/tuning.svelte.ts';
 	import Card from '#lib/ui/Card.svelte';
 	import KeyWheel from '#lib/ui/KeyWheel.svelte';
 	import PositionPicker from '#lib/ui/PositionPicker.svelte';
@@ -43,15 +45,20 @@
 
 	const root = $derived(rootName(sel.rootPc, sel.quality));
 	const chord = $derived(buildChord(root, sel.quality));
-	const notes = $derived(chordOnBoard(chord, STANDARD, FRETS));
+	const notes = $derived(chordOnBoard(chord, tuning.current, FRETS));
 	// Every pattern of every family for this chord (src/lib/theory/arpeggio).
-	const result = $derived(generateArpeggios({ root, type: sel.quality }));
+	const instrument = $derived({ ...GUITAR, tuning: tuning.current });
+	const result = $derived(generateArpeggios({ root, type: sel.quality, instrument }));
+	const names = $derived(stringNames(tuning.current));
+	const nameOf = (s: number) => names[s] ?? { note: '', number: 0, lowest: false, highest: false };
 	const families = $derived(FAMILIES.filter((f) => result.patterns.some((p) => p.family === f)));
 	const inFamily = $derived(result.patterns.filter((p) => p.family === sel.family));
 	const pattern = $derived(inFamily.find((p) => p.id === sel.position) ?? null);
 	// The same pattern an octave up, fingered again (open strings become fretted notes).
 	const upper = $derived(
-		pattern && patternPosition(pattern).maxFret + 12 <= FRETS ? shiftPattern(pattern, 12) : null
+		pattern && patternPosition(pattern).maxFret + 12 <= FRETS
+			? shiftPattern(pattern, 12, instrument)
+			: null
 	);
 	const shown = $derived(sel.octave && upper ? upper : pattern);
 	const active = $derived(shown ? patternPosition(shown) : null);
@@ -69,7 +76,8 @@
 	/** Sound the note at step i of the route, if sound is on. */
 	const sing = (i: number) => {
 		const n = walk[i];
-		if (sound && n) void play(midiAt(STANDARD, n), { length: Math.max(1, (MS[tempo] / 1000) * 2) });
+		if (sound && n)
+			void play(midiAt(tuning.current, n), { length: Math.max(1, (MS[tempo] / 1000) * 2) });
 	};
 
 	$effect(() => {
@@ -78,7 +86,7 @@
 	});
 
 	// Fetch the route's notes ahead of time, so the first press of play is not silent.
-	$effect(() => preload(walk.map((n) => midiAt(STANDARD, n))));
+	$effect(() => preload(walk.map((n) => midiAt(tuning.current, n))));
 
 	$effect(() => {
 		if (!playing || walk.length < 2) return;
@@ -131,11 +139,12 @@
 	// URL state: read once in the browser (the page is prerendered), then keep the URL in step.
 	let ready = false;
 	onMount(() => {
+		restoreTuning(page.url.searchParams);
 		sel = parseArpeggioSelection(page.url.searchParams);
 		ready = true;
 	});
 	$effect(() => {
-		const query = serializeArpeggioSelection(sel).toString();
+		const query = withTuning(serializeArpeggioSelection(sel)).toString();
 		if (!ready) return;
 		const search = query ? `?${query}` : '';
 		if (search === location.search) return;
@@ -147,7 +156,8 @@
 
 	const nameFor = (pc: number) => rootName(pc, sel.quality);
 	const range = (p: { minFret: number; maxFret: number }) => t().common.frets(p.minFret, p.maxFret);
-	const where = (n: { string: number; fret: number }) => t().arpeggios.where(n.string, n.fret);
+	const where = (n: { string: number; fret: number }) =>
+		t().arpeggios.where(nameOf(n.string), n.fret);
 
 	/** A chord tone's interval label, as the pattern names count it: 1, 3, 5, 7. */
 	const toneLabel = (p: ArpeggioPattern, tone: number) => p.chord.tones[tone]?.label ?? '';
@@ -162,7 +172,7 @@
 		if (n.kind === 'two-string')
 			return `${m.families['two-string']} · ${m.onLowString(groupLabel(p, n.first))}`;
 		const interval = Number.parseInt(p.chord.tones[n.inversion]?.interval ?? '1', 10);
-		return `${m.onString(n.string)} · ${t().positions.name({ kind: 'from', interval })}`;
+		return `${m.onString(nameOf(n.string))} · ${t().positions.name({ kind: 'from', interval })}`;
 	}
 	const shownName = $derived(shown ? title(shown) : null);
 
@@ -180,7 +190,7 @@
 	const tapStringOptions = $derived(
 		[...new Set(inFamily.flatMap((p) => tapOf(p)?.string ?? []))].map((s) => ({
 			value: String(s),
-			label: t().arpeggios.strings[s] ?? String(s)
+			label: t().arpeggios.stringLabel(nameOf(s))
 		}))
 	);
 	const tapToneOptions = $derived(
@@ -297,6 +307,7 @@
 		</div>
 
 		<Fretboard
+			tuning={tuning.current}
 			frets={FRETS}
 			{notes}
 			label={sel.label}

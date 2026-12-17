@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { cagedPositions, supportsCaged } from './caged';
+import { cagedFits, cagedPositions, supportsCaged } from './caged';
 import { pitchClass } from './notes';
 import { scaleDegrees } from './scales';
-import { STANDARD } from './tuning';
+import { STANDARD, TUNING_PRESETS, openMidi, type Tuning } from './tuning';
 
 const byString = (notes: { string: number; fret: number }[]) =>
 	[0, 1, 2, 3, 4, 5].map((s) => notes.filter((n) => n.string === s).map((n) => n.fret));
@@ -103,5 +103,78 @@ describe('cagedPositions', () => {
 
 	it('refuses scales that are not modes', () => {
 		expect(() => cagedPositions('A', 'harmonic minor', STANDARD)).toThrow();
+	});
+});
+
+describe('cagedPositions in other tunings', () => {
+	const preset = (name: string): Tuning => {
+		const t = TUNING_PRESETS.find((p) => p.name === name);
+		if (!t) throw new Error(name);
+		return t;
+	};
+	const onString = (p: { notes: { string: number; fret: number }[] } | undefined, s: number) =>
+		(p?.notes ?? []).filter((n) => n.string === s).map((n) => n.fret);
+
+	it('fits standard, 7- and 8-string, drop and Eb/D standard tunings, not open ones', () => {
+		for (const name of [
+			'standard',
+			'eb-standard',
+			'd-standard',
+			'drop-d',
+			'drop-c',
+			'seven-standard',
+			'seven-drop-a',
+			'eight-standard',
+			'eight-drop-e'
+		]) {
+			expect(cagedFits(preset(name)), name).toBe(true);
+		}
+		for (const name of ['dadgad', 'open-g', 'open-d'])
+			expect(cagedFits(preset(name)), name).toBe(false);
+	});
+
+	it('7-string: the six upper strings keep the standard shapes, the low B mirrors the B string', () => {
+		const six = cagedPositions('G', 'major', STANDARD);
+		const seven = cagedPositions('G', 'major', preset('seven-standard'));
+		seven.forEach((p, i) => {
+			for (let s = 0; s < 6; s++) expect(onString(p, s + 1)).toEqual(onString(six[i], s));
+			expect(onString(p, 0)).toEqual(onString(p, 5));
+		});
+	});
+
+	it('drop D: the low D plays the low E pattern two frets higher, the rest is unchanged', () => {
+		const std = cagedPositions('G', 'major', STANDARD);
+		const drop = cagedPositions('G', 'major', preset('drop-d'));
+		drop.forEach((p, i) => {
+			expect(onString(p, 0)).toEqual(onString(std[i], 0).map((f) => f + 2));
+			for (let s = 1; s < 6; s++) expect(onString(p, s)).toEqual(onString(std[i], s));
+		});
+		// G major E shape: F# G A on the low D at frets 4, 5, 7.
+		expect(
+			onString(
+				drop.find((p) => p.id === 'E'),
+				0
+			)
+		).toEqual([4, 5, 7]);
+	});
+
+	it('keeps every note in the scale and on the board, in every preset that fits', () => {
+		for (const tuning of TUNING_PRESETS.filter(cagedFits)) {
+			const open = openMidi(tuning);
+			for (const tonic of ['C', 'E', 'F#', 'Ab', 'B']) {
+				const pcs = new Set(scaleDegrees(tonic, 'major').map((d) => pitchClass(d.note)));
+				for (const p of cagedPositions(tonic, 'major', tuning)) {
+					expect(p.minFret).toBeGreaterThanOrEqual(0);
+					expect(p.maxFret).toBeLessThanOrEqual(24);
+					expect(new Set(p.notes.map((n) => n.string)).size).toBe(open.length);
+					for (const n of p.notes)
+						expect(pcs.has(((open[n.string] ?? 0) + n.fret) % 12)).toBe(true);
+				}
+			}
+		}
+	});
+
+	it('refuses tunings without the A–D–G–B–E strings', () => {
+		expect(() => cagedPositions('G', 'major', preset('dadgad'))).toThrow();
 	});
 });

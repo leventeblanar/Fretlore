@@ -1,7 +1,7 @@
 /**
  * What the Chords page shows, and how it is written to and read from the URL,
  * e.g. /chords?root=Fs&q=m7&add=9,11&region=5&inv=1&v=x-9-7-9-9-x
- * or, by bass string: /chords?view=string&bass=1 (A string), &mode=full for full voicings
+ * or, by bass string: /chords?view=string&bass=1 (0 = the lowest string), &mode=full for full voicings
  * instead of close triads, &oct=1 for the shape 12 frets up.
  * Defaults are left out of the URL; anything invalid falls back to its default.
  */
@@ -9,6 +9,7 @@ import type { LabelMode } from '../fretboard/types.ts';
 import { ADDED_TONES, QUALITIES, findQuality } from '../theory/chords.ts';
 import { pitchClass } from '../theory/notes.ts';
 import { tonicName } from '../theory/scales.ts';
+import { MAX_STRINGS } from '../theory/tuning.ts';
 import { REGIONS } from '../theory/voicings.ts';
 
 export type InversionFilter = 'all' | '0' | '1' | '2' | '3';
@@ -19,8 +20,13 @@ export type ChordView = 'region' | 'string';
 /** In the string view: close shapes on adjacent strings (1-3-5, 3-5-1, 5-1-3), or full voicings. */
 export type StringMode = 'close' | 'full';
 
-/** Strings the bass can be on in the string view: low E, A, D, G. */
-export const BASS_STRINGS = [0, 1, 2, 3] as const;
+/**
+ * Strings the bass can be on in the string view: all but the top two (low E, A, D, G on a
+ * 6-string). The URL may name any of them for the largest guitar; the page checks the tuning.
+ */
+export function bassStrings(stringCount: number): number[] {
+	return Array.from({ length: Math.max(0, stringCount - 2) }, (_, i) => i);
+}
 
 export interface ChordSelection {
 	rootPc: number;
@@ -31,7 +37,7 @@ export interface ChordSelection {
 	view: ChordView;
 	/** Index into REGIONS (region view). */
 	region: number;
-	/** Bass string, 0 = low E (string view). */
+	/** Bass string, 0 = the lowest string (string view). */
 	bass: number;
 	/** String view: close shapes or full voicings. */
 	mode: StringMode;
@@ -86,8 +92,7 @@ export function parseChordSelection(params: Pick<URLSearchParams, 'get'>): Chord
 
 	if (params.get('view') === 'string') sel.view = 'string';
 	const bass = Number(params.get('bass'));
-	if ((BASS_STRINGS as readonly number[]).includes(bass) && params.get('bass') !== null)
-		sel.bass = bass;
+	if (bassStrings(MAX_STRINGS).includes(bass) && params.get('bass') !== null) sel.bass = bass;
 	if (params.get('mode') === 'full') sel.mode = 'full';
 	if (params.get('oct') === '1') sel.octave = true;
 

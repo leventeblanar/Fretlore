@@ -1,12 +1,12 @@
 /**
  * Plays guitar notes in the browser: nylon-string samples (FluidR3_GM, CC BY 3.0),
- * one mp3 per note from E2 (MIDI 40) to E6 (MIDI 88) in static/sounds/guitar.
+ * one mp3 per note from E1 (MIDI 28) to E6 (MIDI 88) in static/sounds/guitar.
  * Each note is fetched the first time it is needed.
  */
 import { asset } from '$app/paths';
 import { audioContext } from './context.ts';
 
-export const LOWEST = 40;
+export const LOWEST = 28;
 export const HIGHEST = 88;
 
 let out: GainNode | null = null;
