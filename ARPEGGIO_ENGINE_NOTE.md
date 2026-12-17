@@ -16,7 +16,7 @@ Három commit a `main`-en:
 
 ## Módosítás a próbaidő alatt (2026-12-17)
 
-Az oldal túl zsúfolt volt, ezért egyszerűsödött (commit: `feat: arpeggio page with two-string and tapping patterns; drop difficulty, hand size, compact, multi-octave and sweep`):
+Az oldal túl zsúfolt volt, ezért egyszerűsödött (commit: `f611e54`):
 
 - Kikerült a nehézségi szint és a kézméret-választó (a `fretnoesis-hand` kulcsot már semmi nem írja); a motor sem számol nehézséget (`difficulty.ts` törölve), és a keresőből kikerültek a sweep-szabályok.
 - A Kompakt, Többoktávos és Sweep típus helyett két új van: **Két húros** (húronként két hang, 7–1 | 3–5 váltakozva, három oktáv a nyakon felfelé; két változat aszerint, melyik pár van a mély húron; hármashangzatnál a szeptim kimarad) és **Tapping** (az akkord egy húron, egy akkordhangtól az oktávjáig, minden húron és minden akkordhangról; ujjrend nélkül, mert a kezek elosztása a játékosra van bízva).
