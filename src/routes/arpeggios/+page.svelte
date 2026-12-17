@@ -22,12 +22,10 @@
 	import { rootName } from '#lib/state/chord-selection.ts';
 	import {
 		FAMILIES,
-		PROFILE_IDS,
 		generateArpeggios,
 		shiftPattern,
 		type ArpeggioPattern,
-		type Family,
-		type ProfileId
+		type Family
 	} from '#lib/theory/arpeggio/index.ts';
 	import { patternPosition, walkRoute } from '#lib/theory/arpeggios.ts';
 	import { buildChord, chordOnBoard } from '#lib/theory/chords.ts';
@@ -40,17 +38,14 @@
 	import Select from '#lib/ui/Select.svelte';
 
 	const FRETS = 24;
-	/** The chosen hand size, kept in the browser like the language. */
-	const HAND_KEY = 'fretnoesis-hand';
 
 	let sel = $state<ArpeggioSelection>({ ...DEFAULT_ARPEGGIO_SELECTION });
-	let hand = $state<ProfileId>('standard');
 
 	const root = $derived(rootName(sel.rootPc, sel.quality));
 	const chord = $derived(buildChord(root, sel.quality));
 	const notes = $derived(chordOnBoard(chord, STANDARD, FRETS));
-	// Every pattern of every family for this chord and hand (src/lib/theory/arpeggio).
-	const result = $derived(generateArpeggios({ root, type: sel.quality, profile: hand }));
+	// Every pattern of every family for this chord (src/lib/theory/arpeggio).
+	const result = $derived(generateArpeggios({ root, type: sel.quality }));
 	const families = $derived(FAMILIES.filter((f) => result.patterns.some((p) => p.family === f)));
 	const inFamily = $derived(result.patterns.filter((p) => p.family === sel.family));
 	const pattern = $derived(inFamily.find((p) => p.id === sel.position) ?? null);
@@ -107,9 +102,12 @@
 	const noteAt = (n: { string: number; fret: number }) =>
 		notes.find((x) => x.string === n.string && x.fret === n.fret);
 
+	// Tapping patterns leave the hands to the player: no fingers to show.
+	const tapping = $derived(sel.family === 'tapping');
+
 	// Fingers on the board follow the direction being played.
 	const fingers = $derived.by(() => {
-		if (!shown) return undefined;
+		if (!shown || tapping) return undefined;
 		const going = step < shown.up.notes.length ? shown.up : shown.down;
 		return new Map(going.notes.map((n) => [`${n.string}-${n.fret}`, n.finger as number]));
 	});
@@ -127,14 +125,13 @@
 		if (!families.includes(sel.family)) sel.family = 'position';
 		if (sel.position && !pattern) sel.position = inFamily[0]?.id ?? '';
 		if (sel.octave && !upper) sel.octave = false;
+		if (tapping && sel.label === 'finger') sel.label = 'interval';
 	});
 
 	// URL state: read once in the browser (the page is prerendered), then keep the URL in step.
 	let ready = false;
 	onMount(() => {
 		sel = parseArpeggioSelection(page.url.searchParams);
-		const stored = localStorage.getItem(HAND_KEY);
-		if (stored && (PROFILE_IDS as readonly string[]).includes(stored)) hand = stored as ProfileId;
 		ready = true;
 	});
 	$effect(() => {
@@ -147,50 +144,66 @@
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		void goto(`${page.url.pathname}${search}`, { shallow: true, replace: true });
 	});
-	$effect(() => {
-		const value = hand;
-		if (ready) localStorage.setItem(HAND_KEY, value);
-	});
 
 	const nameFor = (pc: number) => rootName(pc, sel.quality);
 	const range = (p: { minFret: number; maxFret: number }) => t().common.frets(p.minFret, p.maxFret);
 	const where = (n: { string: number; fret: number }) => t().arpeggios.where(n.string, n.fret);
 
-	/** A pattern's name in the current language: 'From the 3rd', 'E shape', 'From the A (5th) string · 1st inversion'. */
+	/** A chord tone's interval label, as the pattern names count it: 1, 3, 5, 7. */
+	const toneLabel = (p: ArpeggioPattern, tone: number) => p.chord.tones[tone]?.label ?? '';
+	const groupLabel = (p: ArpeggioPattern, tones: number[]) =>
+		tones.map((x) => toneLabel(p, x)).join('–');
+
+	/** A pattern's name in the current language: 'From the 3rd', 'E shape', '7–1 on the low string'. */
 	function title(p: ArpeggioPattern): string {
 		const m = t().arpeggios;
 		const n = p.name;
 		if (n.kind === 'from' || n.kind === 'shape') return t().positions.name(n);
-		if (n.kind === 'sweep')
-			return `${m.families.sweep} · ${m.strings(n.strings)} · ${m.inversion(n.inversion)}`;
-		return `${m.fromString(n.string)} · ${m.inversion(n.inversion)} · ${m.octaves(n.octaves)}`;
+		if (n.kind === 'two-string')
+			return `${m.families['two-string']} · ${m.onLowString(groupLabel(p, n.first))}`;
+		const interval = Number.parseInt(p.chord.tones[n.inversion]?.interval ?? '1', 10);
+		return `${m.onString(n.string)} · ${t().positions.name({ kind: 'from', interval })}`;
 	}
 	const shownName = $derived(shown ? title(shown) : null);
 
-	/** The picker for the families with many patterns: grouped by start string or string count. */
-	const patternGroups = $derived.by(() => {
-		const m = t().arpeggios;
-		const groups: { label: string; options: { value: string; label: string }[] }[] = [];
-		for (const p of inFamily) {
-			const n = p.name;
-			let group = '';
-			let label = '';
-			if (n.kind === 'sweep') {
-				group = m.strings(n.strings);
-				label = `${m.fromString(n.from)} · ${m.inversion(n.inversion)}`;
-			} else if (n.kind === 'string') {
-				group = m.fromString(n.string);
-				label = `${m.inversion(n.inversion)} · ${m.octaves(n.octaves)}`;
-			}
-			let target = groups.find((g) => g.label === group);
-			if (!target) groups.push((target = { label: group, options: [] }));
-			target.options.push({ value: p.id, label: `${label} · ${range(p)}` });
+	// Two-string: the two versions, named by what the low string plays.
+	const versionOptions = $derived(
+		inFamily.flatMap((p) =>
+			p.name.kind === 'two-string'
+				? [{ value: p.id, label: t().arpeggios.onLowString(groupLabel(p, p.name.first)) }]
+				: []
+		)
+	);
+
+	// Tapping: pick the string, then the chord tone to start from.
+	const tapOf = (p: ArpeggioPattern | null) => (p?.name.kind === 'tapping' ? p.name : null);
+	const tapStringOptions = $derived(
+		[...new Set(inFamily.flatMap((p) => tapOf(p)?.string ?? []))].map((s) => ({
+			value: String(s),
+			label: t().arpeggios.strings[s] ?? String(s)
+		}))
+	);
+	const tapToneOptions = $derived(
+		inFamily.flatMap((p) => {
+			const n = tapOf(p);
+			return n && n.string === tapOf(pattern)?.string
+				? [{ value: p.id, label: toneLabel(p, n.inversion) }]
+				: [];
+		})
+	);
+	const tapString = {
+		get value() {
+			return String(tapOf(pattern)?.string ?? '');
+		},
+		set value(v: string) {
+			const inversion = tapOf(pattern)?.inversion ?? 0;
+			const onString = inFamily.filter((p) => String(tapOf(p)?.string) === v);
+			sel.octave = false;
+			sel.position =
+				(onString.find((p) => tapOf(p)?.inversion === inversion) ?? onString[0])?.id ?? '';
 		}
-		return [
-			{ label: t().positions.legend, options: [{ value: '', label: t().positions.wholeNeck }] },
-			...groups
-		];
-	});
+	};
+
 	const windowFamily = $derived(sel.family === 'position' || sel.family === 'caged');
 
 	const familyOptions = $derived(
@@ -225,14 +238,10 @@
 		}
 	};
 
-	const handOptions = $derived(
-		PROFILE_IDS.map((id) => ({ value: id, label: t().arpeggios.hands[id] ?? id }))
-	);
-
 	const labelOptions = $derived([
 		{ value: 'name', label: t().common.note },
 		{ value: 'interval', label: t().common.interval },
-		{ value: 'finger', label: t().arpeggios.finger }
+		...(tapping ? [] : ([{ value: 'finger', label: t().arpeggios.finger }] as const))
 	] as const);
 
 	const tempoOptions = $derived([
@@ -247,19 +256,6 @@
 		{ family: 'seventh', text: t().common.seventh },
 		{ family: 'other', text: t().common.otherChordTones }
 	]);
-
-	/** What makes the shown pattern hard, for the difficulty line. */
-	const facts = $derived.by(() => {
-		if (!shown) return [];
-		const m = t().arpeggios;
-		const x = shown.difficulty.features;
-		return [
-			m.handFrets(x.handFrets),
-			...(x.shifts ? [m.shifts(x.shifts)] : []),
-			...(x.stretches ? [m.stretches(x.stretches)] : []),
-			...(x.rolls ? [m.rolls(x.rolls)] : [])
-		];
-	});
 
 	const qualityGroups = $derived(arpeggioQualityOptions(t()));
 </script>
@@ -323,8 +319,32 @@
 			<p class="family-hint">{t().arpeggios.familyHints[sel.family]}</p>
 			{#if windowFamily}
 				<PositionPicker positions={inFamily.map(patternPosition)} bind:value={sel.position} />
-			{:else if inFamily.length}
-				<Select label={t().arpeggios.pattern} groups={patternGroups} bind:value={sel.position} />
+			{:else if sel.family === 'two-string' && versionOptions.length}
+				<div class="control">
+					<span aria-hidden="true">{t().arpeggios.version}</span>
+					<SegmentedControl
+						label={t().arpeggios.version}
+						options={versionOptions}
+						bind:value={sel.position}
+					/>
+				</div>
+			{:else if tapping && tapStringOptions.length}
+				<div class="control">
+					<span aria-hidden="true">{t().arpeggios.string}</span>
+					<SegmentedControl
+						label={t().arpeggios.string}
+						options={tapStringOptions}
+						bind:value={tapString.value}
+					/>
+				</div>
+				<div class="control">
+					<span aria-hidden="true">{t().arpeggios.startOn}</span>
+					<SegmentedControl
+						label={t().arpeggios.startOn}
+						options={tapToneOptions}
+						bind:value={sel.position}
+					/>
+				</div>
 			{:else}
 				<p class="family-hint">{t().arpeggios.noPatterns}</p>
 			{/if}
@@ -338,23 +358,6 @@
 					/>
 				</div>
 			{/if}
-			{#if shown}
-				<p class="difficulty">
-					<span class="caption">{t().arpeggios.difficulty}</span>
-					<span class="dots" aria-hidden="true">
-						{#each [1, 2, 3, 4, 5] as level (level)}
-							<span class:on={level <= shown.difficulty.level}></span>
-						{/each}
-					</span>
-					<strong>{t().arpeggios.levels[shown.difficulty.level - 1]}</strong>
-					<span>{facts.join(' · ')}</span>
-				</p>
-			{/if}
-			<div class="control">
-				<span aria-hidden="true">{t().arpeggios.hand}</span>
-				<SegmentedControl label={t().arpeggios.handName} options={handOptions} bind:value={hand} />
-				<span class="family-hint">{t().arpeggios.handHint}</span>
-			</div>
 		</div>
 	</Card>
 
@@ -416,7 +419,7 @@
 				<p class="now" aria-live={playing ? 'off' : 'polite'}>
 					<span class="count">{step + 1} / {walk.length}</span>
 					<strong>{noteAt(current)?.name} ({noteAt(current)?.interval})</strong>
-					<span>{where(current)}, {t().arpeggios.fingerN(current.finger)}</span>
+					<span>{where(current)}{tapping ? '' : `, ${t().arpeggios.fingerN(current.finger)}`}</span>
 				</p>
 
 				<ol class="steps" aria-label={t().arpeggios.steps}>
@@ -430,7 +433,7 @@
 								aria-current={i === step ? 'step' : undefined}
 								aria-label={t().arpeggios.step(
 									i + 1,
-									`${note?.name} (${note?.interval}), ${where(n)}, ${t().arpeggios.fingerN(n.finger)}`
+									`${note?.name} (${note?.interval}), ${where(n)}${tapping ? '' : `, ${t().arpeggios.fingerN(n.finger)}`}`
 								)}
 								onclick={() => {
 									playing = false;
@@ -440,7 +443,9 @@
 							>
 								<span class="tone">{sel.label === 'name' ? note?.name : note?.interval}</span>
 								<span class="pos">{n.fret}</span>
-								<span class="finger">{n.finger === 0 ? '○' : n.finger}</span>
+								{#if !tapping}
+									<span class="finger">{n.finger === 0 ? '○' : n.finger}</span>
+								{/if}
 							</button>
 						</li>
 					{/each}
@@ -786,40 +791,6 @@
 		max-width: 60ch;
 		font-size: 13px;
 		color: var(--color-text-muted);
-	}
-
-	.difficulty {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2) var(--space-3);
-		font-size: 13px;
-		color: var(--color-text-secondary);
-	}
-
-	.difficulty .caption {
-		font-weight: 500;
-		color: var(--color-text-muted);
-	}
-
-	.dots {
-		display: inline-flex;
-		gap: 4px;
-	}
-
-	.dots span {
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		background: var(--color-border);
-	}
-
-	.dots span.on {
-		background: var(--color-text-secondary);
-	}
-
-	.difficulty strong {
-		color: var(--color-text);
 	}
 
 	.finger {

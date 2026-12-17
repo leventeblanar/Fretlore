@@ -24,11 +24,10 @@ export interface PathNote extends MapNote {
 
 export type Direction = 'up' | 'down';
 
-/** 0 = open string, 1 = index … 4 = pinky. */
+/** 0 = open string (or no finger: tapping patterns leave the hands to the player), 1 = index … 4 = pinky. */
 export type Finger = 0 | 1 | 2 | 3 | 4;
 
-export type NoteEvent =
-	'shift' | 'slide' | 'roll' | 'stretch-low' | 'stretch-high' | 'hammer' | 'pull';
+export type NoteEvent = 'shift' | 'slide' | 'roll' | 'stretch-low' | 'stretch-high';
 
 /** A path note with its left-hand finger: layer 3, the fingering. */
 export interface FingeredNote extends PathNote {
@@ -56,57 +55,20 @@ export interface Fingering {
 	cost: number;
 }
 
-export type Family = 'position' | 'caged' | 'compact' | 'multi-octave' | 'sweep';
+export type Family = 'position' | 'caged' | 'two-string' | 'tapping';
 
-export const FAMILIES: readonly Family[] = [
-	'position',
-	'caged',
-	'compact',
-	'multi-octave',
-	'sweep'
-];
+export const FAMILIES: readonly Family[] = ['position', 'caged', 'two-string', 'tapping'];
 
 /** A pattern's name as data; the UI words it per language. */
 export type PatternName =
 	| { kind: 'from'; interval: number }
 	| { kind: 'shape'; shape: string }
-	| {
-			kind: 'string';
-			family: 'compact' | 'multi-octave';
-			string: number;
-			inversion: number;
-			octaves: number;
-	  }
-	| { kind: 'sweep'; from: number; strings: number; inversion: number };
-
-export interface Difficulty {
-	/** 1 beginner, 2 elementary, 3 intermediate, 4 advanced, 5 expert. */
-	level: 1 | 2 | 3 | 4 | 5;
-	features: DifficultyFeatures;
-}
-
-export interface DifficultyFeatures {
-	notes: number;
-	/** Fretted notes' highest minus lowest fret. */
-	fretSpan: number;
-	/** Widest hand position, in frets it covers (stretches included). */
-	handFrets: number;
-	/** Widest hand position in millimetres. */
-	physicalSpanMm: number;
-	stretches: number;
-	shifts: number;
-	maxShift: number;
-	rolls: number;
-	stringSkips: number;
-	pinkyNotes: number;
-	openStrings: number;
-	octaves: number;
-	/** Strings a sweep crosses (0 for other families). */
-	sweepStrings: number;
-}
+	/** Two notes per string; `first` lists the chord tones (indices) on the lowest string. */
+	| { kind: 'two-string'; first: number[] }
+	| { kind: 'tapping'; string: number; inversion: number };
 
 export interface ArpeggioPattern {
-	/** Stable within a request, usable in the URL: 'caged-E', 'compact-s1-i0-o1'. */
+	/** Stable within a request, usable in the URL: 'caged-E', 'two-string-1', 'tap-s3-i0'. */
 	id: string;
 	family: Family;
 	name: PatternName;
@@ -122,7 +84,6 @@ export interface ArpeggioPattern {
 	maxFret: number;
 	/** The frets a window family's hand position is built on (CAGED, position); absent otherwise. */
 	window?: [number, number];
-	difficulty: Difficulty;
 	profile: ProfileId;
 	/** Machine codes: 'truncated', 'stretch', 'roll', 'open-string', 'shift'. */
 	warnings: string[];

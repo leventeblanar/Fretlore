@@ -14,13 +14,13 @@ describe('arpeggio selection in the URL', () => {
 	});
 
 	it('reads and writes every field', () => {
-		const query = 'root=Fs&q=m7&fam=sweep&pos=sweep-s3-3-i1&oct=1&label=finger';
+		const query = 'root=Fs&q=m7&fam=two-string&pos=two-string-2&oct=1&label=finger';
 		const sel = parse(query);
 		expect(sel).toEqual({
 			rootPc: 6,
 			quality: 'm7',
-			family: 'sweep',
-			position: 'sweep-s3-3-i1',
+			family: 'two-string',
+			position: 'two-string-2',
 			octave: true,
 			label: 'finger'
 		});
@@ -41,6 +41,10 @@ describe('arpeggio selection in the URL', () => {
 		const sel = parse('pos=all&oct=1');
 		expect(sel.position).toBe('');
 		expect(serializeArpeggioSelection(sel).toString()).toBe('pos=all');
+	});
+
+	it('drops the retired pattern types', () => {
+		expect(parse('fam=sweep&pos=sweep-s3-3-i0').family).toBe('position');
 	});
 
 	it('falls back to the defaults on nonsense', () => {

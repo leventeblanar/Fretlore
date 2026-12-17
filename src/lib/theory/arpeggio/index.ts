@@ -3,14 +3,13 @@
  * three- and four-note chord type in Tonal. See ARPEGGIO_ENGINE_SPEC.md.
  */
 import { chordSpec } from './chord-source.ts';
-import { difficulty } from './difficulty.ts';
 import { PROFILES, type ProfileId } from './ergonomics.ts';
 import {
 	cagedFamily,
-	compactFamily,
-	multiOctaveFamily,
 	positionFamily,
-	sweepFamily,
+	tappingFamily,
+	twoStringFamily,
+	unfingered,
 	type Context,
 	type Draft,
 	type Unavailable
@@ -57,9 +56,8 @@ const GENERATORS: Record<
 > = {
 	position: positionFamily,
 	caged: cagedFamily,
-	compact: compactFamily,
-	'multi-octave': multiOctaveFamily,
-	sweep: sweepFamily
+	'two-string': twoStringFamily,
+	tapping: tappingFamily
 };
 
 const strip = (n: FingeredNote): PathNote => ({
@@ -74,23 +72,26 @@ const strip = (n: FingeredNote): PathNote => ({
 
 function assemble(ctx: Context, d: Draft): ArpeggioPattern | null {
 	const reversed = [...d.up.notes].reverse().map(strip);
-	const [down] = search({
-		info: ctx.info,
-		profile: ctx.profile,
-		direction: 'down',
-		choices: reversed.map((n) => [n]),
-		maxShifts: d.maxShifts,
-		sweep: d.sweep,
-		allowJump: d.allowJump
-	});
+	const [down] =
+		d.family === 'tapping'
+			? [unfingered(reversed, 'down')]
+			: search({
+					info: ctx.info,
+					profile: ctx.profile,
+					direction: 'down',
+					choices: reversed.map((n) => [n]),
+					maxShifts: d.maxShifts,
+					allowJump: d.allowJump
+				});
 	if (!down) return null;
 	const frets = d.up.notes.map((n) => n.fret);
-	const diff = difficulty(d.up, ctx.info, d.family, d.octaves, ctx.profile);
 	const warnings = [...d.warnings];
-	if (diff.features.stretches) warnings.push('stretch');
-	if (diff.features.rolls) warnings.push('roll');
-	if (diff.features.openStrings) warnings.push('open-string');
-	if (diff.features.shifts) warnings.push('shift');
+	const notes = d.up.notes;
+	if (notes.some((n) => n.event === 'stretch-low' || n.event === 'stretch-high'))
+		warnings.push('stretch');
+	if (notes.some((n) => n.event === 'roll')) warnings.push('roll');
+	if (notes.some((n) => n.fret === 0)) warnings.push('open-string');
+	if (d.up.shifts.length) warnings.push('shift');
 	return {
 		id: d.id,
 		family: d.family,
@@ -103,7 +104,6 @@ function assemble(ctx: Context, d: Draft): ArpeggioPattern | null {
 		minFret: Math.min(...frets),
 		maxFret: Math.max(...frets),
 		...(d.window ? { window: d.window } : {}),
-		difficulty: diff,
 		profile: ctx.profile.id,
 		warnings
 	};
@@ -123,20 +123,11 @@ export function generateArpeggios(req: ArpeggioRequest): ArpeggioResult {
 	};
 	const patterns: ArpeggioPattern[] = [];
 	const unavailable: Unavailable[] = [];
-	const pathOf = (p: { up: { notes: readonly { string: number; fret: number }[] } }) =>
-		p.up.notes.map((n) => `${n.string}:${n.fret}`).join(' ');
-	const compactPaths = new Set<string>();
 	for (const family of FAMILIES) {
 		if (req.families && !req.families.includes(family)) continue;
 		const out = GENERATORS[family](ctx);
 		unavailable.push(...out.unavailable);
 		for (const d of out.drafts) {
-			// A multi-octave route that needs no shift is the compact pattern again.
-			if (family === 'compact') compactPaths.add(pathOf(d));
-			else if (family === 'multi-octave' && compactPaths.has(pathOf(d))) {
-				unavailable.push({ family, slot: d.id, reason: 'same-as-compact' });
-				continue;
-			}
 			const p = assemble(ctx, d);
 			if (!p) {
 				unavailable.push({ family, slot: d.id, reason: 'no-descending-fingering' });
@@ -173,18 +164,19 @@ export function shiftPattern(
 		return null;
 	const ctx: Context = { spec: p.chord, info, profile, allowOpen: true };
 	const notes = p.up.notes.map((n) => pathNote(p.chord, info, n.string, n.fret + semitones));
-	const maxShifts = p.family === 'multi-octave' ? p.octaves : 0;
-	const sweep = p.family === 'sweep';
-	const allowJump = p.family === 'multi-octave';
-	const [up] = search({
-		info,
-		profile,
-		direction: 'up',
-		choices: notes.map((n) => [n]),
-		maxShifts,
-		sweep,
-		allowJump
-	});
+	const maxShifts = p.family === 'two-string' ? info.order.length : 0;
+	const allowJump = p.family === 'two-string';
+	const [up] =
+		p.family === 'tapping'
+			? [unfingered(notes, 'up')]
+			: search({
+					info,
+					profile,
+					direction: 'up',
+					choices: notes.map((n) => [n]),
+					maxShifts,
+					allowJump
+				});
 	if (!up) return null;
 	const shifted = assemble(ctx, {
 		id: p.id,
@@ -194,7 +186,6 @@ export function shiftPattern(
 		octaves: p.octaves,
 		up,
 		maxShifts,
-		sweep,
 		allowJump,
 		warnings: p.warnings.filter((w) => w === 'truncated'),
 		...(p.window ? { window: [p.window[0] + semitones, p.window[1] + semitones] } : {})

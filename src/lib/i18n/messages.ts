@@ -212,36 +212,26 @@ const en = {
 		families: {
 			position: 'Positions',
 			caged: 'CAGED',
-			compact: 'Compact',
-			'multi-octave': 'Multi-octave',
-			sweep: 'Sweep'
+			'two-string': 'Two-string',
+			tapping: 'Tapping'
 		} as Record<string, string>,
 		familyHints: {
 			position: 'One five-fret window per chord tone, starting on the low E string.',
 			caged: 'The five CAGED shapes, each built around a barre-chord shape.',
-			compact: 'One or two octaves in a single hand position, from the string you choose.',
-			'multi-octave': 'Two or three octaves up the neck, with position shifts.',
-			sweep: 'One note per string, for sweep picking; rolls and hammer-ons at the ends.'
+			'two-string':
+				'Two notes per string across all six strings: every two strings climb an octave, three octaves in all.',
+			tapping:
+				'The chord on one string, from a chord tone up to its octave. Fret and tap the notes as it suits you; switch strings to learn it all over the neck.'
 		} as Record<string, string>,
-		pattern: 'Pattern',
-		inversion: (i: number) => (i === 0 ? 'Root position' : `${ordinal(i)} inversion`),
-		octaves: (n: number) => `${n} ${n === 1 ? 'octave' : 'octaves'}`,
-		fromString: (s: number) => `From ${enString(s)}`,
-		strings: (n: number) => `${n} strings`,
-		noPatterns:
-			'No playable pattern of this type for this chord. Try another type or a larger hand.',
-		difficulty: 'Difficulty',
-		levels: ['Beginner', 'Elementary', 'Intermediate', 'Advanced', 'Expert'],
-		shifts: (n: number) => `${n} position ${n === 1 ? 'shift' : 'shifts'}`,
-		stretches: (n: number) => `${n} ${n === 1 ? 'stretch' : 'stretches'}`,
-		rolls: (n: number) => `${n} finger ${n === 1 ? 'roll' : 'rolls'}`,
-		handFrets: (n: number) => `hand spans ${n} frets`,
+		version: 'Version',
+		onLowString: (group: string) => `${group} on the low string`,
+		string: 'String',
+		strings: ['E', 'A', 'D', 'G', 'B', 'e'],
+		onString: (s: number) => `On ${enString(s)}`,
+		startOn: 'Start on',
+		noPatterns: 'No playable pattern of this type for this chord. Try another type.',
 		finger: 'Finger',
-		fingerN: (n: number) => (n === 0 ? 'open string' : `finger ${n}`),
-		hand: 'Hand',
-		handName: 'Hand size',
-		hands: { small: 'Small', standard: 'Medium', large: 'Large' } as Record<string, string>,
-		handHint: 'How far the fingers may stretch and the hand may shift.'
+		fingerN: (n: number) => (n === 0 ? 'open string' : `finger ${n}`)
 	},
 	progressions: {
 		title: 'Progressions',
@@ -479,36 +469,25 @@ const hu: Messages = {
 		families: {
 			position: 'Fekvések',
 			caged: 'CAGED',
-			compact: 'Kompakt',
-			'multi-octave': 'Többoktávos',
-			sweep: 'Sweep'
+			'two-string': 'Két húros',
+			tapping: 'Tapping'
 		},
 		familyHints: {
 			position: 'Akkordhangonként egy ötbundos ablak, a mély E húrtól indulva.',
 			caged: 'Az öt CAGED forma, mindegyik egy barréakkord-forma köré épül.',
-			compact: 'Egy vagy két oktáv egyetlen kéztartásban, a választott húrtól.',
-			'multi-octave': 'Két vagy három oktáv a nyakon felfelé, pozícióváltással.',
-			sweep: 'Húronként egy hang sweep pengetéshez; a végeken gördítés és hammer-on.'
+			'two-string': 'Húronként két hang mind a hat húron: két húronként egy oktáv, összesen három.',
+			tapping:
+				'Az akkord egy húron, egy akkordhangtól az oktávjáig. Hogy mit fogsz le és mit tappelsz, rád van bízva; húrt váltva az egész nyakon megtanulhatod.'
 		},
-		pattern: 'Minta',
-		inversion: (i) => (i === 0 ? 'Alaphelyzet' : `${i}. fordítás`),
-		octaves: (n) => `${n} oktáv`,
-		fromString: (s) => `${capitalized(huArticle(s))}ról`,
-		strings: (n) => `${n} húr`,
-		noPatterns:
-			'Ehhez az akkordhoz nincs játszható minta ebben a típusban. Próbálj másik típust vagy nagyobb kezet.',
-		difficulty: 'Nehézség',
-		levels: ['Kezdő', 'Alapfok', 'Középhaladó', 'Haladó', 'Mester'],
-		shifts: (n) => `${n} pozícióváltás`,
-		stretches: (n) => `${n} nyújtás`,
-		rolls: (n) => `${n} ujjgördítés`,
-		handFrets: (n) => `${n} bundnyi kéztávolság`,
+		version: 'Változat',
+		onLowString: (group) => `${group} a mély húron`,
+		string: 'Húr',
+		strings: ['E', 'A', 'D', 'G', 'H', 'e'],
+		onString: (s) => `${capitalized(huArticle(s))}on`,
+		startOn: 'Kezdőhang',
+		noPatterns: 'Ehhez az akkordhoz nincs játszható minta ebben a típusban. Próbálj másik típust.',
 		finger: 'Ujj',
-		fingerN: (n) => (n === 0 ? 'üres húr' : `${n}. ujj`),
-		hand: 'Kéz',
-		handName: 'Kézméret',
-		hands: { small: 'Kicsi', standard: 'Közepes', large: 'Nagy' },
-		handHint: 'Mennyit nyújthatnak az ujjak, és mekkorát válthat a kéz.'
+		fingerN: (n) => (n === 0 ? 'üres húr' : `${n}. ujj`)
 	},
 	progressions: {
 		title: 'Progressziók',

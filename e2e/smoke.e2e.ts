@@ -163,20 +163,26 @@ test('the arpeggio page walks a position step by step, and keeps it in the URL',
 	await page.reload();
 	await expect(steps.nth(0)).toHaveAccessibleName(/fret 12/);
 
-	// Sweep patterns: one note per string, with the finger in every step.
-	await page.getByRole('group', { name: 'Pattern type' }).getByText('Sweep').click();
-	await expect(page).toHaveURL(/fam=sweep/);
-	await page.getByLabel('Pattern').selectOption('sweep-s3-3-i0');
-	await expect(page).toHaveURL(/pos=sweep-s3-3-i0/);
-	await expect(steps.nth(0)).toHaveAccessibleName(/G \(3rd\) string, .*finger \d/);
-	await expect(page.getByText('Difficulty')).toBeVisible();
+	// Two-string: three octaves, two notes per string, in two versions.
+	await page.getByRole('group', { name: 'Pattern type' }).getByText('Two-string').click();
+	await expect(page).toHaveURL(/fam=two-string/);
+	await expect(steps).toHaveCount(17);
+	await expect(steps.nth(0)).toHaveAccessibleName(/E \(6th\) string, .*finger \d/);
+	await page.getByRole('group', { name: 'Version' }).getByText('3–5 on the low string').click();
+	await expect(page).toHaveURL(/pos=two-string-2/);
 
-	// The hand size is remembered in the browser.
-	await page.getByRole('group', { name: 'Hand size' }).getByText('Large').click();
-	await page.reload();
-	await expect(
-		page.getByRole('group', { name: 'Hand size' }).getByRole('radio', { name: 'Large' })
-	).toBeChecked();
+	// Tapping: one string at a time, from any chord tone, without fingers.
+	await page.getByRole('group', { name: 'Pattern type' }).getByText('Tapping').click();
+	await expect(page).toHaveURL(/fam=tapping/);
+	await page
+		.getByRole('group', { name: 'String', exact: true })
+		.getByText('G', { exact: true })
+		.click();
+	await expect(page).toHaveURL(/pos=tap-s3-i0/);
+	await expect(steps.nth(0)).toHaveAccessibleName(/G \(3rd\) string, fret 5$/);
+	await page.getByRole('group', { name: 'Start on' }).getByText('3', { exact: true }).click();
+	await expect(page).toHaveURL(/pos=tap-s3-i1/);
+	await expect(page.getByText('Difficulty')).toHaveCount(0);
 });
 
 test('the arpeggio chord picker offers every Tonal three- and four-note type', async ({ page }) => {

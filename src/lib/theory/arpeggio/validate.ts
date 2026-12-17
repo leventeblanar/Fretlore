@@ -58,9 +58,8 @@ function labelOf(num: number, alt: number): string {
 	return (alt < 0 ? 'b'.repeat(-alt) : '#'.repeat(alt)) + String(num);
 }
 
-function shiftBudget(p: ArpeggioPattern): number {
-	if (p.family === 'multi-octave') return p.octaves;
-	return 0;
+function shiftBudget(p: ArpeggioPattern, strings: number): number {
+	return p.family === 'two-string' ? strings : 0;
 }
 
 function checkFingering(
@@ -83,6 +82,7 @@ function checkFingering(
 			...(detail ? { detail } : {})
 		});
 
+	const fingered = p.family !== 'tapping';
 	const seen = new Set<number>();
 	f.notes.forEach((n, i) => {
 		if (!Number.isInteger(n.string) || n.string < 0 || n.string >= opens.length)
@@ -104,8 +104,10 @@ function checkFingering(
 		if (seen.has(midi)) add('duplicate-pitch', i);
 		seen.add(midi);
 
-		// Fingers.
-		if (n.fret === 0 ? n.finger !== 0 : n.finger < 1 || n.finger > 4) add('finger-range', i);
+		// Fingers (tapping patterns have none: every note is finger 0, no hand position).
+		if (!fingered) {
+			if (n.finger !== 0 || n.hand !== null) add('finger-range', i);
+		} else if (n.fret === 0 ? n.finger !== 0 : n.finger < 1 || n.finger > 4) add('finger-range', i);
 		else if (n.fret > 0) {
 			const h = n.hand ?? Number.NaN;
 			const home = h + n.finger - 1;
@@ -129,7 +131,7 @@ function checkFingering(
 				: (rank[n.string] ?? 0) > (rank[prev.string] ?? 0)
 		)
 			add('family-shape', i, 'string order');
-		if (n.fret > 0 && prev.fret > 0 && n.hand === prev.hand) {
+		if (fingered && n.fret > 0 && prev.fret > 0 && n.hand === prev.hand) {
 			if (
 				n.string === prev.string &&
 				Math.sign(n.fret - prev.fret) !== Math.sign(n.finger - prev.finger)
@@ -166,7 +168,7 @@ function checkFingering(
 		}
 		last = n.hand;
 	}
-	if (shifts > shiftBudget(p) || shifts !== f.shifts.length)
+	if (shifts > shiftBudget(p, opens.length) || shifts !== f.shifts.length)
 		add('shift-budget', undefined, `${shifts} shifts`);
 
 	// Start and range.
@@ -175,34 +177,31 @@ function checkFingering(
 	if (first && lastNote) {
 		const startPc = dir === 'up' ? pcOf(first.midi) : pcOf(lastNote.midi);
 		if (startPc !== sortedPcs[p.inversion]) add('wrong-start');
-		if (p.family === 'compact' || p.family === 'multi-octave') {
-			const expected = p.octaves * sortedPcs.length + 1;
-			if (f.notes.length !== expected || Math.abs(lastNote.midi - first.midi) !== 12 * p.octaves)
+		if (p.family === 'tapping') {
+			const expected = sortedPcs.length + 1;
+			if (f.notes.length !== expected || Math.abs(lastNote.midi - first.midi) !== 12)
 				add('wrong-range', undefined, `${f.notes.length} notes`);
 		}
 	}
 
 	// Family rules.
-	if (p.family === 'sweep') {
-		const strings = f.notes.map((n) => n.string);
-		const runs: { s: number; count: number }[] = [];
-		for (const s of strings) {
-			const r = runs.at(-1);
-			if (r && r.s === s) r.count++;
-			else runs.push({ s, count: 1 });
-		}
+	const runs: { s: number; count: number }[] = [];
+	for (const n of f.notes) {
+		const r = runs.at(-1);
+		if (r && r.s === n.string) r.count++;
+		else runs.push({ s: n.string, count: 1 });
+	}
+	if (p.family === 'tapping' && runs.length !== 1)
+		add('family-shape', undefined, 'tapping on one string');
+	if (p.family === 'two-string') {
+		if (runs.length !== opens.length) add('family-shape', undefined, 'two-string strings');
 		runs.forEach((r, i) => {
 			const prev = runs[i - 1];
 			if (prev && Math.abs((rank[r.s] ?? 0) - (rank[prev.s] ?? 0)) !== 1)
-				add('family-shape', undefined, 'sweep skips');
-			const isEnd = i === 0 || i === runs.length - 1;
-			const top = dir === 'up' ? runs.length - 1 : 0;
-			const max = i === top ? 3 : 2;
-			if ((!isEnd && r.count > 1) || r.count > max) add('family-shape', undefined, 'sweep string');
+				add('family-shape', undefined, 'two-string skips');
+			if (r.count > 2) add('family-shape', undefined, 'two-string string');
 		});
-		if (runs.length < 3) add('family-shape', undefined, 'sweep too short');
 	}
-	if (p.family === 'compact' && f.shifts.length) add('family-shape', undefined, 'compact shift');
 }
 
 /** Every rule a pattern breaks; [] if it is valid. */

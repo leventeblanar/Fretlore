@@ -226,7 +226,7 @@ describe('families (standard guitar)', () => {
 	it('plays the G major E shape as the familiar box at the 3rd fret', () => {
 		const e = find('G', 'maj', 'caged-E');
 		expect(path(e)).toBe('0:3 1:2 1:5 2:5 3:4 4:3 5:3');
-		expect(e?.difficulty.level).toBeLessThanOrEqual(2);
+		expect(e?.up.shifts).toEqual([]);
 	});
 
 	it('keeps the position ids of the old arpeggio positions', () => {
@@ -239,46 +239,33 @@ describe('families (standard guitar)', () => {
 		expect(path(pos[1])).toBe('0:0 0:3 1:3 2:2 3:0 4:1 5:0 5:3');
 	});
 
-	it('gives a compact one-octave shape from the A string in one hand position', () => {
-		const p = find('C', 'maj', 'compact-s1-i0-o1');
-		expect(path(p)).toBe('1:3 2:2 3:0 3:5');
-		expect(p?.up.shifts).toEqual([]);
-		expect(p?.difficulty.level).toBeLessThanOrEqual(2);
+	it('climbs three octaves two notes per string, 7–1 then 3–5, in two versions', () => {
+		const two = generateArpeggios({ root: 'C', type: 'maj7', families: ['two-string'] }).patterns;
+		expect(two.map((p) => [p.id, p.name])).toEqual([
+			['two-string-1', { kind: 'two-string', first: [3, 0] }],
+			['two-string-2', { kind: 'two-string', first: [1, 2] }]
+		]);
+		expect(path(two[0])).toBe('0:7 0:8 1:7 1:10 2:9 2:10 3:9 3:12 4:12 4:13 5:12 5:15');
+		expect(two[0]?.up.notes.map((n) => n.label).join(' ')).toBe('7 1 3 5 7 1 3 5 7 1 3 5');
+		expect(path(two[1])).toBe('0:0 0:3 1:2 1:3 2:2 2:5 3:4 3:5 4:5 4:8 5:7 5:8');
+		expect(two[0]?.up.shifts.length).toBeGreaterThan(0);
 	});
 
-	it('climbs three octaves with shifts', () => {
-		const p = find('C', 'maj', 'multi-octave-s0-i0-o3');
-		expect(p?.up.notes).toHaveLength(10);
-		expect(p?.up.shifts.length).toBeGreaterThan(0);
-		expect(p?.difficulty.level).toBe(5);
+	it('leaves the seventh out of the two-string pattern of a triad', () => {
+		const p = find('C', 'maj', 'two-string-1');
+		expect(path(p)).toBe('0:8 1:7 1:10 2:10 3:9 3:12 4:13 5:12 5:15');
+		expect(path(find('C', 'maj', 'two-string-2'))).toBe('0:0 0:3 1:3 2:2 2:5 3:5 4:5 4:8 5:8');
 	});
 
-	it('sweeps A minor over the top three strings in every inversion, one note per string', () => {
-		const am = generateArpeggios({
-			root: 'A',
-			type: 'm',
-			families: ['sweep'],
-			allowOpen: false
-		}).patterns;
-		const top3 = am.filter((p) => p.id.startsWith('sweep-s3-3-'));
-		expect(top3.map((p) => p.inversion)).toEqual([0, 1, 2]);
-		for (const p of top3) {
-			const strings = p.up.notes.map((n) => n.string);
-			expect(strings.slice(0, 3)).toEqual([3, 4, 5]);
-		}
-		// The finishing A on the top string would need a second stretch, so the sweep stops at E.
-		expect(path(top3[0])).toBe('3:14 4:13 5:12');
-		expect(fingers(top3[0])).toBe('321');
-	});
-
-	it('gives the diminished seventh one compact shape per string, repeating every three frets', () => {
-		const dim = generateArpeggios({ root: 'B', type: 'dim7', families: ['compact'] }).patterns;
-		expect(new Set(dim.map((p) => p.inversion))).toEqual(new Set([0]));
-	});
-
-	it('reports what does not fit instead of forcing it', () => {
-		const r = generateArpeggios({ root: 'C', type: 'maj', families: ['compact'] });
-		expect(r.unavailable.some((u) => u.reason === 'no-compact-fit')).toBe(true);
+	it('taps the chord on every string from every chord tone, up to its octave', () => {
+		const tap = generateArpeggios({ root: 'C', type: 'maj7', families: ['tapping'] }).patterns;
+		expect(tap).toHaveLength(24);
+		const g = tap.find((p) => p.id === 'tap-s3-i0');
+		expect(path(g)).toBe('3:5 3:9 3:12 3:16 3:17');
+		expect(g?.name).toEqual({ kind: 'tapping', string: 3, inversion: 0 });
+		// No fingers: which hand plays which note is the player's choice.
+		expect(g?.up.notes.every((n) => n.finger === 0 && n.hand === null)).toBe(true);
+		expect(path(tap.find((p) => p.id === 'tap-s0-i1'))).toBe('0:0 0:3 0:7 0:8 0:12');
 	});
 
 	it('has no CAGED shapes off standard tuning', () => {
@@ -297,7 +284,7 @@ describe('families (standard guitar)', () => {
 	});
 
 	it('fingers the descending route separately over the same notes', () => {
-		const p = find('C', 'maj', 'multi-octave-s0-i0-o3');
+		const p = find('C', 'maj7', 'two-string-1');
 		expect(p?.down.notes.map((n) => `${n.string}:${n.fret}`)).toEqual(
 			[...(p?.up.notes ?? [])].reverse().map((n) => `${n.string}:${n.fret}`)
 		);
@@ -311,7 +298,7 @@ describe('families (standard guitar)', () => {
 });
 
 describe('validator', () => {
-	const base = find('C', 'maj', 'compact-s1-i0-o1') as ArpeggioPattern;
+	const base = find('C', 'maj', '2') as ArpeggioPattern;
 	const clone = (): ArpeggioPattern => structuredClone(base);
 	const codes = (p: ArpeggioPattern) => new Set(validatePattern(p, GUITAR).map((v) => v.code));
 
@@ -328,24 +315,23 @@ describe('validator', () => {
 		['bad-fret', (p: ArpeggioPattern) => void ((p.up.notes[1] as { fret: number }).fret = 99)],
 		[
 			'label-mismatch',
-			(p: ArpeggioPattern) => void ((p.up.notes[1] as { label: string }).label = '5')
+			(p: ArpeggioPattern) => void ((p.up.notes[1] as { label: string }).label = '3')
 		],
 		[
 			'label-mismatch',
-			(p: ArpeggioPattern) => void ((p.up.notes[1] as { name: string }).name = 'Fb3')
+			(p: ArpeggioPattern) => void ((p.up.notes[1] as { name: string }).name = 'Abb2')
 		],
 		['skipped-tone', (p: ArpeggioPattern) => void p.up.notes.splice(1, 1)],
-		['wrong-range', (p: ArpeggioPattern) => void p.up.notes.pop()],
 		[
 			'finger-position',
-			(p: ArpeggioPattern) => void ((p.up.notes[0] as { finger: number }).finger = 4)
+			(p: ArpeggioPattern) => void ((p.up.notes[1] as { finger: number }).finger = 4)
 		],
 		[
 			'finger-range',
-			(p: ArpeggioPattern) => void ((p.up.notes[2] as { finger: number }).finger = 2)
+			(p: ArpeggioPattern) => void ((p.up.notes[0] as { finger: number }).finger = 2)
 		],
 		['direction-mismatch', (p: ArpeggioPattern) => void p.down.notes.reverse()],
-		['wrong-start', (p: ArpeggioPattern) => void (p.inversion = 1)],
+		['wrong-start', (p: ArpeggioPattern) => void (p.inversion = 0)],
 		['not-monotonic', (p: ArpeggioPattern) => void p.up.notes.reverse()]
 	])('catches %s', (code, mutate) => {
 		const p = clone();
@@ -361,12 +347,22 @@ describe('validator', () => {
 		expect(codes(p)).toContain('not-chord-tone');
 	});
 
-	it('catches a sweep that skips a string', () => {
-		const sweep = find('C', 'maj', 'sweep-s1-3-i0') as ArpeggioPattern;
-		const p = structuredClone(sweep);
-		(p.up.notes[1] as { string: number; fret: number; midi: number }).string = 3;
-		(p.up.notes[1] as { fret: number }).fret = (p.up.notes[1]?.midi ?? 0) - 55;
+	it('catches a two-string pattern that skips a string', () => {
+		const p = structuredClone(find('C', 'maj7', 'two-string-1') as ArpeggioPattern);
+		const n = p.up.notes[2] as { string: number; fret: number };
+		n.string = 2;
+		n.fret -= 5;
 		expect(codes(p)).toContain('family-shape');
+	});
+
+	it('catches a tapping run that is cut short or gets fingers', () => {
+		const tap = find('C', 'maj7', 'tap-s3-i0') as ArpeggioPattern;
+		const short = structuredClone(tap);
+		short.up.notes.pop();
+		expect(codes(short)).toContain('wrong-range');
+		const fingered = structuredClone(tap);
+		(fingered.up.notes[1] as { finger: number }).finger = 2;
+		expect(codes(fingered)).toContain('finger-range');
 	});
 });
 
@@ -448,7 +444,7 @@ describe('determinism', () => {
 	it('keeps a stable output for a fixed set of requests', () => {
 		const summary = ['maj', 'm7', '7', 'dim7'].flatMap((type) =>
 			generateArpeggios({ root: 'G', type }).patterns.map(
-				(p) => `${type} ${p.id} L${p.difficulty.level} ${path(p)} ${fingers(p)}`
+				(p) => `${type} ${p.id} ${path(p)} ${fingers(p)}`
 			)
 		);
 		expect(summary).toMatchSnapshot();

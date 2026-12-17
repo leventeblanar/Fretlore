@@ -1,6 +1,6 @@
 /**
  * What the Arpeggios page shows, and how it is written to and read from the URL,
- * e.g. /arpeggios?root=Fs&q=m7&fam=sweep&pos=sweep-s3-3-i1&oct=1, or /arpeggios?pos=all
+ * e.g. /arpeggios?root=Fs&q=m7&fam=tapping&pos=tap-s3-i1&oct=1, or /arpeggios?pos=all
  * for the whole neck. Defaults are left out of the URL; anything invalid falls back to
  * its default. A pattern id the chord does not have is fixed by the page.
  */
@@ -15,7 +15,7 @@ export interface ArpeggioSelection {
 	/** Quality id: 'maj', 'm7b5', or any other Tonal three- or four-note type id. */
 	quality: string;
 	family: Family;
-	/** Pattern id within the family ('1', 'caged-E', 'sweep-s3-3-i0'); '' = the whole neck. */
+	/** Pattern id within the family ('1', 'caged-E', 'two-string-2', 'tap-s3-i0'); '' = the whole neck. */
 	position: string;
 	/** Show the pattern 12 frets higher, when it fits. */
 	octave: boolean;

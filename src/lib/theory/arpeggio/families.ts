@@ -1,5 +1,5 @@
 /** The pattern families: what to play (targets and allowed locations) for each slot. */
-import { distinctInversions, type ChordSpec } from './chord-source.ts';
+import type { ChordSpec } from './chord-source.ts';
 import { locations, nextTone, pathNote, toneRun, windowRun } from './board.ts';
 import type { HandProfile } from './ergonomics.ts';
 import type { InstrumentInfo } from './instrument.ts';
@@ -22,7 +22,6 @@ export interface Draft {
 	octaves: number;
 	up: Fingering;
 	maxShifts: number;
-	sweep: boolean;
 	allowJump: boolean;
 	warnings: string[];
 	window?: [number, number];
@@ -67,7 +66,6 @@ function windowPattern(
 		octaves: Math.max(1, Math.floor(((last?.midi ?? 0) - (first?.midi ?? 0)) / 12)),
 		up,
 		maxShifts: 0,
-		sweep: false,
 		allowJump: false,
 		warnings: run.truncated ? ['truncated'] : [],
 		window: core
@@ -148,197 +146,139 @@ export function cagedFamily(ctx: Context): Result {
 	);
 }
 
-/** Strings from `from` upwards in pitch order. */
-const stringsFrom = (info: InstrumentInfo, from: number) => info.order.slice(info.rank[from] ?? 0);
-
 /** The lowest fret ≥ 0 where a chord tone sits on a string. */
 function lowestFret(info: InstrumentInfo, string: number, pc: number): number {
 	return (pc - ((info.opens[string] ?? 0) % 12) + 12) % 12;
 }
 
-function octavePattern(
-	ctx: Context,
-	family: 'compact' | 'multi-octave',
-	string: number,
-	inversion: number,
-	octaves: number
-): Draft | Unavailable {
-	const { spec, info } = ctx;
-	const id = `${family}-s${string}-i${inversion}-o${octaves}`;
-	const tone = spec.tones[inversion];
-	if (!tone) return { family, slot: id, reason: 'no-tone' };
-	const allowed = new Set(stringsFrom(info, string));
-	const keep = (s: number, f: number) => allowed.has(s) && openOk(ctx)(s, f);
-	const count = octaves * spec.tones.length + 1;
-	const maxShifts = family === 'compact' ? 0 : octaves;
-	const allowJump = family === 'multi-octave';
-	// The lowest place the tone sits on the start string, else an octave up.
-	for (let fret = lowestFret(info, string, tone.pc); fret <= info.instrument.frets; fret += 12) {
-		if (!ctx.allowOpen && fret === 0) continue;
-		const start = (info.opens[string] ?? 0) + fret;
-		const pitches = toneRun(spec, start, count);
-		const choices = pitches.map((m, k) =>
-			k === 0 ? [pathNote(spec, info, string, fret)] : locations(spec, info, m, keep)
-		);
-		// One best route per slot: keeping one fingering per state is exact for the best one.
-		const [up] = search({
-			info,
-			profile: ctx.profile,
-			direction: 'up',
-			choices,
-			maxShifts,
-			allowJump,
-			keep: 1
-		});
-		if (up)
-			return {
-				id,
-				family,
-				name: { kind: 'string', family, string, inversion, octaves },
-				inversion,
-				octaves,
-				up,
-				maxShifts,
-				sweep: false,
-				allowJump,
-				warnings: []
-			};
-	}
-	return { family, slot: id, reason: family === 'compact' ? 'no-compact-fit' : 'no-fit' };
-}
-
-function octaveFamily(
-	ctx: Context,
-	family: 'compact' | 'multi-octave',
-	octaveCounts: number[]
-): Result {
-	const { spec, info } = ctx;
-	const items: (Draft | Unavailable)[] = [];
-	for (const octaves of octaveCounts)
-		for (const string of info.order)
-			for (const inversion of distinctInversions(spec)) {
-				// Need room above the start string: at least one string per octave.
-				if (info.order.length - (info.rank[string] ?? 0) < Math.min(3, octaves + 1)) continue;
-				items.push(octavePattern(ctx, family, string, inversion, octaves));
-			}
-	return collect(items);
-}
-
-export const compactFamily = (ctx: Context) => octaveFamily(ctx, 'compact', [1, 2]);
-export const multiOctaveFamily = (ctx: Context) => octaveFamily(ctx, 'multi-octave', [2, 3]);
-
 /**
- * Runs of consecutive strings whose physical order is also their pitch order (re-entrant
- * strings break a run), `n` strings long.
+ * The two string groups of the two-string family, as chord-tone indices: the top tone
+ * and the root on one string, the two middle tones on the next (7–1 | 3–5); triads drop
+ * the top tone (1 | 3–5).
  */
-function sweepRuns(info: InstrumentInfo, n: number): number[][] {
-	const out: number[][] = [];
-	for (let s = 0; s + n <= info.opens.length; s++) {
-		const run = Array.from({ length: n }, (_, i) => s + i);
-		if (run.every((x, i) => i === 0 || (info.rank[x] ?? 0) === (info.rank[x - 1] ?? 0) + 1))
-			out.push(run);
-	}
-	return out;
+function twoStringGroups(spec: ChordSpec): [number[], number[]] {
+	return spec.tones.length === 4
+		? [
+				[3, 0],
+				[1, 2]
+			]
+		: [[0], [1, 2]];
 }
 
 /**
- * Notes of a sweep: one per string, two on the bottom string if needed. With `finish`,
- * one or two more notes on the top string when they end the sweep on its starting tone.
+ * Notes of a two-string pattern from `fret` on the lowest string: every string in pitch
+ * order takes the next group, alternating, each note the next chord tone above the last.
+ * Null if a note falls off the neck.
  */
-function sweepNotes(ctx: Context, run: number[], fret: number, finish: boolean): PathNote[] | null {
+function twoStringNotes(ctx: Context, groups: number[][], fret: number): PathNote[] | null {
 	const { spec, info } = ctx;
-	const first = run[0] ?? 0;
-	const notes: PathNote[] = [pathNote(spec, info, first, fret)];
-	let at = 0;
-	let onBottom = 1;
-	let midi = notes[0]?.midi ?? 0;
-	while (at < run.length - 1) {
-		const next = nextTone(spec, midi);
-		const s = run[at + 1] ?? 0;
-		const f = next - (info.opens[s] ?? 0);
-		if (f >= 0) {
-			at++;
-			notes.push(pathNote(spec, info, s, f));
-		} else if (at === 0 && onBottom < 2) {
-			onBottom++;
-			notes.push(pathNote(spec, info, first, next - (info.opens[first] ?? 0)));
-		} else return null;
-		midi = next;
-	}
-	// Finish on the starting tone if one or two more notes on the top string get there.
-	const top = run.at(-1) ?? 0;
-	const maxExtra = finish ? (spec.tones.length === 4 && run.length >= 6 ? 2 : 1) : 0;
-	const extra: PathNote[] = [];
-	for (let m = midi; extra.length < maxExtra;) {
-		m = nextTone(spec, m);
-		const f = m - (info.opens[top] ?? 0);
-		if (f > info.instrument.frets) break;
-		extra.push(pathNote(spec, info, top, f));
-		if (extra.at(-1)?.tone === notes[0]?.tone) {
-			notes.push(...extra);
-			break;
+	const notes: PathNote[] = [];
+	let midi = -1;
+	for (const [i, string] of info.order.entries()) {
+		const open = info.opens[string] ?? 0;
+		for (const tone of groups[i % 2] ?? []) {
+			midi = midi < 0 ? open + fret : nextTone(spec, midi);
+			const f = midi - open;
+			if (f < 0 || f > info.instrument.frets || (!ctx.allowOpen && f === 0)) return null;
+			const note = pathNote(spec, info, string, f);
+			if (note.tone !== tone) return null;
+			notes.push(note);
 		}
 	}
-	if (notes.some((n) => n.fret > info.instrument.frets || (!ctx.allowOpen && n.fret === 0)))
-		return null;
 	return notes;
 }
 
-/** Most extra cost the finishing top-string notes of a sweep may add. */
-const FINISH_BUDGET = 12;
+/**
+ * Two-string family: two notes per string across every string, so each pair of strings
+ * climbs an octave (three octaves on six strings) and the hand moves up the neck. Two
+ * versions: the 7–1 group or the 3–5 group on the lowest string.
+ */
+export function twoStringFamily(ctx: Context): Result {
+	const { spec, info } = ctx;
+	const [a, b] = twoStringGroups(spec);
+	const maxShifts = info.order.length;
+	return collect(
+		[
+			[a, b],
+			[b, a]
+		].map((groups, v) => {
+			const id = `two-string-${v + 1}`;
+			const first = groups[0] ?? [];
+			const low = info.order[0] ?? 0;
+			const pc = spec.tones[first[0] ?? 0]?.pc ?? 0;
+			for (let fret = lowestFret(info, low, pc); fret <= info.instrument.frets; fret += 12) {
+				const notes = twoStringNotes(ctx, groups, fret);
+				if (!notes) continue;
+				const [up] = search({
+					info,
+					profile: ctx.profile,
+					direction: 'up',
+					choices: notes.map((n) => [n]),
+					maxShifts,
+					allowJump: true
+				});
+				if (!up) return { family: 'two-string', slot: id, reason: 'no-fingering' };
+				const span = (notes.at(-1)?.midi ?? 0) - (notes[0]?.midi ?? 0);
+				return {
+					id,
+					family: 'two-string',
+					name: { kind: 'two-string', first },
+					inversion: first[0] ?? 0,
+					octaves: Math.max(1, Math.floor(span / 12)),
+					up,
+					maxShifts,
+					allowJump: true,
+					warnings: []
+				};
+			}
+			return { family: 'two-string', slot: id, reason: 'no-fit' };
+		})
+	);
+}
 
-export function sweepFamily(ctx: Context): Result {
+/** A tapping run's notes, unfingered: which hand plays which note is the player's choice. */
+export function unfingered(notes: readonly PathNote[], direction: 'up' | 'down'): Fingering {
+	return {
+		direction,
+		notes: notes.map((n) => ({ ...n, finger: 0, hand: null })),
+		shifts: [],
+		cost: 0
+	};
+}
+
+/**
+ * Tapping family: the chord on one string, from a chord tone up to its octave
+ * (1 3 5 7 1), on every string and from every chord tone, at the lowest place it fits.
+ */
+export function tappingFamily(ctx: Context): Result {
 	const { spec, info } = ctx;
 	const items: (Draft | Unavailable)[] = [];
-	for (let n = 3; n <= Math.min(6, info.opens.length); n++) {
-		for (const run of sweepRuns(info, n)) {
-			const first = run[0] ?? 0;
-			for (const inversion of distinctInversions(spec)) {
-				const id = `sweep-s${first}-${n}-i${inversion}`;
-				const tone = spec.tones[inversion];
-				let draft: Draft | null = null;
-				for (
-					let fret = lowestFret(info, first, tone?.pc ?? 0);
-					fret <= info.instrument.frets && !draft;
-					fret += 12
-				) {
-					// The finishing top notes only when they cost little more than stopping without them.
-					const finger = (notes: PathNote[] | null) =>
-						notes
-							? search({
-									info,
-									profile: ctx.profile,
-									direction: 'up',
-									choices: notes.map((x) => [x]),
-									maxShifts: 0,
-									sweep: true
-								})[0]
-							: undefined;
-					const plain = finger(sweepNotes(ctx, run, fret, false));
-					const finished = finger(sweepNotes(ctx, run, fret, true));
-					const up =
-						finished && (!plain || finished.cost - plain.cost <= FINISH_BUDGET) ? finished : plain;
-					const notes = up?.notes ?? [];
-					if (up)
-						draft = {
-							id,
-							family: 'sweep',
-							name: { kind: 'sweep', from: first, strings: n, inversion },
-							inversion,
-							octaves: Math.max(
-								1,
-								Math.floor(((notes.at(-1)?.midi ?? 0) - (notes[0]?.midi ?? 0)) / 12)
-							),
-							up,
-							maxShifts: 0,
-							sweep: true,
-							allowJump: false,
-							warnings: []
-						};
-				}
-				items.push(draft ?? { family: 'sweep', slot: id, reason: 'no-fit' });
+	for (const string of info.order)
+		spec.tones.forEach((tone, inversion) => {
+			const id = `tap-s${string}-i${inversion}`;
+			const open = info.opens[string] ?? 0;
+			let fret = lowestFret(info, string, tone.pc);
+			if (fret === 0 && !ctx.allowOpen) fret = 12;
+			const pitches = toneRun(spec, open + fret, spec.tones.length + 1);
+			const top = (pitches.at(-1) ?? 0) - open;
+			if (top > info.instrument.frets) {
+				items.push({ family: 'tapping', slot: id, reason: 'no-fit' });
+				return;
 			}
-		}
-	}
+			items.push({
+				id,
+				family: 'tapping',
+				name: { kind: 'tapping', string, inversion },
+				inversion,
+				octaves: 1,
+				up: unfingered(
+					pitches.map((m) => pathNote(spec, info, string, m - open)),
+					'up'
+				),
+				maxShifts: 0,
+				allowJump: false,
+				warnings: []
+			});
+		});
 	return collect(items);
 }

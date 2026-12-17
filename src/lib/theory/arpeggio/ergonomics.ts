@@ -61,7 +61,6 @@ export const ERGONOMICS = {
 	/** Transition costs. */
 	adjacentString: 2,
 	skippedString: 30,
-	rollSweep: 5,
 	roll: 12,
 	/** A partial index barre over a string that is not played (any family). */
 	barreOverSkip: 40,
@@ -74,6 +73,6 @@ export const ERGONOMICS = {
 	/** Shift while an open string rings: the hand is free. */
 	openShift: 10,
 	openShiftPerFret: 3,
-	/** Each note beyond the second on one string (not in sweeps). */
+	/** Each note beyond the second on one string. */
 	extraNoteOnString: 10
 } as const;

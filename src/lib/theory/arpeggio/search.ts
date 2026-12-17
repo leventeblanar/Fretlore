@@ -24,8 +24,6 @@ export interface SearchInput {
 	choices: readonly (readonly PathNote[])[];
 	/** Most position shifts. 0 = one hand position. */
 	maxShifts: number;
-	/** Sweep rules: cheap rolls, no penalty for notes on one string, hammer/pull marks. */
-	sweep?: boolean;
 	/** Allow a shift where the same finger jumps to another string and fret. */
 	allowJump?: boolean;
 	/** How many distinct paths to return, best first. */
@@ -111,7 +109,7 @@ function step(
 	input: SearchInput,
 	sign: 1 | -1
 ): { cost: number; state: State } | null {
-	const { info, profile, sweep = false, allowJump = false, maxShifts } = input;
+	const { info, profile, allowJump = false, maxShifts } = input;
 	const scale = info.instrument.scaleLengthMm;
 	const s1 = a.note.string;
 	const s2 = b.note.string;
@@ -123,9 +121,8 @@ function step(
 	if (gap === 1) cost += E.adjacentString;
 	else if (gap > 1) cost += (gap - 1) * E.skippedString;
 	const onString = s1 === s2 ? a.onString + 1 : 1;
-	if (!sweep && onString > 2) cost += E.extraNoteOnString;
-	let event: NoteEvent | undefined =
-		sweep && s1 === s2 ? (sign > 0 ? 'hammer' : 'pull') : undefined;
+	if (onString > 2) cost += E.extraNoteOnString;
+	let event: NoteEvent | undefined;
 	if (b.low > 0) event ??= 'stretch-low';
 	if (b.high > 0) event ??= 'stretch-high';
 
@@ -169,7 +166,7 @@ function step(
 			} else if (b.finger === a.finger) {
 				if (b.note.fret !== a.note.fret) return null; // H3: one finger, two frets
 				if (gap === 1)
-					cost += sweep ? E.rollSweep : E.roll; // H4: roll
+					cost += E.roll; // H4: roll
 				else if (b.finger === 1) cost += E.barreOverSkip;
 				else return null;
 				event = 'roll';
