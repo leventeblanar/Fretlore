@@ -157,7 +157,7 @@ test('the arpeggio page walks a position step by step, and keeps it in the URL',
 	await expect(steps.nth(0)).toHaveAccessibleName(/E \(3\), E \(6th\) string, open/);
 
 	await page.getByRole('group', { name: 'Position on the neck' }).getByText('frets 12–16').click();
-	await expect(page).toHaveURL(/oct=1/);
+	await expect(page).toHaveURL(/shift=12/);
 	await expect(steps.nth(0)).toHaveAccessibleName(/E \(6th\) string, fret 12/);
 
 	await page.reload();
@@ -193,6 +193,28 @@ test('the arpeggio page walks a position step by step, and keeps it in the URL',
 	await expect(page).toHaveURL(/pos=tap-s1-i1/);
 	await expect(steps.nth(0)).toHaveAccessibleName(/A \(5th\) string, fret 7$/);
 	await expect(page.getByText('Difficulty')).toHaveCount(0);
+});
+
+test('a diminished seventh arpeggio is one shape moved by minor thirds', async ({ page }) => {
+	await page.goto('/arpeggios?q=dim7');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cdim7');
+	const positions = page.getByRole('group', { name: 'Position', exact: true });
+	// The whole neck and the one shape.
+	await expect(positions.locator('label')).toHaveCount(2);
+	const where = page.getByRole('group', { name: 'Position on the neck' });
+	await expect(where.locator('label')).toHaveText([
+		'frets 2–6',
+		'frets 5–9',
+		'frets 8–12',
+		'frets 11–15',
+		'frets 14–18',
+		'frets 17–21',
+		'frets 20–24'
+	]);
+	await where.getByText('frets 11–15').click();
+	await expect(page).toHaveURL(/shift=3/);
+	const steps = page.getByRole('list', { name: 'Notes of the route in order' }).getByRole('button');
+	await expect(steps.nth(0)).toHaveAccessibleName(/Eb \(b3\), E \(6th\) string, fret 11/);
 });
 
 test('the arpeggio chord picker offers every Tonal three- and four-note type', async ({ page }) => {

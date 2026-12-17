@@ -267,7 +267,9 @@ const en = {
 		startOn: 'Start on',
 		noPatterns: 'No playable pattern of this type for this chord. Try another type.',
 		finger: 'Finger',
-		fingerN: (n: number) => (n === 0 ? 'open string' : `finger ${n}`)
+		fingerN: (n: number) => (n === 0 ? 'open string' : `finger ${n}`),
+		symmetricHint: (symbol: string, frets: number) =>
+			`${symbol} repeats every ${frets} frets (a ${frets === 3 ? 'minor' : 'major'} third): the same shape fits at each of these places, starting on another chord tone.`
 	},
 	progressions: {
 		title: 'Progressions',
@@ -560,7 +562,9 @@ const hu: Messages = {
 		startOn: 'Kezdőhang',
 		noPatterns: 'Ehhez az akkordhoz nincs játszható minta ebben a típusban. Próbálj másik típust.',
 		finger: 'Ujj',
-		fingerN: (n) => (n === 0 ? 'üres húr' : `${n}. ujj`)
+		fingerN: (n) => (n === 0 ? 'üres húr' : `${n}. ujj`),
+		symmetricHint: (_symbol, frets) =>
+			`Ez az akkord ${frets} bundonként (${frets === 3 ? 'kis' : 'nagy'} tercenként) ismétlődik: ugyanez a forma mindegyik helyen működik, csak másik akkordhangról indul.`
 	},
 	progressions: {
 		title: 'Progressziók',

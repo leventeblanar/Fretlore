@@ -23,8 +23,11 @@
 	import {
 		FAMILIES,
 		GUITAR,
+		distinctShapes,
 		generateArpeggios,
-		shiftPattern,
+		placementStep,
+		placements,
+		shapeOffset,
 		type ArpeggioPattern,
 		type Family
 	} from '#lib/theory/arpeggio/index.ts';
@@ -52,15 +55,15 @@
 	const names = $derived(stringNames(tuning.current));
 	const nameOf = (s: number) => names[s] ?? { note: '', number: 0, lowest: false, highest: false };
 	const families = $derived(FAMILIES.filter((f) => result.patterns.some((p) => p.family === f)));
-	const inFamily = $derived(result.patterns.filter((p) => p.family === sel.family));
+	// dim7 and aug repeat every 3 or 4 frets: one pattern per shape, moved along the neck.
+	const shapes = $derived(distinctShapes(result.patterns));
+	const inFamily = $derived(shapes.filter((p) => p.family === sel.family));
 	const pattern = $derived(inFamily.find((p) => p.id === sel.position) ?? null);
-	// The same pattern an octave up, fingered again (open strings become fretted notes).
-	const upper = $derived(
-		pattern && patternPosition(pattern).maxFret + 12 <= FRETS
-			? shiftPattern(pattern, 12, instrument)
-			: null
-	);
-	const shown = $derived(sel.octave && upper ? upper : pattern);
+	// Every place the same shape fits on the neck (octaves; minor or major thirds for
+	// dim7 and aug), fingered again there (open strings become fretted notes).
+	const places = $derived(pattern ? placements(pattern, instrument) : []);
+	const moveStep = $derived(pattern ? placementStep(pattern) : 12);
+	const shown = $derived(places.find((x) => x.shift === sel.shift)?.pattern ?? pattern);
 	const active = $derived(shown ? patternPosition(shown) : null);
 
 	// The route: up with the ascending fingering, back down with the descending one.
@@ -128,11 +131,16 @@
 	};
 
 	// Keep the selection consistent: a family this chord has, a pattern of that family,
-	// an octave only if it fits.
+	// a move only to where the shape fits.
 	$effect(() => {
 		if (!families.includes(sel.family)) sel.family = 'position';
-		if (sel.position && !pattern) sel.position = inFamily[0]?.id ?? '';
-		if (sel.octave && !upper) sel.octave = false;
+		if (sel.position && !pattern) {
+			// A dim7 or aug pattern merged into another of the same shape: show that one, moved.
+			const merged = result.patterns.find((p) => p.family === sel.family && p.id === sel.position);
+			const into = merged && inFamily.find((k) => shapeOffset(k, merged) !== null);
+			sel.position = into?.id ?? inFamily[0]?.id ?? '';
+			sel.shift = into && merged ? (shapeOffset(into, merged) ?? 0) + sel.shift : 0;
+		} else if (sel.shift && !places.some((x) => x.shift === sel.shift)) sel.shift = 0;
 		if (tapping && sel.label === 'finger') sel.label = 'interval';
 	});
 
@@ -210,19 +218,18 @@
 		// the current fret first, so the hand moves up the neck rather than towards the nut.
 		set value(v: string) {
 			const from = shown?.minFret ?? 0;
-			let best: { id: string; octave: boolean; rank: number } | null = null;
+			let best: { id: string; shift: number; rank: number } | null = null;
 			for (const p of inFamily) {
 				if (String(tapOf(p)?.string) !== v) continue;
-				const places = [{ octave: false, start: p.minFret }];
-				if (p.maxFret + 12 <= FRETS) places.push({ octave: true, start: p.minFret + 12 });
-				for (const { octave, start } of places) {
+				for (const { shift, pattern: at } of placements(p, instrument)) {
+					const start = at.minFret;
 					const rank = start >= from ? start - from : 100 + from - start;
-					if (!best || rank < best.rank) best = { id: p.id, octave, rank };
+					if (!best || rank < best.rank) best = { id: p.id, shift, rank };
 				}
 			}
 			if (!best) return;
 			sel.position = best.id;
-			sel.octave = best.octave;
+			sel.shift = best.shift;
 		}
 	};
 
@@ -238,25 +245,22 @@
 		set value(v: string) {
 			const family = v as Family;
 			sel.family = family;
-			sel.octave = false;
-			sel.position = result.patterns.find((p) => p.family === family)?.id ?? '';
+			sel.shift = 0;
+			sel.position = shapes.find((p) => p.family === family)?.id ?? '';
 		}
 	};
 
-	const octaveOptions = $derived(
-		pattern && upper
-			? [
-					{ value: 'low', label: range(patternPosition(pattern)) },
-					{ value: 'high', label: range(patternPosition(upper)) }
-				]
+	const placeOptions = $derived(
+		places.length > 1
+			? places.map((x) => ({ value: String(x.shift), label: range(patternPosition(x.pattern)) }))
 			: []
 	);
-	const octaveChoice = {
+	const placeChoice = {
 		get value() {
-			return sel.octave ? 'high' : 'low';
+			return String(sel.shift);
 		},
 		set value(v: string) {
-			sel.octave = v === 'high';
+			sel.shift = Number(v);
 		}
 	};
 
@@ -371,15 +375,18 @@
 			{:else}
 				<p class="family-hint">{t().arpeggios.noPatterns}</p>
 			{/if}
-			{#if octaveOptions.length}
+			{#if placeOptions.length}
 				<div class="control">
 					<span aria-hidden="true">{t().common.whereOnNeck}</span>
 					<SegmentedControl
 						label={t().common.positionOnNeck}
-						options={octaveOptions}
-						bind:value={octaveChoice.value}
+						options={placeOptions}
+						bind:value={placeChoice.value}
 					/>
 				</div>
+				{#if moveStep !== 12}
+					<p class="family-hint">{t().arpeggios.symmetricHint(chord.symbol, moveStep)}</p>
+				{/if}
 			{/if}
 		</div>
 	</Card>

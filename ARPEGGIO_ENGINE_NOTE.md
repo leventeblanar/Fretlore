@@ -24,6 +24,17 @@ Az oldal túl zsúfolt volt, ezért egyszerűsödött (commit: `f611e54`):
 
 Ha csak ezt a módosítást kell visszavonni, elég ezt az egy commitot revertálni; a régi típusok és a nehézség visszajönnek.
 
+## Szimmetrikus akkordok (2026-12-17)
+
+A szűkített szeptim (dim7) és a bővített (aug) akkord kis, ill. nagy tercenként ismétlődik, ezért ugyanaz a forma tolható végig a nyakon:
+
+- `distinctShapes()` (`index.ts`): családonként csak egy minta marad minden formából (a tapping kivétel, ott a kezdőhang külön választható).
+- `placements()`: a forma minden helye a nyakon 3 (dim7) vagy 4 (aug) bundos lépésekben, más akkordnál oktávonként; a „Hol a nyakon” választó ezeket kínálja, az URL-ben `shift=<bund>` (a régi `oct=1` 12-nek számít).
+- `shiftPattern()` a mintát az új kezdőhang szerint nevezi át (pl. kis terccel feljebb „A b3-tól”).
+- A fekvés-család aug akkordnál eddig gyakran üres volt (a mély húron két hang nagy terc távolságban nem fért egy fekvésbe); szimmetrikus akkordnál most egy-egy bundnyi nyújtás is megengedett, és az ablak legfeljebb két bunddal lejjebb is kezdődhet. Más akkordokon nem változott semmi (a snapshot ugyanaz).
+
+Visszavonás: ennek az egy commitnak a revertálása.
+
 ## Visszavonás
 
 Az egész motor visszavonásához előbb a fenti módosító commitot kell revertálni, utána a három eredetit (a legújabbal kezdve), majd jön a szokásos ellenőrzés és push:

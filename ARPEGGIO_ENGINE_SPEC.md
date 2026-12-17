@@ -186,6 +186,8 @@ With _k_ tones (3 or 4) there are _k_ inversions. Inversion _j_ starts on tone _
 
 For a **symmetric** chord (`symmetric !== null`), inversions that give the same shape transposed are merged: dim7 has one distinct interval sequence (3-3-3-3), so its four inversions are the same pattern at four places on the neck. The engine generates it once per window and reports `inversion` as the tone the pattern starts on.
 
+The families still generate one pattern per window; `distinctShapes()` then keeps one pattern per shape (every family but tapping, whose start tone is picked separately), and `placements()` lists every place the shape fits on the neck in steps of the period (dim7: 3 frets, a minor third; aug: 4, a major third; other chords and tapping runs: 12), each fingered again by `shiftPattern()`, which renames the pattern after its new start tone. The Arpeggios page shows the shapes and offers the placements under "Where on the neck" (URL: `shift=<frets>`). An aug position window from a chord tone has two tones a major third apart on the low string and no one-position run; if a symmetric chord's window cannot be fingered, the position family lets the hand reach one fret further on each side and tries the window up to two frets lower, as long as the run still starts on the same tone (C aug from the root: `E8 E12 A11 D10 G9 G13 e8 e12`).
+
 ## 5. Instrument model
 
 ```ts
@@ -395,7 +397,7 @@ A short manual checklist (kept in this spec, executed once per family before rel
 
 | Case                                                                                  | Behaviour                                                                                                                                            |
 | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Symmetric chords (dim7, aug)                                                          | Repeating inversions merged (§4.3), `symmetric` set; window families keep one window per chord tone (they cover the neck).                           |
+| Symmetric chords (dim7, aug)                                                          | Repeating inversions merged (§4.3), `symmetric` set; one pattern per shape, moved along the neck by the period (`placements()`).                     |
 | Semitone-adjacent chord tones (`maj7` 7→1, `Madd4` 3→4, `Maddb9` 1→b2, `M7b6`)        | Usually same string, consecutive fingers; the DP handles it; golden test for maj7.                                                                   |
 | Compound Tonal intervals (`9M`, `10m`, `13m`)                                         | Folded for ordering, labels keep the original (§4.2).                                                                                                |
 | Same pitch reachable on two strings (G–B overlap in standard tuning, any open tuning) | One location per pitch, chosen by the DP; never both.                                                                                                |

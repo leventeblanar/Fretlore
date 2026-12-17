@@ -14,14 +14,14 @@ describe('arpeggio selection in the URL', () => {
 	});
 
 	it('reads and writes every field', () => {
-		const query = 'root=Fs&q=m7&fam=two-string&pos=two-string-2&oct=1&label=finger';
+		const query = 'root=Fs&q=m7&fam=two-string&pos=two-string-2&shift=12&label=finger';
 		const sel = parse(query);
 		expect(sel).toEqual({
 			rootPc: 6,
 			quality: 'm7',
 			family: 'two-string',
 			position: 'two-string-2',
-			octave: true,
+			shift: 12,
 			label: 'finger'
 		});
 		expect(serializeArpeggioSelection(sel).toString()).toBe(query);
@@ -37,8 +37,15 @@ describe('arpeggio selection in the URL', () => {
 		expect(parse('pos=3')).toMatchObject({ family: 'position', position: '3' });
 	});
 
-	it('writes the whole neck as pos=all, without an octave', () => {
-		const sel = parse('pos=all&oct=1');
+	it('moves a shape by any step, and still reads the old octave links', () => {
+		expect(parse('q=dim7&shift=-3').shift).toBe(-3);
+		const old = parse('oct=1');
+		expect(old.shift).toBe(12);
+		expect(serializeArpeggioSelection(old).toString()).toBe('shift=12');
+	});
+
+	it('writes the whole neck as pos=all, without a move', () => {
+		const sel = parse('pos=all&shift=3');
 		expect(sel.position).toBe('');
 		expect(serializeArpeggioSelection(sel).toString()).toBe('pos=all');
 	});
@@ -48,7 +55,7 @@ describe('arpeggio selection in the URL', () => {
 	});
 
 	it('falls back to the defaults on nonsense', () => {
-		expect(parse('root=H&q=lol&fam=box&pos=<x>&oct=2&label=degree')).toEqual(
+		expect(parse('root=H&q=lol&fam=box&pos=<x>&oct=2&shift=x3&label=degree')).toEqual(
 			DEFAULT_ARPEGGIO_SELECTION
 		);
 	});

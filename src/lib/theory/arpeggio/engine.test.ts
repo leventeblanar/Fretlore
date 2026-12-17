@@ -11,7 +11,13 @@ import {
 import { PROFILES } from './ergonomics.ts';
 import { analyzeInstrument, GUITAR, spanMm, type Instrument } from './instrument.ts';
 import { search } from './search.ts';
-import { generateArpeggios, validatePattern, type ArpeggioPattern } from './index.ts';
+import {
+	distinctShapes,
+	generateArpeggios,
+	placements,
+	validatePattern,
+	type ArpeggioPattern
+} from './index.ts';
 
 const path = (p: ArpeggioPattern | undefined) =>
 	p?.up.notes.map((n) => `${n.string}:${n.fret}`).join(' ');
@@ -294,6 +300,53 @@ describe('families (standard guitar)', () => {
 		const small = generateArpeggios({ root: 'C', type: 'maj7', profile: 'small' }).patterns.length;
 		const large = generateArpeggios({ root: 'C', type: 'maj7', profile: 'large' }).patterns.length;
 		expect(large).toBeGreaterThanOrEqual(small);
+	});
+});
+
+describe('symmetric chords move as one shape', () => {
+	const shapes = (type: string) => distinctShapes(generateArpeggios({ root: 'C', type }).patterns);
+
+	it('keeps one dim7 position and moves it by minor thirds along the neck', () => {
+		const positions = shapes('dim7').filter((p) => p.family === 'position');
+		expect(positions.map((p) => p.id)).toEqual(['1']);
+		const at = placements(positions[0] as ArpeggioPattern);
+		expect(at.map((x) => x.shift)).toEqual([-6, -3, 0, 3, 6, 9, 12]);
+		const shape = (p: ArpeggioPattern) =>
+			p.up.notes.map((n) => `${n.string}:${n.fret - p.minFret}`);
+		for (const { pattern } of at) {
+			expect(shape(pattern)).toEqual(shape(positions[0] as ArpeggioPattern));
+			expect(fingers(pattern)).toBe(fingers(positions[0]));
+			expect(validatePattern(pattern, GUITAR)).toEqual([]);
+		}
+		// Moved a minor third up, the shape starts on the b3 and is named after it.
+		const up = at.find((x) => x.shift === 3)?.pattern;
+		expect(up?.up.notes[0]?.label).toBe('b3');
+		expect(up?.name).toEqual({ kind: 'from', interval: 3 });
+	});
+
+	it('finds a movable aug position and moves aug shapes by major thirds', () => {
+		for (const root of ['C', 'F', 'A', 'Eb']) {
+			const all = distinctShapes(generateArpeggios({ root, type: 'aug' }).patterns);
+			for (const family of ['position', 'caged', 'two-string'] as const) {
+				const moves = all
+					.filter((p) => p.family === family)
+					.map((p) => placements(p).map((x) => x.shift));
+				expect(moves.flat().every((s) => s % 4 === 0)).toBe(true);
+				expect(Math.max(...moves.map((m) => m.length))).toBeGreaterThan(2);
+			}
+		}
+		// C aug from the root: one hand position with a fret of reach on each side.
+		const c = find('C', 'aug', '1');
+		expect(path(c)).toBe('0:8 0:12 1:11 2:10 3:9 3:13 5:8 5:12');
+		expect(placements(c as ArpeggioPattern).map((x) => x.shift)).toEqual([-8, -4, 0, 4, 8]);
+	});
+
+	it('leaves other chords and tapping runs alone, and moves them by octaves', () => {
+		const maj7 = generateArpeggios({ root: 'C', type: 'maj7' }).patterns;
+		expect(distinctShapes(maj7)).toEqual(maj7);
+		const tapping = shapes('dim7').filter((p) => p.family === 'tapping');
+		expect(tapping).toHaveLength(6 * 4);
+		expect(placements(tapping[0] as ArpeggioPattern).every((x) => x.shift % 12 === 0)).toBe(true);
 	});
 });
 

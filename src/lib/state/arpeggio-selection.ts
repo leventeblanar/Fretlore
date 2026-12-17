@@ -1,6 +1,6 @@
 /**
  * What the Arpeggios page shows, and how it is written to and read from the URL,
- * e.g. /arpeggios?root=Fs&q=m7&fam=tapping&pos=tap-s3-i1&oct=1, or /arpeggios?pos=all
+ * e.g. /arpeggios?root=Fs&q=m7&fam=tapping&pos=tap-s3-i1&shift=12, or /arpeggios?pos=all
  * for the whole neck. Defaults are left out of the URL; anything invalid falls back to
  * its default. A pattern id the chord does not have is fixed by the page.
  */
@@ -17,8 +17,11 @@ export interface ArpeggioSelection {
 	family: Family;
 	/** Pattern id within the family ('1', 'caged-E', 'two-string-2', 'tap-s3-i0'); '' = the whole neck. */
 	position: string;
-	/** Show the pattern 12 frets higher, when it fits. */
-	octave: boolean;
+	/**
+	 * Frets the pattern is moved by along the neck: octaves, or for dim7 and aug the
+	 * chord's symmetry step (3 or 4 frets). Negative moves towards the nut.
+	 */
+	shift: number;
 	label: Extract<LabelMode, 'name' | 'interval' | 'finger'>;
 }
 
@@ -27,7 +30,7 @@ export const DEFAULT_ARPEGGIO_SELECTION: Readonly<ArpeggioSelection> = {
 	quality: 'maj',
 	family: 'position',
 	position: '1',
-	octave: false,
+	shift: 0,
 	label: 'interval'
 };
 
@@ -53,7 +56,9 @@ export function parseArpeggioSelection(params: Pick<URLSearchParams, 'get'>): Ar
 	if (pos === 'all') sel.position = '';
 	else if (pos && /^[A-Za-z0-9-]{1,32}$/.test(pos)) sel.position = pos;
 
-	if (params.get('oct') === '1') sel.octave = true;
+	const shift = params.get('shift');
+	if (shift && /^-?\d{1,2}$/.test(shift)) sel.shift = Number(shift);
+	else if (params.get('oct') === '1') sel.shift = 12; // links from before `shift`
 	const label = params.get('label');
 	if (label && (LABELS as readonly string[]).includes(label))
 		sel.label = label as ArpeggioSelection['label'];
@@ -67,7 +72,7 @@ export function serializeArpeggioSelection(sel: ArpeggioSelection): URLSearchPar
 	if (sel.quality !== d.quality) params.set('q', sel.quality);
 	if (sel.family !== d.family) params.set('fam', sel.family);
 	if (sel.position !== d.position) params.set('pos', sel.position || 'all');
-	if (sel.octave && sel.position) params.set('oct', '1');
+	if (sel.shift && sel.position) params.set('shift', String(sel.shift));
 	if (sel.label !== d.label) params.set('label', sel.label);
 	return params;
 }

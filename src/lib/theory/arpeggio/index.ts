@@ -14,7 +14,7 @@ import {
 	type Draft,
 	type Unavailable
 } from './families.ts';
-import { analyzeInstrument, GUITAR, type Instrument } from './instrument.ts';
+import { analyzeInstrument, GUITAR, type Instrument, type InstrumentInfo } from './instrument.ts';
 import { pathNote } from './board.ts';
 import { search } from './search.ts';
 import {
@@ -22,7 +22,8 @@ import {
 	type ArpeggioPattern,
 	type Family,
 	type FingeredNote,
-	type PathNote
+	type PathNote,
+	type PatternName
 } from './types.ts';
 import { validatePattern } from './validate.ts';
 
@@ -149,6 +150,27 @@ export function generateArpeggios(req: ArpeggioRequest): ArpeggioResult {
 }
 
 /**
+ * A pattern's name after a move: a symmetric chord's shape moved by a minor or major third
+ * starts on another chord tone, so the names that count from the start tone follow it.
+ */
+function renamed(
+	p: ArpeggioPattern,
+	notes: readonly PathNote[],
+	info: InstrumentInfo
+): PatternName {
+	const n = p.name;
+	const first = notes[0]?.tone ?? 0;
+	if (n.kind === 'from')
+		return { kind: 'from', interval: Number.parseInt(p.chord.tones[first]?.interval ?? '1', 10) };
+	if (n.kind === 'two-string') {
+		const low = info.order[0] ?? 0;
+		return { kind: 'two-string', first: notes.filter((x) => x.string === low).map((x) => x.tone) };
+	}
+	if (n.kind === 'tapping') return { ...n, inversion: first };
+	return n;
+}
+
+/**
  * The same pattern `semitones` frets higher (12 = an octave up), fingered again: open
  * strings become fretted notes, so the fingers can change. Null if it leaves the neck or
  * cannot be fingered there.
@@ -181,8 +203,8 @@ export function shiftPattern(
 	const shifted = assemble(ctx, {
 		id: p.id,
 		family: p.family,
-		name: p.name,
-		inversion: p.inversion,
+		name: renamed(p, up.notes, info),
+		inversion: up.notes[0]?.tone ?? p.inversion,
 		octaves: p.octaves,
 		up,
 		maxShifts,
@@ -192,4 +214,60 @@ export function shiftPattern(
 	});
 	if (!shifted || validatePattern(shifted, instrument).length) return null;
 	return shifted;
+}
+
+/**
+ * How many frets `b` lies above `a` if it is the same shape (same strings in the same
+ * order, every fret moved by the same amount); null otherwise.
+ */
+export function shapeOffset(a: ArpeggioPattern, b: ArpeggioPattern): number | null {
+	const x = a.up.notes;
+	const y = b.up.notes;
+	if (x.length !== y.length || !x.length) return null;
+	const d = (y[0]?.fret ?? 0) - (x[0]?.fret ?? 0);
+	return x.every((n, i) => n.string === y[i]?.string && n.fret + d === y[i]?.fret) ? d : null;
+}
+
+/**
+ * A symmetric chord (dim7, aug) repeats every few frets, so the patterns of a family are
+ * often one shape at several places: keep the first of each shape, the others are its
+ * placements. Tapping keeps every run (its start tone is picked separately); other
+ * chords are returned unchanged.
+ */
+export function distinctShapes(patterns: readonly ArpeggioPattern[]): ArpeggioPattern[] {
+	const kept: ArpeggioPattern[] = [];
+	for (const p of patterns) {
+		const merge = p.chord.symmetric !== null && p.family !== 'tapping';
+		if (merge && kept.some((k) => k.family === p.family && shapeOffset(k, p) !== null)) continue;
+		kept.push(p);
+	}
+	return kept;
+}
+
+/** The step a pattern moves by without changing its shape or chord: the chord's symmetry period (dim7: 3 frets, aug: 4), else an octave. Tapping runs move by octaves. */
+export function placementStep(p: ArpeggioPattern): number {
+	return p.family !== 'tapping' && p.chord.symmetric ? p.chord.symmetric : 12;
+}
+
+export interface Placement {
+	/** Frets from the pattern as generated (negative: towards the nut). */
+	shift: number;
+	pattern: ArpeggioPattern;
+}
+
+/**
+ * Every place on the neck the same shape can be played, in steps of `placementStep`
+ * (the pattern itself is shift 0), lowest first. A place is left out if the shape or its
+ * window leaves the neck, or it cannot be fingered there.
+ */
+export function placements(p: ArpeggioPattern, instrument: Instrument = GUITAR): Placement[] {
+	const step = placementStep(p);
+	const lo = Math.min(p.minFret, p.window?.[0] ?? p.minFret);
+	const hi = Math.max(p.maxFret, p.window?.[1] ?? p.maxFret);
+	const out: Placement[] = [];
+	for (let shift = -Math.floor(lo / step) * step; hi + shift <= instrument.frets; shift += step) {
+		const pattern = shift === 0 ? p : shiftPattern(p, shift, instrument);
+		if (pattern) out.push({ shift, pattern });
+	}
+	return out;
 }
