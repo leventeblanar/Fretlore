@@ -35,6 +35,8 @@ A szűkített szeptim (dim7) és a bővített (aug) akkord kis, ill. nagy tercen
 
 Visszavonás: ennek az egy commitnak a revertálása.
 
+Utána (külön commit): a szűkített hármashangzat (dim) is megkapja a dim7 rácsát, vagyis a fekvés-család egy negyedik ablakot is ad ott, ahol a hiányzó bb7 lenne („A bb7 helyéről”, C dim-nél az 5–9. bund). Az Arpeggiók oldalon a nyak fölé lapozó került: előző/következő fekvés a családon belül, a nyakon alulról felfelé, minden eltolással együtt; alatta a mostani minta neve, bundjai és sorszáma.
+
 ## Visszavonás
 
 Az egész motor visszavonásához előbb a fenti módosító commitot kell revertálni, utána a három eredetit (a legújabbal kezdve), majd jön a szokásos ellenőrzés és push:

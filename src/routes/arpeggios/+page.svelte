@@ -176,7 +176,7 @@
 	function title(p: ArpeggioPattern): string {
 		const m = t().arpeggios;
 		const n = p.name;
-		if (n.kind === 'from' || n.kind === 'shape') return t().positions.name(n);
+		if (n.kind === 'from' || n.kind === 'shape' || n.kind === 'grid') return t().positions.name(n);
 		if (n.kind === 'two-string')
 			return `${m.families['two-string']} · ${m.onLowString(groupLabel(p, n.first))}`;
 		const interval = Number.parseInt(p.chord.tones[n.inversion]?.interval ?? '1', 10);
@@ -231,6 +231,38 @@
 			sel.position = best.id;
 			sel.shift = best.shift;
 		}
+	};
+
+	// The pager above the neck: every pattern of the family at every place it fits (only
+	// the current string's runs for tapping), from the nut up.
+	const stops = $derived.by(() => {
+		const string = tapOf(pattern)?.string;
+		const pool =
+			tapping && string !== undefined
+				? inFamily.filter((p) => tapOf(p)?.string === string)
+				: inFamily;
+		return pool
+			.flatMap((p) =>
+				placements(p, instrument).map((x) => ({
+					id: p.id,
+					shift: x.shift,
+					frame: patternPosition(x.pattern)
+				}))
+			)
+			.sort((a, b) => a.frame.minFret - b.frame.minFret || a.frame.maxFret - b.frame.maxFret);
+	});
+	const stopIndex = $derived(
+		stops.findIndex((x) => x.id === sel.position && x.shift === sel.shift)
+	);
+	/** The previous (-1) or next (1) pattern along the neck, round from the end to the start. */
+	const turn = (delta: 1 | -1) => {
+		const n = stops.length;
+		if (!n) return;
+		const i = stopIndex < 0 ? (delta > 0 ? 0 : n - 1) : (stopIndex + delta + n) % n;
+		const next = stops[i];
+		if (!next) return;
+		sel.position = next.id;
+		sel.shift = next.shift;
 	};
 
 	const windowFamily = $derived(sel.family === 'position' || sel.family === 'caged');
@@ -308,6 +340,39 @@
 					bind:value={sel.label}
 				/>
 			</div>
+		</div>
+
+		<div class="pager">
+			<div class="pager-buttons">
+				<button
+					type="button"
+					class="icon"
+					aria-label={t().arpeggios.previousPosition}
+					disabled={!stops.length}
+					onclick={() => turn(-1)}
+				>
+					<ChevronLeft size={20} />
+				</button>
+				<button
+					type="button"
+					class="icon"
+					aria-label={t().arpeggios.nextPosition}
+					disabled={!stops.length}
+					onclick={() => turn(1)}
+				>
+					<ChevronRight size={20} />
+				</button>
+			</div>
+			<p class="pager-now" aria-live="polite">
+				{#if shown && active}
+					<strong>{shownName}</strong>
+					<span>
+						{range(active)}{stopIndex >= 0 ? ` · ${stopIndex + 1} / ${stops.length}` : ''}
+					</span>
+				{:else}
+					<strong>{t().positions.wholeNeck}</strong>
+				{/if}
+			</p>
 		</div>
 
 		<Fretboard
@@ -635,6 +700,37 @@
 	.walk {
 		display: grid;
 		gap: var(--space-4);
+	}
+
+	.pager {
+		display: grid;
+		justify-items: center;
+		gap: var(--space-2);
+		margin-bottom: var(--space-3);
+	}
+
+	.pager-buttons {
+		display: flex;
+		gap: var(--space-2);
+	}
+
+	.pager-now {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		align-items: baseline;
+		gap: var(--space-2);
+		margin: 0;
+	}
+
+	.pager-now span {
+		color: var(--color-text-muted);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.icon:disabled {
+		opacity: 0.4;
+		cursor: default;
 	}
 
 	.transport {

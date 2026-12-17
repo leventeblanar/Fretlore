@@ -217,6 +217,26 @@ test('a diminished seventh arpeggio is one shape moved by minor thirds', async (
 	await expect(steps.nth(0)).toHaveAccessibleName(/Eb \(b3\), E \(6th\) string, fret 11/);
 });
 
+test('the pager above the neck steps through the positions along the neck', async ({ page }) => {
+	await page.goto('/arpeggios');
+	const now = page.locator('.pager-now');
+	await expect(now).toContainText('From the root');
+	await expect(now).toContainText('frets 8–12');
+	await page.getByRole('button', { name: 'Next position' }).click();
+	await expect(now).toContainText('From the 3rd');
+	await expect(now).toContainText('frets 12–16');
+	await expect(page).toHaveURL(/pos=2&shift=12/);
+	await page.getByRole('button', { name: 'Previous position' }).click();
+	await page.getByRole('button', { name: 'Previous position' }).click();
+	await expect(now).toContainText('frets 3–7');
+
+	// The dim triad has a window on every minor-third step, like dim7.
+	await page.goto('/arpeggios?q=dim');
+	await expect(page.getByRole('group', { name: 'Position', exact: true })).toContainText(
+		'From the bb7 fret'
+	);
+});
+
 test('the arpeggio chord picker offers every Tonal three- and four-note type', async ({ page }) => {
 	await page.goto('/arpeggios?q=7%235sus4');
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('C7#5sus4');

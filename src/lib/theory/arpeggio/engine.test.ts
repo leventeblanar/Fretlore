@@ -341,6 +341,17 @@ describe('symmetric chords move as one shape', () => {
 		expect(placements(c as ArpeggioPattern).map((x) => x.shift)).toEqual([-8, -4, 0, 4, 8]);
 	});
 
+	it('gives the dim triad a window on every minor-third step', () => {
+		const positions = generateArpeggios({
+			root: 'C',
+			type: 'dim',
+			families: ['position']
+		}).patterns;
+		expect(positions.map((p) => p.window?.[0])).toEqual([8, 11, 2, 5]);
+		expect(positions[3]?.name).toEqual({ kind: 'grid', label: 'bb7' });
+		expect(path(positions[3])).toBe('0:8 1:6 1:9 3:5 3:8 4:7 5:8');
+	});
+
 	it('leaves other chords and tapping runs alone, and moves them by octaves', () => {
 		const maj7 = generateArpeggios({ root: 'C', type: 'maj7' }).patterns;
 		expect(distinctShapes(maj7)).toEqual(maj7);

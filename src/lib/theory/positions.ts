@@ -11,7 +11,9 @@ import type { Tuning } from './tuning.ts';
 export type PositionName =
 	| { kind: 'pattern'; n: number }
 	| { kind: 'shape'; shape: string }
-	| { kind: 'from'; interval: number };
+	| { kind: 'from'; interval: number }
+	/** A window starting where a tone the chord leaves out would be: 'bb7'. */
+	| { kind: 'grid'; label: string };
 
 export interface Position {
 	/** Stable id within its system, used in the URL: '1'…'7' or 'C', 'A', 'G', 'E', 'D'. */

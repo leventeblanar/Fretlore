@@ -63,6 +63,8 @@ export const FAMILIES: readonly Family[] = ['position', 'caged', 'two-string', '
 export type PatternName =
 	| { kind: 'from'; interval: number }
 	| { kind: 'shape'; shape: string }
+	/** A window on a minor-third step the chord does not sound (dim triad: the bb7). */
+	| { kind: 'grid'; label: string }
 	/** Two notes per string; `first` lists the chord tones (indices) on the lowest string. */
 	| { kind: 'two-string'; first: number[] }
 	| { kind: 'tapping'; string: number; inversion: number };

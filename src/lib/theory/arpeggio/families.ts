@@ -89,38 +89,68 @@ const lowestString = (info: InstrumentInfo) => info.order[0] ?? 0;
  * Position family: one 5-fret window per chord tone, starting where that tone falls on
  * the lowest string in the first octave (frets 0–11). Works for any tuning. For a
  * symmetric chord that cannot be fingered there, the hand may reach a fret further on
- * each side, and the window may start up to two frets lower.
+ * each side, and the window may start up to two frets lower. A dim triad also gets the
+ * windows of the dim7 grid it lacks a tone of (`gridWindows`).
  */
 export function positionFamily(ctx: Context): Result {
 	const { spec, info } = ctx;
 	const low = lowestString(info);
 	const open = info.opens[low] ?? 0;
 	return collect(
-		spec.tones.map((tone, i) => {
-			const start = (tone.pc - (open % 12) + 12) % 12;
-			const interval = Number.parseInt(tone.interval, 10);
-			const at = (lo: number, reach: [number, number]) =>
-				windowPattern(
-					ctx,
-					'position',
-					String(i + 1),
-					{ kind: 'from', interval },
-					allStrings(info),
-					[lo, lo + 4],
-					reach
-				);
-			let found = at(start, [start, start + 4]);
-			// An aug window from a chord tone puts two tones a major third apart on the low
-			// string and has no run one hand can finger. Its movable shape needs a fret of
-			// reach on each side (the hand stretches), from this window or one a fret or two
-			// lower that still starts on the same tone.
-			for (let lo = start; spec.symmetric && !('up' in found) && lo >= start - 2; lo--) {
-				const wider = at(lo, [Math.max(0, lo - 1), lo + 5]);
-				if ('up' in wider && wider.inversion === i) found = wider;
-			}
-			return found;
-		})
+		spec.tones
+			.map((tone, i) => {
+				const start = (tone.pc - (open % 12) + 12) % 12;
+				const interval = Number.parseInt(tone.interval, 10);
+				const at = (lo: number, reach: [number, number]) =>
+					windowPattern(
+						ctx,
+						'position',
+						String(i + 1),
+						{ kind: 'from', interval },
+						allStrings(info),
+						[lo, lo + 4],
+						reach
+					);
+				let found = at(start, [start, start + 4]);
+				// An aug window from a chord tone puts two tones a major third apart on the low
+				// string and has no run one hand can finger. Its movable shape needs a fret of
+				// reach on each side (the hand stretches), from this window or one a fret or two
+				// lower that still starts on the same tone.
+				for (let lo = start; spec.symmetric && !('up' in found) && lo >= start - 2; lo--) {
+					const wider = at(lo, [Math.max(0, lo - 1), lo + 5]);
+					if ('up' in wider && wider.inversion === i) found = wider;
+				}
+				return found;
+			})
+			.concat(gridWindows(ctx, open))
 	);
+}
+
+/** Semitones of the diminished seventh grid: the chord a dim triad lives in. */
+const DIM7_GRID = [0, 3, 6, 9];
+const GRID_LABELS: Readonly<Record<number, string>> = { 9: 'bb7' };
+
+/**
+ * A chord made only of minor-third steps but not closed (the dim triad) gets a window on
+ * every minor-third step on the lowest string, like dim7: the windows from its chord
+ * tones, plus one from each missing step (C dim: from A, the bb7).
+ */
+function gridWindows(ctx: Context, open: number): (Draft | Unavailable)[] {
+	const { spec, info } = ctx;
+	const steps = spec.tones.map((t) => t.semitones);
+	if (spec.symmetric || !steps.every((x) => DIM7_GRID.includes(x))) return [];
+	return DIM7_GRID.filter((x) => !steps.includes(x)).map((x, k) => {
+		const start = ((spec.tones[0]?.pc ?? 0) + x - (open % 12) + 24) % 12;
+		return windowPattern(
+			ctx,
+			'position',
+			String(spec.tones.length + k + 1),
+			{ kind: 'grid', label: GRID_LABELS[x] ?? String(x) },
+			allStrings(info),
+			[start, start + 4],
+			[start, start + 4]
+		);
+	});
 }
 
 /** CAGED windows (start relative to the E shape's root on the lowest standard string). */

@@ -14,7 +14,10 @@ import type { Tuning } from './tuning.ts';
  */
 export function patternPosition(p: ArpeggioPattern): Position {
 	const [lo, hi] = p.window ?? [p.minFret, p.maxFret];
-	const name = p.name.kind === 'from' || p.name.kind === 'shape' ? p.name : undefined;
+	const name =
+		p.name.kind === 'from' || p.name.kind === 'shape' || p.name.kind === 'grid'
+			? p.name
+			: undefined;
 	return {
 		id: p.id,
 		...(name ? { name } : {}),

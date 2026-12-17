@@ -132,6 +132,7 @@ const en = {
 		name: (p: PositionName): string => {
 			if (p.kind === 'pattern') return `Position ${p.n}`;
 			if (p.kind === 'shape') return `${p.shape} shape`;
+			if (p.kind === 'grid') return `From the ${p.label} fret`;
 			return p.interval === 1 ? 'From the root' : `From the ${ordinal(p.interval)}`;
 		}
 	},
@@ -235,6 +236,8 @@ const en = {
 			`Guitar fretboard, ${symbol} arpeggio${position ? `, ${position}` : ''}`,
 		route: 'Route',
 		previousNote: 'Previous note',
+		previousPosition: 'Previous position',
+		nextPosition: 'Next position',
 		nextNote: 'Next note',
 		restart: 'Back to the start',
 		steps: 'Notes of the route in order',
@@ -429,6 +432,7 @@ const hu: Messages = {
 		name: (p) => {
 			if (p.kind === 'pattern') return `${p.n}. fekvés`;
 			if (p.kind === 'shape') return `${p.shape} forma`;
+			if (p.kind === 'grid') return `A ${p.label} helyéről`;
 			return HU_FROM[p.interval] ?? `${p.interval}. hangról`;
 		}
 	},
@@ -532,6 +536,8 @@ const hu: Messages = {
 			`Gitár fogólap, ${symbol} arpeggio${position ? `, ${position}` : ''}`,
 		route: 'Bejárás',
 		previousNote: 'Előző hang',
+		previousPosition: 'Előző fekvés',
+		nextPosition: 'Következő fekvés',
 		nextNote: 'Következő hang',
 		restart: 'Vissza az elejére',
 		steps: 'A bejárás hangjai sorrendben',
