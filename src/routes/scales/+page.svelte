@@ -2,7 +2,8 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { scaleOptions } from '#lib/catalog.ts';
+	import ScaleFinder from '#lib/ui/ScaleFinder.svelte';
+	import { buildChord } from '#lib/theory/chords.ts';
 	import { t } from '#lib/i18n/locale.svelte.ts';
 	import Fretboard from '#lib/fretboard/Fretboard.svelte';
 	import type { LabelMode } from '#lib/fretboard/types.ts';
@@ -14,9 +15,19 @@
 		type Selection
 	} from '#lib/state/selection.ts';
 	import { cagedFits, cagedPositions, supportsCaged } from '#lib/theory/caged.ts';
+	import { windowChoices, windowLayout } from '#lib/theory/scale/windows.ts';
+	import { sameTuning, STANDARD, openMidi } from '#lib/theory/tuning.ts';
 	import { scalePositions, shiftPosition } from '#lib/theory/positions.ts';
 	import { scaleDegrees, scaleOnBoard, tonicName } from '#lib/theory/scales.ts';
 	import { restoreTuning, tuning, withTuning } from '#lib/state/tuning.svelte.ts';
+	import ScalePractice from '#lib/ui/ScalePractice.svelte';
+	import {
+		EXERCISES,
+		exerciseSteps,
+		nearbyWindow,
+		nineNotePath,
+		octavePath
+	} from '#lib/theory/scale/exercises.ts';
 	import Card from '#lib/ui/Card.svelte';
 	import KeyWheel from '#lib/ui/KeyWheel.svelte';
 	import PositionPicker from '#lib/ui/PositionPicker.svelte';
@@ -30,21 +41,93 @@
 	const degrees = $derived(scaleDegrees(tonic, sel.scale));
 	const notes = $derived(scaleOnBoard(tonic, sel.scale, tuning.current, sel.frets));
 	const caged = $derived(supportsCaged(sel.scale) && cagedFits(tuning.current));
+	const nps = $derived(degrees.length === 5 || degrees.length === 7);
+	const inWindow = $derived(sel.system === 'window');
+	const standard = $derived(sameTuning(tuning.current, STANDARD));
+	const layout = $derived(windowLayout(tuning.current, sel.frets, sel.hand));
+	const start = $derived(Math.min(Number(sel.position), layout.lastStart));
+	const choices = $derived(
+		inWindow && sel.position ? windowChoices(notes, degrees, tuning.current, sel.frets, start) : []
+	);
+	const selected = $derived(
+		choices.find((c) => c.hand === sel.hand) ??
+			choices.find((c) => c.hand === sel.hand.replace('-shift', '')) ??
+			choices[0]
+	);
+	const windowPosition = $derived(selected?.shape ?? null);
 	const positions = $derived(
-		sel.system === 'caged' && caged
-			? cagedPositions(tonic, sel.scale, tuning.current)
-			: scalePositions(tonic, sel.scale, tuning.current)
+		(inWindow
+			? []
+			: sel.system === 'caged' && caged
+				? cagedPositions(tonic, sel.scale, tuning.current)
+				: nps
+					? scalePositions(tonic, sel.scale, tuning.current)
+					: []
+		).filter((p) => p.minFret >= 0 && p.maxFret <= sel.frets)
 	);
 	const base = $derived(positions.find((p) => p.id === sel.position) ?? null);
 	const upper = $derived(base && base.maxFret + 12 <= sel.frets ? shiftPosition(base, 12) : null);
-	const active = $derived(sel.octave && upper ? upper : base);
+	const active = $derived(inWindow ? windowPosition : sel.octave && upper ? upper : base);
 
-	// Keep the selection consistent when the scale or fret count changes:
-	// CAGED only for the modes, a position only if it still exists, an octave only if it fits.
+	let step = $state(0);
+	let sound = $state(true);
+	let repeat = $state(false);
+	const path = $derived(
+		sel.exercise === 'nine'
+			? nineNotePath(notes, degrees.length, active)
+			: sel.exercise
+				? octavePath(notes, degrees.length, active)
+				: []
+	);
+	const steps = $derived(
+		sel.exercise ? exerciseSteps(path, sel.exercise, windowPosition?.fingers) : []
+	);
+	const alternative = $derived(
+		sel.exercise && !steps.length
+			? nearbyWindow(
+					notes,
+					degrees.length,
+					tuning.current,
+					sel.frets,
+					active?.minFret ?? 0,
+					sel.exercise
+				)
+			: undefined
+	);
+	const exerciseOptions = $derived([
+		{ value: '', label: t().practice.off },
+		...EXERCISES.map((value) => ({ value, label: t().practice[value] }))
+	]);
+	function useWindow(start: number) {
+		sel.system = 'window';
+		sel.hand = 'index';
+		sel.position = String(start);
+		sel.octave = false;
+	}
+	function changeSystem(system: PositionSystem) {
+		sel.position = '';
+		sel.system = system;
+	}
+	const systemChoice = {
+		get value() {
+			return sel.system;
+		},
+		set value(system: PositionSystem) {
+			changeSystem(system);
+		}
+	};
 	$effect(() => {
-		if (sel.system === 'caged' && !caged) sel.system = '3nps';
-		if (sel.position && !base) sel.position = '';
+		if (!inWindow && !nps) changeSystem('window');
+		else if (sel.system === 'caged' && !caged) changeSystem('3nps');
+		if (!standard && sel.hand.endsWith('-shift'))
+			sel.hand = sel.hand === 'index-shift' ? 'index' : 'little';
+		if (inWindow && sel.position && selected) {
+			if (Number(sel.position) !== start) sel.position = String(start);
+			if (sel.hand !== selected.hand) sel.hand = selected.hand;
+		}
+		if (sel.position && !active) sel.position = '';
 		if (sel.octave && !upper) sel.octave = false;
+		if (sel.label === 'finger' && !windowPosition) sel.label = 'interval';
 	});
 
 	// URL state: read once in the browser (the page is prerendered), then keep the URL in step.
@@ -76,13 +159,57 @@
 	const labelOptions = $derived<{ value: LabelMode; label: string }[]>([
 		{ value: 'name', label: t().common.note },
 		{ value: 'interval', label: t().common.interval },
-		{ value: 'degree', label: t().common.degree }
+		{ value: 'degree', label: t().common.degree },
+		...(windowPosition ? ([{ value: 'finger', label: t().arpeggios.finger }] as const) : [])
 	]);
 
-	const systemOptions = $derived<{ value: PositionSystem; label: string }[]>([
-		{ value: '3nps', label: t().scales.threeNps },
-		{ value: 'caged', label: 'CAGED' }
-	]);
+	const systemOptions = $derived.by(() => {
+		const options: { value: PositionSystem; label: string }[] = [];
+		if (nps)
+			options.push({
+				value: '3nps',
+				label: degrees.length === 5 ? t().scales.box : t().scales.threeNps
+			});
+		if (caged) options.push({ value: 'caged', label: 'CAGED' });
+		options.push({ value: 'window', label: t().scales.window });
+		return options;
+	});
+	const windowOptions = $derived.by(() => {
+		const low = openMidi(tuning.current)[0] ?? 0;
+		const labels = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'];
+		return [
+			{ value: '', label: t().positions.wholeNeck },
+			...Array.from({ length: layout.lastStart + 1 }, (_, i) => ({
+				value: String(i),
+				label: `${t().common.frets(i, i + 4 + Number(layout.shift))} · ${labels[(low + i - sel.tonicPc) % 12]}`
+			}))
+		];
+	});
+	const handOptions = $derived(
+		choices.map(({ hand: value, cost }) => ({
+			value,
+			label:
+				(start === 0 && !value.endsWith('-shift')
+					? t().scales.openPosition
+					: value.startsWith('index')
+						? t().scales.index
+						: t().scales.little) +
+				(value.endsWith('-shift') ? ' · ' + t().scales.shift : '') +
+				(choices.length > 1 && cost === choices[0]?.cost && cost !== choices.at(-1)?.cost
+					? ' ★'
+					: '')
+		}))
+	);
+	function moveWindow(delta: number) {
+		const count = layout.lastStart + 1;
+		sel.position = String(
+			sel.position === ''
+				? delta > 0
+					? 0
+					: count - 1
+				: (Number(sel.position) + delta + count) % count
+		);
+	}
 
 	const octaveOptions = $derived(
 		base && upper
@@ -101,7 +228,8 @@
 		}
 	};
 
-	const scaleGroups = $derived(scaleOptions(t()));
+	const chord = $derived(sel.quality ? buildChord(tonic, sel.quality) : null);
+	const chordPitches = $derived(new Set(chord?.tones.map((n) => n.pc)));
 
 	const legend = $derived([
 		{ family: 'root', text: t().common.root },
@@ -141,7 +269,16 @@
 			</div>
 		</div>
 
-		<Fretboard frets={sel.frets} tuning={tuning.current} {notes} label={sel.label} {active} />
+		<Fretboard
+			{chordPitches}
+			frets={sel.frets}
+			tuning={tuning.current}
+			{notes}
+			label={sel.label}
+			{active}
+			step={steps[step] ?? null}
+			fingers={windowPosition?.fingers ?? new Map()}
+		/>
 
 		<ul class="legend" aria-label={t().common.legend}>
 			{#each legend as item (item.family)}
@@ -150,21 +287,62 @@
 			{#if active}
 				<li><span class="swatch out" aria-hidden="true"></span>{t().common.outside}</li>
 			{/if}
+			{#if chord}<li>
+					◎ {t().scales.chordTones} · {chord.symbol} · {chord.tones.map((n) => n.name).join(' ')}
+				</li>{/if}
 			<li class="hint">{t().scales.hoverHint}</li>
 		</ul>
 
 		<div class="positions">
-			{#if caged}
+			{#if systemOptions.length > 1}
 				<div class="control">
 					<span aria-hidden="true">{t().scales.system}</span>
 					<SegmentedControl
 						label={t().scales.systemName}
 						options={systemOptions}
-						bind:value={sel.system}
+						bind:value={systemChoice.value}
 					/>
 				</div>
 			{/if}
-			<PositionPicker {positions} bind:value={sel.position} />
+			{#if inWindow}
+				<div class="controls windows">
+					<div class="control">
+						<Select
+							label={t().common.whereOnNeck}
+							groups={[{ label: t().scales.window, options: windowOptions }]}
+							bind:value={sel.position}
+						/>
+						<button
+							type="button"
+							aria-label={t().arpeggios.previousPosition}
+							onclick={() => moveWindow(-1)}
+						>
+							←
+						</button>
+						<button
+							type="button"
+							aria-label={t().arpeggios.nextPosition}
+							onclick={() => moveWindow(1)}
+						>
+							→
+						</button>
+					</div>
+					{#if windowPosition}
+						<div class="finger-choice">
+							<Select
+								label={t().scales.hand}
+								groups={[{ label: t().scales.hand, options: handOptions }]}
+								bind:value={sel.hand}
+							/>
+							{#if choices[0]?.cost !== choices.at(-1)?.cost}
+								<small>★ {t().scales.easeHint}</small>
+							{/if}
+						</div>
+					{/if}
+				</div>
+			{:else}
+				<PositionPicker {positions} bind:value={sel.position} />
+			{/if}
 			{#if octaveOptions.length}
 				<div class="control">
 					<span aria-hidden="true">{t().common.whereOnNeck}</span>
@@ -178,6 +356,46 @@
 		</div>
 	</Card>
 
+	<Card title={t().practice.title}>
+		<div class="practice">
+			<Select
+				label={t().practice.exercise}
+				groups={[{ label: t().practice.title, options: exerciseOptions }]}
+				bind:value={sel.exercise}
+			/>
+			{#if steps.length}
+				<p>{t().practice.hint}</p>
+				{#key steps}
+					<ScalePractice
+						bind:sound
+						bind:repeat
+						groupSize={sel.exercise === 'skips' || sel.exercise === 'fourths'
+							? 2
+							: sel.exercise === 'triples'
+								? 3
+								: sel.exercise === 'quads'
+									? 4
+									: steps.length}
+						{steps}
+						strings={tuning.current.strings.length}
+						bind:index={step}
+					/>
+				{/key}
+			{:else if sel.exercise}
+				<p>
+					{sel.exercise === 'nine' || sel.exercise === 'fourths'
+						? t().practice.missingRun
+						: t().practice.missing}
+				</p>
+				{#if alternative !== undefined}
+					{@const target = alternative}
+					<button onclick={() => useWindow(target)}>
+						{t().practice.use} · {t().common.frets(target, target + 4)}
+					</button>
+				{/if}
+			{/if}
+		</div>
+	</Card>
 	<div class="grid">
 		<Card title={t().common.key}>
 			<KeyWheel bind:value={sel.tonicPc} name={nameFor} />
@@ -185,7 +403,7 @@
 
 		<Card title={t().common.scale}>
 			<div class="scale">
-				<Select label={t().common.scaleType} groups={scaleGroups} bind:value={sel.scale} />
+				<ScaleFinder bind:value={sel.scale} bind:quality={sel.quality} {tonic} />
 				<ol class="degrees" aria-label={t().common.scaleDegrees}>
 					{#each degrees as d (d.degree)}
 						<li class:root={d.degree === 1}>
@@ -201,6 +419,50 @@
 </div>
 
 <style>
+	.windows,
+	.finger-choice {
+		min-width: 0;
+		max-width: 100%;
+	}
+	.finger-choice {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-1);
+	}
+	.finger-choice small {
+		color: var(--color-text-muted);
+		font-size: 12px;
+	}
+	.windows :global(.field) {
+		min-width: 0;
+		max-width: 100%;
+	}
+
+	.practice {
+		display: grid;
+		gap: var(--space-3);
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.practice p {
+		font-size: 13px;
+		color: var(--color-text-muted);
+	}
+	.practice button,
+	.positions button {
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-sm);
+		background: var(--color-surface-raised);
+		color: var(--color-text);
+		min-width: 40px;
+		min-height: 40px;
+		cursor: pointer;
+	}
+	.positions .control {
+		align-items: end;
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+
 	.page {
 		display: grid;
 		gap: var(--space-4);
@@ -227,7 +489,7 @@
 		font-family: var(--font-mono);
 		font-size: 14px;
 		color: var(--color-text-secondary);
-		white-space: pre;
+		white-space: pre-wrap;
 	}
 
 	.controls {

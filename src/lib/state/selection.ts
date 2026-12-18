@@ -3,19 +3,25 @@
  * e.g. /scales?key=A&scale=major&sys=caged&pos=E&oct=1
  * Defaults are left out of the URL; anything invalid falls back to its default.
  */
+import { EXERCISES, type Exercise } from '../theory/scale/exercises.ts';
+import { HANDS, type Hand } from '../theory/scale/windows.ts';
+import { QUALITIES } from '../theory/chords.ts';
 import { SCALES } from '../catalog.ts';
 import type { LabelMode } from '../fretboard/types.ts';
 import { supportsCaged } from '../theory/caged.ts';
 import { pitchClass } from '../theory/notes.ts';
 import { tonicName } from '../theory/scales.ts';
 
-export type PositionSystem = '3nps' | 'caged';
+export type PositionSystem = '3nps' | 'caged' | 'window';
 
 export interface Selection {
 	tonicPc: number;
-	/** Scale id as tonal knows it: 'harmonic minor'. */
+	/** Stable scale id: 'harmonic minor'. */
 	scale: string;
+	quality: string;
 	system: PositionSystem;
+	hand: Hand;
+	exercise: Exercise | '';
 	/** Position id within the system ('1'…'7', 'C'…'D'); '' = the whole neck. */
 	position: string;
 	/** Show the position an octave (12 frets) higher. */
@@ -27,7 +33,10 @@ export interface Selection {
 export const DEFAULT_SELECTION: Readonly<Selection> = {
 	tonicPc: 0,
 	scale: 'major',
+	quality: '',
 	system: '3nps',
+	hand: 'index',
+	exercise: '',
 	position: '',
 	octave: false,
 	label: 'interval',
@@ -39,6 +48,8 @@ const LABELS: readonly LabelMode[] = ['name', 'interval', 'degree', 'none'];
 export function parseSelection(params: Pick<URLSearchParams, 'get'>): Selection {
 	const sel: Selection = { ...DEFAULT_SELECTION };
 
+	sel.quality = QUALITIES.find((q) => q.id === params.get('chord'))?.id ?? '';
+	sel.exercise = EXERCISES.find((e) => e === params.get('exercise')) ?? '';
 	const scale = params.get('scale')?.replace(/-/g, ' ');
 	if (scale && SCALES.includes(scale)) sel.scale = scale;
 
@@ -50,15 +61,21 @@ export function parseSelection(params: Pick<URLSearchParams, 'get'>): Selection 
 
 	if (params.get('sys') === 'caged' && supportsCaged(sel.scale)) sel.system = 'caged';
 
+	if (params.get('sys') === 'window') sel.system = 'window';
 	const pos = params.get('pos') ?? '';
 	const validPos = sel.system === 'caged' ? /^[CAGED]$/ : /^[1-7]$/;
-	if (validPos.test(pos)) sel.position = pos;
+	if (sel.system === 'window') {
+		const start = params.get('start') ?? '';
+		if (/^(?:[0-9]|1[0-9]|20)$/.test(start)) sel.position = start;
+		sel.hand = HANDS.find((h) => h === params.get('hand')) ?? 'index';
+	} else if (validPos.test(pos)) sel.position = pos;
 
-	sel.octave = sel.position !== '' && params.get('oct') === '1';
+	sel.octave = sel.system !== 'window' && sel.position !== '' && params.get('oct') === '1';
 
 	const label = params.get('label');
 	if (label && (LABELS as readonly string[]).includes(label)) sel.label = label as LabelMode;
 
+	if (label === 'finger' && sel.system === 'window' && sel.position) sel.label = 'finger';
 	if (params.get('frets') === '22') sel.frets = 22;
 
 	return sel;
@@ -72,9 +89,14 @@ export function serializeSelection(sel: Selection): URLSearchParams {
 	}
 	if (sel.scale !== d.scale) params.set('scale', sel.scale.replace(/ /g, '-'));
 	if (sel.system !== d.system) params.set('sys', sel.system);
-	if (sel.position) params.set('pos', sel.position);
-	if (sel.position && sel.octave) params.set('oct', '1');
+	if (sel.system === 'window') {
+		if (sel.position) params.set('start', sel.position);
+		if (sel.hand !== 'index') params.set('hand', sel.hand);
+	} else if (sel.position) params.set('pos', sel.position);
+	if (sel.system !== 'window' && sel.position && sel.octave) params.set('oct', '1');
 	if (sel.label !== d.label) params.set('label', sel.label);
 	if (sel.frets !== d.frets) params.set('frets', String(sel.frets));
+	if (sel.quality) params.set('chord', sel.quality);
+	if (sel.exercise) params.set('exercise', sel.exercise);
 	return params;
 }

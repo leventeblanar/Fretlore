@@ -11,6 +11,7 @@ const WAKE_MS = 25;
 const AHEAD_S = 0.1;
 
 export interface Metronome {
+	follow(listener: (time: number, seconds: number) => void): () => void;
 	start(): void;
 	stop(): void;
 	readonly running: boolean;
@@ -29,6 +30,8 @@ export function createMetronome(
 	let ctx: AudioContext | null = null;
 	let out: GainNode | null = null;
 	let timer: ReturnType<typeof setInterval> | null = null;
+	let audible = false;
+	const listeners = new Set<(time: number, seconds: number) => void>();
 	let nextTime = 0;
 	let beat = 0;
 	const pending = new Set<ReturnType<typeof setTimeout>>();
@@ -56,41 +59,66 @@ export function createMetronome(
 	function schedule() {
 		if (!ctx || !out) return;
 		while (nextTime < ctx.currentTime + AHEAD_S) {
-			const b = beat;
-			click(ctx, out, nextTime, isAccent(b, beats));
-			const id = setTimeout(
-				() => {
-					pending.delete(id);
-					onBeat(b);
-				},
-				Math.max(0, (nextTime - ctx.currentTime) * 1000)
-			);
-			pending.add(id);
+			if (nextTime < ctx.currentTime - 0.1) nextTime = ctx.currentTime + 0.05;
+			for (const listener of listeners) listener(nextTime, 60 / bpm);
+			if (audible) {
+				const b = beat;
+				click(ctx, out, nextTime, isAccent(b, beats));
+				const id = setTimeout(
+					() => {
+						pending.delete(id);
+						onBeat(b);
+					},
+					Math.max(0, (nextTime - ctx.currentTime) * 1000)
+				);
+				pending.add(id);
+
+				beat = (beat + 1) % beats;
+			}
 			nextTime += 60 / bpm;
-			beat = (beat + 1) % beats;
 		}
 	}
 
+	function ensureClock() {
+		if (timer) return;
+		ctx = audioContext();
+		if (!out) {
+			out = ctx.createGain();
+			out.gain.value = gainFor(volume);
+			out.connect(ctx.destination);
+		}
+		beat = 0;
+		nextTime = ctx.currentTime + 0.05;
+		timer = setInterval(schedule, WAKE_MS);
+		schedule();
+	}
+	function release() {
+		if (audible || listeners.size) return;
+
+		if (timer) clearInterval(timer);
+		timer = null;
+	}
 	return {
 		get running() {
-			return timer !== null;
+			return audible;
+		},
+		follow(listener) {
+			listeners.add(listener);
+			ensureClock();
+			return () => {
+				listeners.delete(listener);
+				release();
+			};
 		},
 		start() {
-			if (timer) return;
-			ctx = audioContext();
-			if (!out) {
-				out = ctx.createGain();
-				out.gain.value = gainFor(volume);
-				out.connect(ctx.destination);
-			}
+			if (audible) return;
+			audible = true;
 			beat = 0;
-			nextTime = ctx.currentTime + 0.05;
-			schedule();
-			timer = setInterval(schedule, WAKE_MS);
+			ensureClock();
 		},
 		stop() {
-			if (timer) clearInterval(timer);
-			timer = null;
+			audible = false;
+			release();
 			for (const id of pending) clearTimeout(id);
 			pending.clear();
 			// Clicks already booked for the next few milliseconds must not sound after a stop.

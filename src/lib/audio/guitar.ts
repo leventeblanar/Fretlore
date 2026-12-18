@@ -11,6 +11,7 @@ export const HIGHEST = 88;
 
 let out: GainNode | null = null;
 const buffers = new Map<number, Promise<AudioBuffer | null>>();
+let generation = 0;
 const playing = new Set<AudioBufferSourceNode>();
 
 function context(): { ctx: AudioContext; out: GainNode } {
@@ -55,13 +56,18 @@ export function preload(midis: readonly number[]): void {
 	for (const m of midis) if (m >= LOWEST && m <= HIGHEST) void fetchFile(m);
 }
 
+export async function prepare(midis: readonly number[]) {
+	return (await Promise.all([...new Set(midis)].map(load))).every(Boolean);
+}
+
 /** Play one note `delay` seconds from now; it rings for `length` seconds, then fades out. */
-export async function play(midi: number, { delay = 0, length = 1.6, volume = 0.9 } = {}) {
+export async function play(midi: number, { delay = 0, length = 1.6, volume = 0.9, at = NaN } = {}) {
 	if (midi < LOWEST || midi > HIGHEST) return;
 	const { ctx, out } = context();
+	const requested = generation;
 	const buffer = await load(midi);
-	if (!buffer) return;
-	const start = ctx.currentTime + delay;
+	if (!buffer || requested !== generation) return;
+	const start = Number.isFinite(at) ? Math.max(ctx.currentTime, at) : ctx.currentTime + delay;
 	const source = ctx.createBufferSource();
 	source.buffer = buffer;
 	const gain = ctx.createGain();
@@ -82,6 +88,7 @@ export function strum(midis: readonly number[], spread = 0.035): void {
 
 /** Silence everything that is still ringing. */
 export function stopAll(): void {
+	generation++;
 	for (const s of playing) {
 		try {
 			s.stop();

@@ -5,6 +5,7 @@
 	import { t } from '../../i18n/locale.svelte.ts';
 
 	interface Props {
+		chordPitches?: ReadonlySet<number> | undefined;
 		g: BoardGeometry;
 		notes: readonly BoardNote[];
 		label: LabelMode;
@@ -22,6 +23,7 @@
 	}
 
 	let {
+		chordPitches,
 		g,
 		notes,
 		label,
@@ -64,12 +66,13 @@
 			describeAs === 'chord'
 				? `${n.name} (${n.interval})`
 				: `${n.name}, ${m.degree(n.degree)} (${n.interval})`;
-		return `${what}, ${m.string(stringCount - n.string)}, ${fret}${where}`;
+		return `${what}${chordPitches?.has(n.pc) ? ', ' + t().scales.chordTones : ''}, ${m.string(stringCount - n.string)}, ${fret}${where}`;
 	}
 </script>
 
 {#snippet dot(n: BoardNote)}
 	<circle r="17" />
+	{#if chordPitches?.has(n.pc)}<circle class="chord-tone" r="20" />{/if}
 	{#if label !== 'none'}
 		<text dy="0.5">{text(n)}</text>
 	{/if}
@@ -198,5 +201,11 @@
 	.note.selectable:focus-visible circle {
 		stroke: var(--color-focus);
 		stroke-width: 3.5;
+	}
+	.note circle.chord-tone {
+		fill: none;
+		stroke: var(--color-text);
+		stroke-width: 1.5;
+		pointer-events: none;
 	}
 </style>

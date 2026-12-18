@@ -4,15 +4,23 @@
  * A progression item is a scale degree, with ".7" for the seventh chord: "5.7" = V7.
  * Defaults (C major, an empty progression, around the 5th fret) are left out.
  */
-import { SCALES } from '../catalog.ts';
 import type { LabelMode } from '../fretboard/types.ts';
-import { hasSevenNotes } from '../theory/diatonic.ts';
 import { pitchClass } from '../theory/notes.ts';
 import { tonicName } from '../theory/scales.ts';
 import { REGIONS } from '../theory/voicings.ts';
 
-/** Scales the page offers: the seven-note ones (no pentatonics). */
-export const PROGRESSION_SCALES = SCALES.filter((s) => hasSevenNotes('C', s));
+/** Only scales with supported triads and sevenths on every degree. */
+export const PROGRESSION_SCALES: readonly string[] = [
+	'major',
+	'aeolian',
+	'harmonic minor',
+	'melodic minor',
+	'dorian',
+	'phrygian',
+	'lydian',
+	'mixolydian',
+	'locrian'
+];
 
 /** Longest progression the URL keeps. */
 export const MAX_ITEMS = 32;

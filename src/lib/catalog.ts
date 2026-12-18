@@ -1,11 +1,40 @@
 import type { Messages } from './i18n/messages.ts';
 import { arpeggioChordTypes } from './theory/arpeggio/chord-source.ts';
 
-/** The scales offered on the Scales page (tonal names), grouped; src/lib/i18n names them. */
+import { library } from './theory/scale/library.ts';
+const featured = new Set([68, 100, 134, 136]);
+function section(first: number, last: number) {
+	return library
+		.filter(([page]) => page >= first && page <= last && !featured.has(page))
+		.map(([, id]) => id);
+}
+
+/** The scales offered on the Scales page (stable ids), grouped; src/lib/i18n names them. */
 export const SCALE_GROUPS = [
 	{ id: 'basic', scales: ['major', 'aeolian', 'harmonic minor', 'melodic minor'] },
 	{ id: 'modes', scales: ['dorian', 'phrygian', 'lydian', 'mixolydian', 'locrian'] },
-	{ id: 'pentatonic', scales: ['major pentatonic', 'minor pentatonic'] }
+	{
+		id: 'pentatonic',
+		scales: [
+			'major pentatonic',
+			'minor pentatonic',
+			'dominant ninth pentatonic',
+			'major ninth pentatonic'
+		]
+	},
+	{ id: 'extended', scales: ['minor blues', 'phrygian dominant'] },
+	{
+		id: 'symmetric',
+		scales: ['whole tone', 'half whole diminished', 'whole half diminished', 'chromatic']
+	},
+	{ id: 'five', scales: section(30, 115) },
+	{ id: 'six', scales: section(116, 143) },
+	{ id: 'majorVariants', scales: section(144, 179) },
+	{ id: 'lydianVariants', scales: section(180, 207) },
+	{ id: 'dominantVariants', scales: section(208, 253) },
+	{ id: 'minorVariants', scales: section(254, 287) },
+	{ id: 'locrianVariants', scales: section(288, 313) },
+	{ id: 'melodicVariants', scales: section(314, 335) }
 ] as const satisfies readonly { id: string; scales: readonly string[] }[];
 
 export const SCALES: readonly string[] = SCALE_GROUPS.flatMap((g) => g.scales);

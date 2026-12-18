@@ -73,3 +73,25 @@ describe('serializeSelection', () => {
 		expect(parseSelection(serializeSelection(sel))).toEqual(sel);
 	});
 });
+
+it('round trips open windows and discards incompatible octave shifts', () => {
+	const sel = parse(
+		'key=A&scale=minor-blues&sys=window&start=0&hand=index-shift&label=finger&oct=1'
+	);
+	expect(sel).toMatchObject({ position: '0', hand: 'index-shift', label: 'finger', octave: false });
+	expect(parseSelection(serializeSelection(sel))).toEqual(sel);
+	expect(parse('sys=window&start=-1&hand=x&label=finger')).toMatchObject({
+		position: '',
+		hand: 'index',
+		label: 'interval'
+	});
+});
+
+it('shares the exercise without autoplay and ignores unknown templates', () => {
+	for (const exercise of ['octave', 'triples', 'quads']) {
+		const sel = parse('exercise=' + exercise);
+		expect(sel.exercise).toBe(exercise);
+		expect(serializeSelection(sel).toString()).toBe('exercise=' + exercise);
+	}
+	expect(parse('exercise=unknown')).toEqual(DEFAULT_SELECTION);
+});

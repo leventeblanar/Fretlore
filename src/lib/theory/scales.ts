@@ -1,4 +1,5 @@
-import { Interval, Scale } from 'tonal';
+import { Interval } from 'tonal';
+import { resolveScale } from './scale/definitions.ts';
 import { boardPositions, pitchClass, type BoardPos } from './notes.ts';
 import type { Tuning } from './tuning.ts';
 
@@ -26,8 +27,7 @@ export function intervalLabel(name: string, compound = false): string {
 
 /** The degrees of a scale, e.g. scaleDegrees('A', 'harmonic minor'). */
 export function scaleDegrees(tonic: string, scale: string): ScaleDegree[] {
-	const s = Scale.get(`${tonic} ${scale}`);
-	if (s.empty) throw new Error(`unknown scale: ${tonic} ${scale}`);
+	const s = resolveScale(tonic, scale);
 	return s.notes.map((note, i) => ({
 		degree: i + 1,
 		note,
@@ -84,7 +84,7 @@ const SPELLINGS: readonly (readonly string[])[] = [
 ];
 
 function accidentals(tonic: string, scale: string): number {
-	return Scale.get(`${tonic} ${scale}`).notes.join('').replace(/[^#b]/g, '').length;
+	return resolveScale(tonic, scale).notes.join('').replace(/[^#b]/g, '').length;
 }
 
 /**

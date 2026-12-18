@@ -1,0 +1,156 @@
+pages,topic,diagram_labels,semitones,tonal_same_pitches,current_id,review,app_id,decision
+30–31,minor 7/11,1 b3 4 5 b7,0 3 5 7 10,minor pentatonic,minor pentatonic,,minor pentatonic,Egyező hangkészlet.
+32–33,minor 7/11b5,1 b3 4 b5 b7,0 3 5 6 10,locrian pentatonic,,,minor 7 11 b5 pentatonic,Egyező hangkészlet.
+34–35,minor 7/#11,1 b3 #4 5 b7,0 3 6 7 10,,,,minor 7 sharp 11 pentatonic,Egyező hangkészlet.
+36–37,minor natural 7/11,1 b3 4 5 7,0 3 5 7 11,minor #7m pentatonic,,,minor natural 7 11 pentatonic,Egyező hangkészlet.
+38–39,minor natural 7/#11,1 b3 #4 5 7,0 3 6 7 11,,,,minor natural 7 sharp 11 pentatonic,Egyező hangkészlet.
+40–41,7/11,1 3 4 5 b7,0 4 5 7 10,mixolydian pentatonic,,,7 11 pentatonic,Egyező hangkészlet.
+42–43,7/#11,1 3 #4 5 b7,0 4 6 7 10,lydian dominant pentatonic,,,7 sharp 11 pentatonic,Egyező hangkészlet.
+44–45,7/11 b5,1 3 4 b5 b7,0 4 5 6 10,neapolitan major pentatonic,,,7 11 b5 pentatonic,Egyező hangkészlet.
+46–47,Δ7/11,1 3 4 5 7,0 4 5 7 11,ionian pentatonic,,,maj7 11 pentatonic,Egyező hangkészlet.
+48–49,Δ7/#11,1 3 #4 5 7,0 4 6 7 11,lydian pentatonic,,,maj7 sharp 11 pentatonic,Egyező hangkészlet.
+50–51,major 6/9,1 2 3 5 6,0 2 4 7 9,major pentatonic,major pentatonic,,major pentatonic,Egyező hangkészlet.
+52–53,major 6/b9,1 b2 3 5 6,0 1 4 7 9,scriabin,,,major 6 b9 pentatonic,Egyező hangkészlet.
+54–55,major b6/9,1 2 3 5 b6,0 2 4 7 8,flat six pentatonic,,,major b6 9 pentatonic,Egyező hangkészlet.
+56–57,major b6/b9,1 b2 3 5 b6,0 1 4 7 8,,,,major b6 b9 pentatonic,Egyező hangkészlet.
+58–59,minor 6/9,1 2 b3 5 6,0 2 3 7 9,flat three pentatonic,,,minor 6 9 pentatonic,Egyező hangkészlet.
+60–61,minor 6/b9,1 b2 b3 5 6,0 1 3 7 9,,,,minor 6 b9 pentatonic,Egyező hangkészlet.
+62–63,minor b6/9,1 2 b3 5 b6,0 2 3 7 8,hirajoshi,,,minor b6 9 pentatonic,Egyező hangkészlet.
+64–65,minor b6/b9,1 b2 b3 5 b6,0 1 3 7 8,pelog,,,minor b6 b9 pentatonic,Egyező hangkészlet.
+66–67,6/9 sus. 4,1 2 4 5 6,0 2 5 7 9,ritusen,,,6 9 sus 4 pentatonic,Egyező hangkészlet.
+68–69,dominant 9,1 2 3 5 b7,0 2 4 7 10,,,,dominant ninth pentatonic,Egyező hangkészlet.
+70–71,9 sus. 4,1 2 4 5 b7,0 2 5 7 10,egyptian,,,9 sus 4 pentatonic,Egyező hangkészlet.
+72–73,9b5,1 2 3 b5 b7,0 2 4 6 10,,,,9 b5 pentatonic,Egyező hangkészlet.
+74–75,7b5b9,1 b2 3 b5 b7,0 1 4 6 10,,,,7 b5 b9 pentatonic,Egyező hangkészlet.
+76–77,7b5b9 sus. 4,1 b2 4 b5 b7,0 1 5 6 10,iwato,,,7 b5 b9 sus 4 pentatonic,Egyező hangkészlet.
+78–79,7b5#9,1 #2 3 b5 b7,0 3 4 6 10,super locrian pentatonic,,,7 b5 sharp 9 pentatonic,Egyező hangkészlet.
+80–81,9#5,1 2 3 #5 b7,0 2 4 8 10,,,,9 sharp 5 pentatonic,Egyező hangkészlet.
+82–83,7#5b9,1 b2 3 #5 b7,0 1 4 8 10,,,,7 sharp 5 b9 pentatonic,Egyező hangkészlet.
+84–85,7#5#9,1 #2 3 #5 b7,0 3 4 8 10,,,,7 sharp 5 sharp 9 pentatonic,Egyező hangkészlet.
+86–87,7b9,1 b2 3 5 b7,0 1 4 7 10,,,,7 b9 pentatonic,Egyező hangkészlet.
+88–89,7#9,1 #2 3 5 b7,0 3 4 7 10,,,,7 sharp 9 pentatonic,Egyező hangkészlet.
+90–91,7b9 sus. 4,1 b2 4 5 b7,0 1 5 7 10,in-sen,,,7 b9 sus 4 pentatonic,Egyező hangkészlet.
+92–93,m9,1 2 b3 5 b7,0 2 3 7 10,,,,m9 pentatonic,Egyező hangkészlet.
+94–95,m9b5,1 2 b3 b5 b7,0 2 3 6 10,,,,m9 b5 pentatonic,Egyező hangkészlet.
+96–97,m9,1 2 b3 5 7,0 2 3 7 11,,,,m9 natural 7 pentatonic,A cím szerinti természetes 7.
+98–99,m9,1 2 b3 b5 7,0 2 3 6 11,,,,m9 natural 7 b5 pentatonic,A cím szerinti természetes 7 és b5.
+100–101,Δ9,1 2 3 5 7,0 2 4 7 11,,,,major ninth pentatonic,Egyező hangkészlet.
+102–103,Δ9b5,1 2 3 b5 7,0 2 4 6 11,,,,maj9 b5 pentatonic,Egyező hangkészlet.
+104–105,Δ9#5,1 2 3 #5 7,0 2 4 8 11,,,,maj9 sharp 5 pentatonic,Egyező hangkészlet.
+106–107,dominant 7/6,1 3 5 6 b7,0 4 7 9 10,,,,dominant 7 6 pentatonic,Egyező hangkészlet.
+108–109,7/6b5,1 3 b5 6 b7,0 4 6 9 10,,,,7 6 b5 pentatonic,Egyező hangkészlet.
+110–111,minor 7/6,1 b3 5 6 b7,0 3 7 9 10,,,,minor 7 6 pentatonic,Egyező hangkészlet.
+112–113,minor 7/6b5,1 b3 b5 6 b7,0 3 6 9 10,,,,minor 7 6 b5 pentatonic,Egyező hangkészlet.
+114–115,Δ7/6,1 3 5 6 7,0 4 7 9 11,,,,maj7 6 pentatonic,Egyező hangkészlet.
+116–117,6/9/11,1 2 3 4 5 6,0 2 4 5 7 9,,,,6 9 11 hexatonic,Egyező hangkészlet.
+118–119,m6/9/11,1 2 b3 4 5 6,0 2 3 5 7 9,,,,m6 9 11 hexatonic,Egyező hangkészlet.
+120–121,dominant 11,1 2 3 4 5 b7,0 2 4 5 7 10,,,,dominant 11 hexatonic,Egyező hangkészlet.
+122–123,9#11,1 2 3 #4 5 b7,0 2 4 6 7 10,,,,9 sharp 11 hexatonic,Egyező hangkészlet.
+124–125,minor 11,1 2 b3 4 5 b7,0 2 3 5 7 10,,,,minor 11 hexatonic,Egyező hangkészlet.
+126–127,Δ9#11,1 2 3 #4 5 7,0 2 4 6 7 11,,,,maj9 sharp 11 hexatonic,Egyező hangkészlet.
+128–129,dominant 9/6,1 2 3 5 6 b7,0 2 4 7 9 10,,,,dominant 9 6 hexatonic,Egyező hangkészlet.
+130–131,minor 9/6,1 2 b3 5 6 b7,0 2 3 7 9 10,,,,minor 9 6 hexatonic,Egyező hangkészlet.
+132–133,Δ9/6,1 2 3 5 6 7,0 2 4 7 9 11,,,,maj9 6 hexatonic,Egyező hangkészlet.
+134–135,whole tone,1 2 3 #4 #5 b7,0 2 4 6 8 10,whole tone,,,whole tone,Egyező hangkészlet.
+136–137,minor 7/11 with chromatic #4,1 b3 4 #4 5 b7,0 3 5 6 7 10,minor blues,,,minor blues,Egyező hangkészlet.
+138–139,7#9/11,1 #2 3 4 5 b7,0 3 4 5 7 10,,,,7 sharp 9 11 hexatonic,Egyező hangkészlet.
+140–141,minor 6/9 with chromatic #5,1 2 b3 5 #5 6,0 2 3 7 8 9,,,,minor 6 9 add sharp 5 hexatonic,Egyező hangkészlet.
+142–143,augmented  Δ7#9/b6,1 #2 3 5 b6 7,0 3 4 7 8 11,augmented,,,augmented,Egyező hangkészlet.
+144–145,major,1 2 3 4 5 6 7,0 2 4 5 7 9 11,major,major,,major,Egyező hangkészlet.
+146–147,major b2,1 b2 3 4 5 6 7,0 1 4 5 7 9 11,,,,major b2,Egyező hangkészlet.
+148–149,major b2b5,1 b2 3 4 b5 6 7,0 1 4 5 6 9 11,,,,major b2 b5,Egyező hangkészlet.
+150–151,major b2#5,1 b2 3 4 #5 6 7,0 1 4 5 8 9 11,,,,major b2 sharp 5,Egyező hangkészlet.
+152–153,major b2b6,1 b2 3 4 5 b6 7,0 1 4 5 7 8 11,double harmonic major,,,major b2 b6,Egyező hangkészlet.
+154–155,major b2#6,1 b2 3 4 5 #6 7,0 1 4 5 7 10 11,,,Pozícióábrán #2 is szerepel,major b2 sharp 6,A cím és a teljes ábra szerint b2 és #6. A részábra #2 jelét kihagytuk.
+156–157,"major b2, b3, b4",1 b2 #2 3 5 6 7,0 1 3 4 7 9 11,,,b3 b4 vagy #2 3,major b2 b3 b4,A cím szerinti b3 és b4. A diagram #2 és 3 írásmódja kereshető.
+158–159,major #2,1 #2 3 4 5 6 7,0 3 4 5 7 9 11,ionian #2,,,major sharp 2,Egyező hangkészlet.
+160–161,major #2b5,1 #2 3 4 b5 6 7,0 3 4 5 6 9 11,,,,major sharp 2 b5,Egyező hangkészlet.
+162–163,major #2#5,1 #2 3 4 #5 6 7,0 3 4 5 8 9 11,ionian augmented #2,,,major sharp 2 sharp 5,Egyező hangkészlet.
+164–165,major #2b6,1 #2 3 4 5 b6 7,0 3 4 5 7 8 11,augmented heptatonic,,,major sharp 2 b6,Egyező hangkészlet.
+166–167,"major b3, b4",1 2 b3 b4 5 6 7,0 2 3 4 7 9 11,,,,major b3 b4,Egyező hangkészlet.
+168–169,major b5,1 2 3 4 b5 6 7,0 2 4 5 6 9 11,,,,major b5,Egyező hangkészlet.
+170–171,"major b5, b6",1 2 3 4 b5 b6 7,0 2 4 5 6 8 11,,,,major b5 b6,Egyező hangkészlet.
+172–173,major #5,1 2 3 4 #5 6 7,0 2 4 5 8 9 11,major augmented,,,major sharp 5,Egyező hangkészlet.
+174–175,major #5#6,1 2 3 4 #5 #6 7,0 2 4 5 8 10 11,,,,major sharp 5 sharp 6,Egyező hangkészlet.
+176–177,major b6,1 2 3 4 5 b6 7,0 2 4 5 7 8 11,harmonic major,,,major b6,Egyező hangkészlet.
+178–179,major #6,1 2 3 4 5 #6 7,0 2 4 5 7 10 11,,,,major sharp 6,Egyező hangkészlet.
+180–181,Lydian mode,1 2 3 #4 5 6 7,0 2 4 6 7 9 11,lydian,lydian,,lydian,Egyező hangkészlet.
+182–183,Lydian b2,1 b2 3 #4 5 6 7,0 1 4 6 7 9 11,,,,lydian b2,Egyező hangkészlet.
+184–185,Lydian b2#5,1 b2 3 #4 #5 6 7,0 1 4 6 8 9 11,,,,lydian b2 sharp 5,Egyező hangkészlet.
+186–187,Lydian b2b6,1 b2 3 #4 5 b6 7,0 1 4 6 7 8 11,double harmonic lydian,,,lydian b2 b6,Egyező hangkészlet.
+188–189,Lydian b2#6,1 b2 3 #4 5 #6 7,0 1 4 6 7 10 11,,,,lydian b2 sharp 6,Egyező hangkészlet.
+190–191,Lydian b2#5#6,1 b2 3 #4 #5 #6 7,0 1 4 6 8 10 11,enigmatic,,,lydian b2 sharp 5 sharp 6,Egyező hangkészlet.
+192–193,Lydian #2,1 #2 3 #4 5 6 7,0 3 4 6 7 9 11,lydian #9,,,lydian sharp 2,Egyező hangkészlet.
+194–195,Lydian #2#5,1 #2 3 #4 #5 6 7,0 3 4 6 8 9 11,lydian augmented #2,,,lydian sharp 2 sharp 5,Egyező hangkészlet.
+196–197,Lydian #2b6,1 #2 3 #4 5 b6 7,0 3 4 6 7 8 11,,,,lydian sharp 2 b6,Egyező hangkészlet.
+198–199,Lydian #2#6,1 #2 3 #4 5 #6 7,0 3 4 6 7 10 11,lydian #2 #6,,,lydian sharp 2 sharp 6,Egyező hangkészlet.
+200–201,Lydian #5,1 2 3 #4 #5 6 7,0 2 4 6 8 9 11,lydian augmented,,,lydian sharp 5,Egyező hangkészlet.
+202–203,Lydian #5#6,1 2 3 #4 #5 #6 7,0 2 4 6 8 10 11,leading whole tone,,,lydian sharp 5 sharp 6,Egyező hangkészlet.
+204–205,Lydian b6,1 2 3 #4 5 b6 7,0 2 4 6 7 8 11,,,,lydian b6,Egyező hangkészlet.
+206–207,Lydian #6,1 2 3 #4 5 #6 7,0 2 4 6 7 10 11,lydian #6,,,lydian sharp 6,Egyező hangkészlet.
+208–209,Mixolydian mode,1 2 3 4 5 6 b7,0 2 4 5 7 9 10,mixolydian,mixolydian,,mixolydian,Egyező hangkészlet.
+210–211,Mixolydian b2,1 b2 3 4 5 6 b7,0 1 4 5 7 9 10,mixolydian b2,,,mixolydian b2,Egyező hangkészlet.
+212–213,Mixolydian b2#4,1 b2 3 #4 5 6 b7,0 1 4 6 7 9 10,,,,mixolydian b2 sharp 4,Egyező hangkészlet.
+214–215,Mixolydian b2b5,1 b2 3 4 b5 6 b7,0 1 4 5 6 9 10,oriental,,,mixolydian b2 b5,Egyező hangkészlet.
+216–217,Mixolydian b2#5,1 b2 3 4 #5 6 b7,0 1 4 5 8 9 10,,,,mixolydian b2 sharp 5,Egyező hangkészlet.
+218–219,Mixolydian b2b6,1 b2 3 4 5 b6 b7,0 1 4 5 7 8 10,phrygian dominant,,,phrygian dominant,Egyező hangkészlet.
+220–221,Mixolydian b2#4b6,1 b2 3 #4 5 b6 b7,0 1 4 6 7 8 10,,,,mixolydian b2 sharp 4 b6,Egyező hangkészlet.
+222–223,Mixolydian b2b3b4,1 b2 b3 b4 5 6 b7,0 1 3 4 7 9 10,,,,mixolydian b2 b3 b4,Egyező hangkészlet.
+224–225,Mixolydian b2b3b4b6,1 b2 b3 b4 5 b6 b7,0 1 3 4 7 8 10,phrygian b4,,,phrygian b4,"Azonos hangkészlet, közös azonosító."
+226–227,Mixolydian #2,1 #2 3 4 5 6 b7,0 3 4 5 7 9 10,,,,mixolydian sharp 2,Egyező hangkészlet.
+228–229,Mixolydian #2#4,1 #2 3 #4 5 6 b7,0 3 4 6 7 9 10,hungarian major,,,mixolydian sharp 2 sharp 4,Egyező hangkészlet.
+230–231,Mixolydian #2b5,1 #2 3 4 b5 6 b7,0 3 4 5 6 9 10,,,,mixolydian sharp 2 b5,Egyező hangkészlet.
+232–233,Mixolydian #2#5,1 #2 3 4 #5 6 b7,0 3 4 5 8 9 10,,,,mixolydian sharp 2 sharp 5,Egyező hangkészlet.
+234–235,Mixolydian #2b6,1 #2 3 4 5 b6 b7,0 3 4 5 7 8 10,,,,mixolydian sharp 2 b6,Egyező hangkészlet.
+236–237,Mixolydian b3b4,1 2 b3 b4 5 6 b7,0 2 3 4 7 9 10,,,,mixolydian b3 b4,Egyező hangkészlet.
+238–239,Mixolydian b3b4b6,1 2 b3 b4 5 b6 b7,0 2 3 4 7 8 10,,,,mixolydian b3 b4 b6,Egyező hangkészlet.
+240–241,Mixolydian #4,1 2 3 #4 5 6 b7,0 2 4 6 7 9 10,lydian dominant,,,mixolydian sharp 4,Egyező hangkészlet.
+242–243,Mixolydian #4#5,1 2 3 #4 #5 6 b7,0 2 4 6 8 9 10,lydian augmented dominant,,,mixolydian sharp 4 sharp 5,Egyező hangkészlet.
+244–245,Mixolydian #4b6,1 2 3 #4 5 #5 b6 b7,0 2 4 6 7 8 10,lydian minor,,#5 és b6,mixolydian sharp 4 b6,A cím szerinti b6. Az azonos #5 nem külön fok.
+246–247,Mixolydian b5,1 2 3 4 b5 6 b7,0 2 4 5 6 9 10,,,,mixolydian b5,Egyező hangkészlet.
+248–249,Mixolydian b5b6,1 2 3 4 b5 b6 b7,0 2 4 5 6 8 10,locrian major,,,mixolydian b5 b6,Egyező hangkészlet.
+250–251,Mixolydian #5,1 2 3 4 #5 6 b7,0 2 4 5 8 9 10,mixolydian augmented,,,mixolydian sharp 5,Egyező hangkészlet.
+252–253,Mixolydian b6,1 2 3 4 5 b6 b7,0 2 4 5 7 8 10,mixolydian b6,,,mixolydian b6,Egyező hangkészlet.
+254–255,Dorian mode,1 2 b3 4 5 6 b7,0 2 3 5 7 9 10,dorian,dorian,,dorian,Egyező hangkészlet.
+256–257,Dorian b2,1 b2 b3 4 5 6 b7,0 1 3 5 7 9 10,dorian b2,,,dorian b2,Egyező hangkészlet.
+258–259,Dorian b2#4,1 b2 b3 #4 5 6 b7,0 1 3 6 7 9 10,,,,dorian b2 sharp 4,Egyező hangkészlet.
+260–261,Dorian b2b5,1 b2 b3 4 b5 6 b7,0 1 3 5 6 9 10,locrian 6,,,locrian natural 6,"Azonos hangkészlet, közös azonosító."
+262–263,Dorian b2#5,1 b2 b3 4 #5 6 b7,0 1 3 5 8 9 10,,,,dorian b2 sharp 5,Egyező hangkészlet.
+264–265,Dorian #4,1 2 b3 #4 5 6 b7,0 2 3 6 7 9 10,dorian #4,,,dorian sharp 4,Egyező hangkészlet.
+266–267,Dorian #4#5,1 2 b3 #4 #5 6 b7,0 2 3 6 8 9 10,,,,dorian sharp 4 sharp 5,Egyező hangkészlet.
+268–269,Dorian b5,1 2 b3 4 b5 6 b7,0 2 3 5 6 9 10,dorian b5,,,dorian b5,"Azonos hangkészlet, közös azonosító."
+270–271,Dorian #5,1 2 b3 4 #5 6 b7,0 2 3 5 8 9 10,,,,dorian sharp 5,Egyező hangkészlet.
+272–273,Aeolian mode,1 2 b3 4 5 b6 b7,0 2 3 5 7 8 10,minor,aeolian,,aeolian,Egyező hangkészlet.
+274–275,Aeolian #4,1 2 b3 #4 5 b6 b7,0 2 3 6 7 8 10,aeolian #4,,,aeolian sharp 4,Egyező hangkészlet.
+276–277,harmonic minor,1 2 b3 4 5 b6 7,0 2 3 5 7 8 11,harmonic minor,harmonic minor,,harmonic minor,Egyező hangkészlet.
+278–279,Phrygian mode,1 b2 b3 4 5 b6 b7,0 1 3 5 7 8 10,phrygian,phrygian,,phrygian,Egyező hangkészlet.
+280–281,Phrygian b4,1 b2 b3 b4 5 b6 b7,0 1 3 4 7 8 10,phrygian b4,,,phrygian b4,"Azonos hangkészlet, közös azonosító."
+282–283,"Phrygian b4, natural 7",1 b2 b3 b4 5 b6 7,0 1 3 4 7 8 11,,,,phrygian b4 natural 7,Egyező hangkészlet.
+284–285,Phrygian #4,1 b2 b3 #4 5 b6 b7,0 1 3 6 7 8 10,,,,phrygian sharp 4,Egyező hangkészlet.
+286–287,"Phrygian #4, natural 7",1 b2 b3 #4 5 b6 7,0 1 3 6 7 8 11,todi raga,,,phrygian sharp 4 natural 7,Egyező hangkészlet.
+288–289,Locrian,1 b2 b3 4 b5 b6 b7,0 1 3 5 6 8 10,locrian,locrian,,locrian,Egyező hangkészlet.
+290–291,Locrian natural 2,1 2 b3 4 b5 b6 7,0 2 3 5 6 8 11,,,"Cím szerint b7, ábrán 7",locrian natural 2,A cím és az eol b5 szerint b7. A diagram 7 jelét javítottuk.
+292–293,Locrian natural 7,1 b2 b3 4 b5 b6 7,0 1 3 5 6 8 11,,,,locrian natural 7,Egyező hangkészlet.
+294–295,"Locrian nat.2, nat. 6",1 2 b3 4 b5 6 b7,0 2 3 5 6 9 10,dorian b5,,,dorian b5,"Azonos hangkészlet, közös azonosító."
+296–297,Locrian natural 6,1 b2 b3 4 b5 6 b7,0 1 3 5 6 9 10,locrian 6,,,locrian natural 6,"Azonos hangkészlet, közös azonosító."
+298–299,"Locrian nat.6, nat. 7",1 b2 b3 4 b5 6 7,0 1 3 5 6 9 11,,,,locrian natural 6 natural 7,Egyező hangkészlet.
+300–301,Locrian bb7,1 b2 b3 4 b5 b6 6,0 1 3 5 6 8 9,locrian bb7,,bb7 helyén 6,locrian bb7,A cím szerinti bb7.
+302–303,"Locrian natural 2, b4",1 2 b3 b4 b5 b6 b7,0 2 3 4 6 8 10,locrian #2 b4,,,locrian natural 2 b4,Egyező hangkészlet.
+304–305,"Locrian nat. 2, b4, nat. 6",1 2 b3 b4 b5 6 b7,0 2 3 4 6 9 10,,,,locrian natural 2 b4 natural 6,Egyező hangkészlet.
+306–307,Locrian b4,1 b2 b3 b4 b5 b6 b7,0 1 3 4 6 8 10,altered,,,locrian b4,Egyező hangkészlet.
+308–309,"Locrian b4, natural 6",1 b2 b3 b4 b5 6 b7,0 1 3 4 6 9 10,,,,locrian b4 natural 6,Egyező hangkészlet.
+310–311,"Locrian b4, natural 7",1 b2 b3 b4 b5 b6 7,0 1 3 4 6 8 11,,,,locrian b4 natural 7,Egyező hangkészlet.
+312–313,"Locrian b4, bb7",1 b2 b3 b4 b5 b6 6,0 1 3 4 6 8 9,ultralocrian,,bb7 helyén 6,locrian b4 bb7,A cím szerinti bb7.
+314–315,melodic minor,1 2 b3 4 5 6 7,0 2 3 5 7 9 11,melodic minor,melodic minor,,melodic minor,Egyező hangkészlet.
+316–317,melodic minor b2,1 b2 b3 4 5 6 7,0 1 3 5 7 9 11,neapolitan major,,,melodic minor b2,Egyező hangkészlet.
+318–319,melodic minor b2#4,1 b2 b3 #4 5 6 7,0 1 3 6 7 9 11,,,,melodic minor b2 sharp 4,Egyező hangkészlet.
+320–321,melodic minor #4,1 2 b3 #4 5 6 7,0 2 3 6 7 9 11,lydian diminished,,,melodic minor sharp 4,Egyező hangkészlet.
+322–323,melodic minor #4#5,1 2 b3 #4 #5 6 7,0 2 3 6 8 9 11,,,,melodic minor sharp 4 sharp 5,Egyező hangkészlet.
+324–325,melodic minor #4b6,1 2 b3 #4 5 b6 7,0 2 3 6 7 8 11,hungarian minor,,,melodic minor sharp 4 b6,Egyező hangkészlet.
+326–327,melodic minor #4#6,1 2 b3 #4 5 #6 7,0 2 3 6 7 10 11,,,,melodic minor sharp 4 sharp 6,Egyező hangkészlet.
+328–329,melodic minor b5,1 2 b3 4 b5 6 7,0 2 3 5 6 9 11,,,,melodic minor b5,Egyező hangkészlet.
+330–331,melodic minor #6,1 2 b3 4 5 #6 7,0 2 3 5 7 10 11,,,,melodic minor sharp 6,Egyező hangkészlet.
+332–333,minor 7/11 with #4 and 7,1 b3 4 #4 5 #6 b7 7,0 3 5 6 7 10 11,,,#6 és b7,minor 7 11 add sharp 4 add 7,A moll pentaton b7 fokát tartjuk meg. A #6 nem külön fok.
+334–335,major 6/9 with #2 and #5,1 2 #2 3 5 #5 6,0 2 3 4 7 8 9,,,,major 6 9 add sharp 2 add sharp 5,Egyező hangkészlet.
+336–337,diminished half/whole,1 b2 #2 3 #4 5 6 b7,0 1 3 4 6 7 9 10,half-whole diminished,,,half whole diminished,Egyező hangkészlet.
+338–339,diminished whole/half,1 2 b3 4 b5 #5 6 7,0 2 3 5 6 8 9 11,diminished,,,whole half diminished,Egyező hangkészlet.

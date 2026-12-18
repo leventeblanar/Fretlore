@@ -66,3 +66,10 @@ describe('moveItem and insertItem', () => {
 		expect(insertItem(['a', 'b'], 'x', 2)).toEqual(['a', 'b', 'x']);
 	});
 });
+
+it('keeps progression scales independent of the expanded scale picker', () => {
+	expect(PROGRESSION_SCALES).toHaveLength(9);
+	expect(parseProgressionSelection(new URLSearchParams('scale=phrygian-dominant')).scale).toBe(
+		'major'
+	);
+});

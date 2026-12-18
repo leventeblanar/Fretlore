@@ -403,3 +403,118 @@ test('the tuning picker switches to a 7-string neck, shared by the pages and the
 	await expect(page.locator('[data-fretboard]')).toHaveAttribute('data-strings', '7');
 	await expect(page).toHaveURL(/tuning=A1-E2-A2-D3-G3-B3-E4/);
 });
+
+test('blues window, fingering and location survive reload', async ({ page }) => {
+	await page.goto('/scales?key=A&scale=minor-blues&sys=window&start=5');
+	await expect(page.locator('h1')).toHaveText('A minor blues');
+	await expect(page.getByRole('list', { name: 'Scale degrees' })).toContainText('D#');
+	await page.getByLabel('Suggested fingering').selectOption('little-shift');
+	await page.getByText('Finger', { exact: true }).click();
+	await page.getByRole('button', { name: 'Next position' }).click();
+	await expect(page).toHaveURL(/start=6&hand=little-shift&label=finger/);
+	await page.reload();
+	await expect(page.getByLabel('Where on the neck')).toHaveValue('6');
+	await expect(page.getByLabel('Suggested fingering')).toHaveValue('little-shift');
+	await page.getByLabel('Scale type').selectOption('major ninth pentatonic');
+	await expect(page.locator('h1')).toHaveText('A major ninth pentatonic');
+	await page.getByText('2 notes/string', { exact: true }).click();
+	await expect(page.locator('g.note.out')).toHaveCount(0);
+});
+
+test('mobile window keeps its hand at the last playable fret', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 800 });
+	await page.goto('/scales?sys=window&start=19&hand=index-shift&label=finger');
+	const where = page.getByLabel('Where on the neck');
+	const hand = page.getByLabel('Suggested fingering');
+	await expect(where).toHaveValue('19');
+	await page.getByRole('group', { name: 'Number of frets' }).getByText('22').click();
+	await expect(where).toHaveValue('17');
+	await expect(hand).toHaveValue('index-shift');
+	await expect(page).toHaveURL(/start=17&hand=index-shift&label=finger&frets=22/);
+	await expect(page.locator('g.note:not(.out)')).not.toHaveCount(0);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+	await hand.selectOption('index');
+	await where.selectOption('18');
+	await expect(hand.locator('option')).toHaveCount(2);
+	await where.selectOption('0');
+	await expect(hand.locator('option')).toHaveCount(3);
+	await expect(hand.locator('option').filter({ hasText: 'Open position' })).toBeAttached();
+});
+
+test('scale practice follows the board, shares tempo and cancels on position change', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		// The spy forwards the original receiver explicitly with apply below.
+		// eslint-disable-next-line @typescript-eslint/unbound-method
+		const original = AudioBufferSourceNode.prototype.start;
+		AudioBufferSourceNode.prototype.start = function (...args) {
+			if (this.buffer) document.documentElement.dataset.lastGuitarBeat = String(args[0]);
+			return original.apply(this, args);
+		};
+	});
+	await page.goto('/scales?key=A&scale=minor-blues&sys=window&start=5&exercise=octave');
+	const current = page.locator('button[aria-current="step"]');
+	const control = (name: string) => page.getByRole('button', { name, exact: true });
+	await expect(current).toHaveText('A');
+	await expect(page.locator('circle.marker')).toHaveCount(1);
+	await control('Next note').click();
+	await expect(current).toHaveText('C');
+	await control('Back to the start').click();
+	await page.getByLabel('Practice tempo').press('End');
+	await expect(page.getByLabel('Tempo (BPM)')).toHaveValue('300');
+	await page.evaluate(() => delete document.documentElement.dataset.lastGuitarBeat);
+	await page.getByLabel('Loop', { exact: true }).check();
+	await page.getByRole('button', { name: /Start metronome/ }).click();
+	await control('Play').click();
+	await expect(page.locator('.practice p').last()).not.toContainText(/^1 \/ 13/);
+	await page.getByRole('button', { name: /Stop metronome/ }).click();
+	await expect(page.locator('html')).toHaveAttribute('data-last-guitar-beat', /^[0-9]/);
+	await expect(page.locator('.practice p').last()).toContainText('13 / 13');
+	await expect(page.locator('.practice p').last()).toContainText('2 / 13');
+	await control('Pause').click();
+	await control('Play').click();
+	await control('Next position').click();
+	await expect(control('Play')).toBeVisible();
+	await expect(page.locator('.practice p').last()).toContainText('1 / 13');
+	await page.getByLabel('Sound', { exact: true }).uncheck();
+	await page.getByLabel('Exercise', { exact: true }).selectOption('quads');
+	await expect(page.getByLabel('Sound', { exact: true })).not.toBeChecked();
+	await expect(page.getByLabel('Loop', { exact: true })).toBeChecked();
+	await expect(page.locator('.practice .notes .group')).toHaveCount(4);
+	await expect(page).toHaveURL(/exercise=quads/);
+	await page.reload();
+	await expect(page.getByLabel('Exercise', { exact: true })).toHaveValue('quads');
+	await expect(control('Play')).toBeVisible();
+});
+
+test('finds scales across languages, filters by chord and restores a shared exercise', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 375, height: 812 });
+	await page.goto('/scales?key=G');
+	const search = page.getByRole('searchbox', { name: 'Find a scale' });
+	await search.fill('magyar moll');
+	await search.press('Enter');
+	await expect(page.getByLabel('Scale type')).toHaveValue('melodic minor sharp 4 b6');
+	await search.fill('1 2 3 ♯4 5 6 ♭7');
+	await page.getByLabel('Contains chord').selectOption('7');
+	await page
+		.getByRole('button', { name: /Mixolydian #4 1 2 3/ })
+		.first()
+		.click();
+	await expect(page.locator('circle.chord-tone')).not.toHaveCount(0);
+	await expect(page.getByText(/Book pages · 240–241/)).toBeVisible();
+	await page.getByLabel('Exercise', { exact: true }).selectOption('fourths');
+	await expect(page).toHaveURL(/scale=mixolydian-sharp-4.*chord=7&exercise=fourths/);
+	await page.reload();
+	await expect(page.getByLabel('Contains chord')).toHaveValue('7');
+	await expect(page.getByLabel('Exercise', { exact: true })).toHaveValue('fourths');
+	await expect(page.locator('circle.marker')).toHaveCount(1);
+	await search.fill('no-such-result');
+	await expect(page.getByText('No scales match these filters.')).toBeVisible();
+	await page.getByRole('button', { name: 'Clear filters' }).click();
+	await expect(page.getByLabel('Scale type')).toHaveValue('mixolydian sharp 4');
+	await expect(page.locator('circle.chord-tone')).toHaveCount(0);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});

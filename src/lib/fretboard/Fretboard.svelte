@@ -19,6 +19,7 @@
 	import { STANDARD, type Tuning } from '../theory/tuning.ts';
 
 	interface Props {
+		chordPitches?: ReadonlySet<number> | undefined;
 		/** 22 or 24 on most guitars. */
 		frets?: number;
 		/** Sets the string count and the accessible name. Default standard tuning. */
@@ -49,6 +50,7 @@
 	}
 
 	let {
+		chordPitches,
 		frets = 24,
 		tuning = STANDARD,
 		compression = 0.3,
@@ -106,6 +108,7 @@
 		<Mutes {g} strings={muted} />
 		<RoutePath {g} {route} />
 		<Notes
+			{chordPitches}
 			{g}
 			{notes}
 			{label}

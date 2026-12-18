@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tempo } from '#lib/state/tempo.svelte.ts';
 	import { t } from '#lib/i18n/locale.svelte.ts';
 	import { onDestroy, onMount } from 'svelte';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -20,7 +21,7 @@
 		serializeSettings
 	} from '#lib/state/metronome.ts';
 
-	let bpm = $state(DEFAULT_SETTINGS.bpm);
+	const bpm = $derived(tempo.bpm);
 	let beats = $state(DEFAULT_SETTINGS.beats);
 	let volume = $state(DEFAULT_SETTINGS.volume);
 	let running = $state(false);
@@ -37,10 +38,12 @@
 	let loaded = $state(false);
 	onMount(() => {
 		try {
-			({ bpm, beats, volume } = parseSettings(localStorage.getItem(STORAGE_KEY)));
+			({ bpm: tempo.bpm, beats, volume } = parseSettings(localStorage.getItem(STORAGE_KEY)));
 		} catch {
 			// Storage blocked: keep the defaults.
 		}
+		metronome = createMetronome({ bpm: tempo.bpm, beats, volume }, (beat) => (current = beat));
+		tempo.clock = metronome;
 		loaded = true;
 	});
 
@@ -64,18 +67,23 @@
 	});
 
 	function toggle() {
-		metronome ??= createMetronome({ bpm, beats, volume }, (beat) => (current = beat));
+		if (!metronome) return;
 		if (metronome.running) metronome.stop();
 		else metronome.start();
 		running = metronome.running;
 	}
 
-	onDestroy(() => metronome?.stop());
+	onDestroy(() => {
+		if (metronome) {
+			metronome.stop();
+			tempo.clock = null;
+		}
+	});
 
 	function commitBpm(event: Event & { currentTarget: HTMLInputElement }) {
-		bpm = clampBpm(event.currentTarget.value, bpm);
+		tempo.bpm = clampBpm(event.currentTarget.value, bpm);
 		// The value may be clamped back to what it was, which would not redraw the field.
-		event.currentTarget.value = String(bpm);
+		event.currentTarget.value = String(tempo.bpm);
 	}
 
 	function onMeter(event: Event & { currentTarget: HTMLSelectElement }) {
