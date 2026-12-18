@@ -11,6 +11,7 @@ import { pitchClass } from '../theory/notes.ts';
 import { rootName } from './chord-selection.ts';
 
 export interface ArpeggioSelection {
+	frets: 22 | 24;
 	rootPc: number;
 	/** Quality id: 'maj', 'm7b5', or any other Tonal three- or four-note type id. */
 	quality: string;
@@ -26,6 +27,7 @@ export interface ArpeggioSelection {
 }
 
 export const DEFAULT_ARPEGGIO_SELECTION: Readonly<ArpeggioSelection> = {
+	frets: 24,
 	rootPc: 0,
 	quality: 'maj',
 	family: 'position',
@@ -62,6 +64,7 @@ export function parseArpeggioSelection(params: Pick<URLSearchParams, 'get'>): Ar
 	const label = params.get('label');
 	if (label && (LABELS as readonly string[]).includes(label))
 		sel.label = label as ArpeggioSelection['label'];
+	if (params.get('frets') === '22') sel.frets = 22;
 	return sel;
 }
 
@@ -74,5 +77,6 @@ export function serializeArpeggioSelection(sel: ArpeggioSelection): URLSearchPar
 	if (sel.position !== d.position) params.set('pos', sel.position || 'all');
 	if (sel.shift && sel.position) params.set('shift', String(sel.shift));
 	if (sel.label !== d.label) params.set('label', sel.label);
+	if (sel.frets !== d.frets) params.set('frets', String(sel.frets));
 	return params;
 }

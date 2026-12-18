@@ -35,11 +35,12 @@
 	} from '#lib/theory/voicings.ts';
 	import Card from '#lib/ui/Card.svelte';
 	import QualityFinder from '#lib/ui/QualityFinder.svelte';
+	import BoardToolbar from '#lib/ui/BoardToolbar.svelte';
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
+	import ToneStrip from '#lib/ui/ToneStrip.svelte';
 	import ToneChips from '#lib/ui/ToneChips.svelte';
 	import VoicingPicker from '#lib/ui/VoicingPicker.svelte';
 
-	const FRETS = 24;
 	const stringCount = $derived(tuning.current.strings.length);
 	const BASS = $derived(bassStrings(stringCount));
 	const names = $derived(stringNames(tuning.current));
@@ -55,9 +56,9 @@
 	const region = $derived(REGIONS[sel.region] ?? REGIONS[0] ?? { minFret: 0, maxFret: 4 });
 	const all = $derived(
 		close
-			? closeVoicings(chord, { tuning: tuning.current, string: sel.bass, maxFret: FRETS })
+			? closeVoicings(chord, { tuning: tuning.current, string: sel.bass, maxFret: sel.frets })
 			: byString
-				? voicingsOnString(chord, { tuning: tuning.current, string: sel.bass, maxFret: FRETS })
+				? voicingsOnString(chord, { tuning: tuning.current, string: sel.bass, maxFret: sel.frets })
 				: voicings(chord, { tuning: tuning.current, ...region })
 	);
 	const shown = $derived(
@@ -66,7 +67,7 @@
 	const chosen = $derived(shown.find((v) => v.id === sel.voicing) ?? shown[0] ?? null);
 
 	// The string view can show a shape an octave up, when it fits on the neck.
-	const fitsHigher = (v: Voicing) => voicingRange(v).maxFret + 12 <= FRETS;
+	const fitsHigher = (v: Voicing) => voicingRange(v).maxFret + 12 <= sel.frets;
 	const lift = (v: Voicing) => (byString && sel.octave && fitsHigher(v) ? shiftVoicing(v, 12) : v);
 	const listed = $derived(shown.map(lift));
 	const played = $derived(chosen && lift(chosen));
@@ -79,7 +80,12 @@
 			: BASS.filter(
 					(s) =>
 						s !== sel.bass &&
-						voicingsOnString(chord, { tuning: tuning.current, string: s, perInversion: 1 }).length
+						voicingsOnString(chord, {
+							tuning: tuning.current,
+							string: s,
+							maxFret: sel.frets,
+							perInversion: 1
+						}).length
 				)
 	);
 
@@ -94,7 +100,7 @@
 	);
 	const muted = $derived(played ? played.frets.flatMap((f, s) => (f === null ? [s] : [])) : []);
 	const notes = $derived(
-		chordOnBoard(chord, tuning.current, FRETS).filter(
+		chordOnBoard(chord, tuning.current, sel.frets).filter(
 			(n) => !(n.fret === 0 && muted.includes(n.string))
 		)
 	);
@@ -129,8 +135,12 @@
 			const withIt = buildChord(root, sel.quality, [...sel.added, tone.id]);
 			if (byString) {
 				const on = (s: number) =>
-					voicingsOnString(withIt, { tuning: tuning.current, string: s, perInversion: 1 }).length >
-					0;
+					voicingsOnString(withIt, {
+						tuning: tuning.current,
+						string: s,
+						maxFret: sel.frets,
+						perInversion: 1
+					}).length > 0;
 				if (on(sel.bass)) return { id: tone.id };
 				const others = BASS.filter((s) => s !== sel.bass && on(s));
 				return {
@@ -267,34 +277,25 @@
 
 <div class="page">
 	<Card variant="panel">
-		<div class="hero">
+		<BoardToolbar {labelOptions} bind:label={sel.label} bind:frets={sel.frets}>
 			<QualityFinder bind:value={sel.quality} bind:pc={sel.rootPc} {nameFor} />
-			<div class="control">
-				<span aria-hidden="true">{t().common.labels}</span>
-				<SegmentedControl
-					label={t().common.labelsName}
-					options={labelOptions}
-					bind:value={sel.label}
-				/>
-			</div>
-		</div>
+		</BoardToolbar>
+		<h1 class="visually-hidden">{chord.symbol}</h1>
 		<div class="formula">
-			<h1>{chord.symbol}</h1>
-			<ol aria-label={t().common.chordTones}>
-				{#each chord.tones as tone (tone.label)}
-					<li
-						class:optional={!tone.required}
-						title={tone.required ? undefined : t().chords.optional}
-					>
-						{tone.label}<small>{tone.name}</small>
-					</li>
-				{/each}
-			</ol>
+			<ToneStrip
+				label={t().common.chordTones}
+				tones={chord.tones.map((tone) => ({
+					note: tone.name,
+					interval: tone.label,
+					root: tone.role === 'root',
+					hint: tone.required ? undefined : t().chords.optional
+				}))}
+			/>
 		</div>
 
 		<Fretboard
 			tuning={tuning.current}
-			frets={FRETS}
+			frets={sel.frets}
 			{notes}
 			label={sel.label}
 			{active}
@@ -433,53 +434,8 @@
 		max-width: 1600px;
 	}
 
-	.hero {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-4);
-		margin-bottom: var(--space-3);
-	}
-
-	.formula,
-	.formula ol {
-		display: flex;
-		align-items: baseline;
-		flex-wrap: wrap;
-		gap: var(--space-3);
-	}
 	.formula {
 		margin-bottom: var(--space-4);
-		font-family: var(--font-mono);
-		font-size: 14px;
-		color: var(--color-text-secondary);
-	}
-	.formula h1 {
-		font-size: 16px;
-		color: var(--color-primary);
-		overflow-wrap: anywhere;
-	}
-	.formula ol {
-		list-style: none;
-		padding: 0;
-		margin: 0;
-	}
-	.formula li {
-		display: inline-flex;
-		align-items: baseline;
-		gap: 4px;
-	}
-
-	.formula small {
-		font-family: var(--font-ui);
-		font-size: 12px;
-		color: var(--color-text-muted);
-	}
-
-	.formula .optional {
-		text-decoration: underline dotted;
-		text-underline-offset: 3px;
 	}
 
 	.control {

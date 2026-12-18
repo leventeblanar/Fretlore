@@ -16,19 +16,22 @@ describe('chord selection in the URL', () => {
 	});
 
 	it('reads a full link', () => {
-		expect(parse('root=Fs&q=m7&add=11,9&region=5&inv=1&v=x-9-7-9-9-x&label=name')).toEqual({
-			rootPc: 6,
-			quality: 'm7',
-			added: ['9', '11'],
-			view: 'region',
-			region: 2,
-			bass: 1,
-			mode: 'close',
-			octave: false,
-			inversion: '1',
-			voicing: 'x-9-7-9-9-x',
-			label: 'name'
-		});
+		expect(parse('root=Fs&q=m7&add=11,9&region=5&inv=1&v=x-9-7-9-9-x&label=name&frets=22')).toEqual(
+			{
+				frets: 22,
+				rootPc: 6,
+				quality: 'm7',
+				added: ['9', '11'],
+				view: 'region',
+				region: 2,
+				bass: 1,
+				mode: 'close',
+				octave: false,
+				inversion: '1',
+				voicing: 'x-9-7-9-9-x',
+				label: 'name'
+			}
+		);
 	});
 
 	it('writes sharps in added tones as s', () => {
@@ -45,6 +48,7 @@ describe('chord selection in the URL', () => {
 
 	it('round-trips', () => {
 		const sel: ChordSelection = {
+			frets: 22,
 			rootPc: 10,
 			quality: 'm7b5',
 			added: ['11'],

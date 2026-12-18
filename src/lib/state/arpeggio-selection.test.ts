@@ -14,9 +14,10 @@ describe('arpeggio selection in the URL', () => {
 	});
 
 	it('reads and writes every field', () => {
-		const query = 'root=Fs&q=m7&fam=two-string&pos=two-string-2&shift=12&label=finger';
+		const query = 'root=Fs&q=m7&fam=two-string&pos=two-string-2&shift=12&label=finger&frets=22';
 		const sel = parse(query);
 		expect(sel).toEqual({
+			frets: 22,
 			rootPc: 6,
 			quality: 'm7',
 			family: 'two-string',

@@ -197,24 +197,26 @@
 	}}
 />
 <div class="triggers" bind:this={root}>
-	<button
-		class="trigger key"
-		bind:this={keyButton}
-		popovertarget={uid + '-keys'}
-		aria-expanded={open === 'key'}
-		aria-label={rootLabel + ' · ' + tonic}
-	>
-		{tonic}<ChevronDown size={16} />
-	</button>
-	<button
-		class="trigger type"
-		bind:this={typeButton}
-		popovertarget={uid + '-types'}
-		aria-expanded={open === 'type'}
-		aria-label={typeLabel + ' · ' + name(value)}
-	>
-		<span>{name(value)}</span><ChevronDown size={17} />
-	</button>
+	<div class="pair">
+		<button
+			class="trigger key"
+			bind:this={keyButton}
+			popovertarget={uid + '-keys'}
+			aria-expanded={open === 'key'}
+			aria-label={rootLabel + ' · ' + tonic}
+		>
+			{tonic}<ChevronDown size={16} />
+		</button>
+		<button
+			class="trigger type"
+			bind:this={typeButton}
+			popovertarget={uid + '-types'}
+			aria-expanded={open === 'type'}
+			aria-label={typeLabel + ' · ' + name(value)}
+		>
+			<span>{name(value)}</span><ChevronDown size={17} />
+		</button>
+	</div>
 	{#if quality}<button
 			class="chip"
 			aria-label={t().scales.clear + ' · ' + tonic + quality}
@@ -345,6 +347,7 @@
 
 <style>
 	.triggers,
+	.pair,
 	.quick,
 	.count,
 	button,
@@ -357,6 +360,7 @@
 	.quick {
 		flex-wrap: wrap;
 	}
+	.pair,
 	.triggers {
 		min-width: 0;
 		max-width: 100%;
@@ -392,8 +396,11 @@
 	.count {
 		color: var(--color-primary);
 	}
+	.key {
+		flex: none;
+	}
 	.type {
-		min-width: min(150px, 100%);
+		min-width: 0;
 		max-width: 100%;
 		flex: 1 1 auto;
 	}

@@ -28,9 +28,12 @@
 		type PracticePosition
 	} from '#lib/theory/scale/exercises.ts';
 	import Card from '#lib/ui/Card.svelte';
+	import { scaleUsage } from '#lib/theory/scale/usage.ts';
 	import { scaleInfo } from '#lib/scale-search.ts';
 	import PositionPicker from '#lib/ui/PositionPicker.svelte';
+	import BoardToolbar from '#lib/ui/BoardToolbar.svelte';
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
+	import ToneStrip from '#lib/ui/ToneStrip.svelte';
 	import Select from '#lib/ui/Select.svelte';
 
 	let sel = $state<Selection>({ ...DEFAULT_SELECTION });
@@ -39,6 +42,8 @@
 	const scaleTitle = $derived(t().scales.names[sel.scale]?.title ?? sel.scale);
 	const tonic = $derived(tonicName(sel.tonicPc, sel.scale));
 	const degrees = $derived(scaleDegrees(tonic, sel.scale));
+	const usage = $derived(scaleUsage(sel.scale, degrees));
+	const guide = $derived(t().scales.usage);
 	const notes = $derived(scaleOnBoard(tonic, sel.scale, tuning.current, sel.frets));
 	const caged = $derived(supportsCaged(sel.scale) && cagedFits(tuning.current));
 	const nps = $derived(degrees.length === 5 || degrees.length === 7);
@@ -156,11 +161,6 @@
 	const nameFor = (pc: number) => tonicName(pc, sel.scale);
 	const range = (p: { minFret: number; maxFret: number }) => t().common.frets(p.minFret, p.maxFret);
 
-	const fretOptions = [
-		{ value: 22, label: '22' },
-		{ value: 24, label: '24' }
-	] as const;
-
 	const labelOptions = $derived<{ value: LabelMode; label: string }[]>([
 		{ value: 'name', label: t().common.note },
 		{ value: 'interval', label: t().common.interval },
@@ -249,56 +249,60 @@
 <div class="page">
 	<Card variant="panel">
 		<h1 class="visually-hidden">{tonic} {scaleTitle}</h1>
-		<div class="hero">
+		<BoardToolbar {labelOptions} bind:label={sel.label} bind:frets={sel.frets}>
 			<ScaleFinder
 				bind:value={sel.scale}
 				bind:quality={sel.quality}
 				bind:pc={sel.tonicPc}
 				{nameFor}
 			/>
-			<div class="controls">
-				<div class="control">
-					<span aria-hidden="true">{t().common.labels}</span>
-					<SegmentedControl
-						label={t().common.labelsName}
-						options={labelOptions}
-						bind:value={sel.label}
-					/>
-				</div>
-				<div class="control">
-					<span aria-hidden="true">{t().scales.frets}</span>
-					<SegmentedControl
-						label={t().scales.fretCount}
-						options={fretOptions}
-						bind:value={sel.frets}
-					/>
-				</div>
-			</div>
-		</div>
-
+		</BoardToolbar>
 		<div class="strip">
-			<ol class="degrees" aria-label={t().common.scaleDegrees}>
-				{#each degrees as d (d.degree)}
-					<li class:root={d.degree === 1}>
-						<span class="visually-hidden">{t().common.degreeN(d.degree)}</span>
-						<strong>{d.note}</strong><span>{d.interval}</span>
-					</li>
-				{/each}
-			</ol>
+			<ToneStrip
+				label={t().common.scaleDegrees}
+				tones={degrees.map((d) => ({
+					note: d.note,
+					interval: d.interval,
+					root: d.degree === 1,
+					name: t().common.degreeN(d.degree)
+				}))}
+			/>
 			{#if info}
 				<details>
 					<summary>{t().scales.picker.details}</summary>
+					<div class="usage">
+						{#if usage.source === 'chromatic'}
+							<p>{guide.passing}</p>
+						{:else}
+							<p>{guide[usage.source]} <strong>{usage.chords.join(' · ')}</strong></p>
+							{#if usage.mode}
+								<p>
+									{guide.mode(
+										usage.mode.tonic + ' ' + t().scales.names[usage.mode.parent]?.title,
+										usage.mode.degree
+									)}
+								</p>
+							{/if}
+							{#if sel.scale === 'dorian'}<p>{guide.dorian(tonic)}</p>
+							{:else if sel.scale === 'lydian'}<p>{guide.lydian(tonic)}</p>
+							{:else if sel.scale === 'mixolydian'}<p>{guide.mixolydian(tonic)}</p>
+							{:else if sel.scale === 'locrian b4'}<p>{guide.altered}</p>
+							{:else if sel.scale === 'mixolydian sharp 4'}<p>{guide.sharpFour}</p>
+							{/if}
+						{/if}
+						<p>
+							{#if usage.source !== 'chromatic'}{guide.line} ·
+							{/if}<strong>
+								{usage.line.map((d) => d.note + ' (' + d.interval + ')').join(' → ')}
+							</strong>
+						</p>
+					</div>
 					<div class="explanation">
 						{#each degrees as d (d.degree)}
 							<span>{t().common.degreeN(d.degree)} · {d.note} ({d.interval})</span>
 						{/each}
 					</div>
 					{#if info.other.length}<p>{t().scales.aliases} · {info.other.join(' · ')}</p>{/if}
-					<p>
-						{t().scales.pages} · {info.pages
-							.map((p) => (p === 340 ? '340' : p + '–' + (p + 1)))
-							.join(', ')}
-					</p>
 				</details>
 			{/if}
 		</div>
@@ -488,21 +492,6 @@
 		max-width: 1600px;
 	}
 
-	.hero {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-4);
-		margin-bottom: var(--space-3);
-	}
-
-	.controls {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-3) var(--space-6);
-	}
-
 	.control {
 		display: flex;
 		flex-wrap: wrap;
@@ -577,8 +566,6 @@
 	}
 
 	.strip,
-	.degrees,
-	.degrees li,
 	.explanation {
 		display: flex;
 		flex-wrap: wrap;
@@ -588,27 +575,6 @@
 	.strip {
 		justify-content: space-between;
 		margin-bottom: var(--space-4);
-	}
-	.degrees {
-		list-style: none;
-		padding: 0;
-		margin: 0;
-	}
-	.degrees li {
-		padding: var(--space-1) var(--space-2);
-		border-left: 1px solid var(--color-border-strong);
-		font-size: 15px;
-	}
-	.degrees li span {
-		color: var(--color-text-muted);
-		font: 13px var(--font-mono);
-	}
-	.degrees .root,
-	.degrees .root span {
-		color: var(--color-primary);
-	}
-	.degrees li.root {
-		border-color: var(--color-primary);
 	}
 	details {
 		font-size: 13px;
@@ -623,6 +589,17 @@
 	.explanation,
 	details p {
 		margin-top: var(--space-2);
+	}
+	.usage {
+		margin-top: var(--space-3);
+		padding-left: var(--space-3);
+		border-left: 2px solid var(--color-primary);
+		color: var(--color-text-secondary);
+		font-size: 14px;
+		line-height: 1.5;
+	}
+	.usage strong {
+		color: var(--color-text);
 	}
 	.explanation span {
 		padding: var(--space-1) var(--space-2);

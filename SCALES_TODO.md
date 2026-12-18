@@ -2,6 +2,12 @@
 
 [Fejlesztési terv](docs/SCALES_DEPLOYMENT_PLAN.md) · [155 oldalpár jegyzéke](docs/scale-audit.csv)
 
+## 2026-12-18 – skálák használata improvizációhoz
+
+- [x] A Skála részletei panelen az oldalszám helyére akkordok és transzponált dallampéldák kerültek. Az oldalpárok belső nyilvántartása megmaradt.
+- [x] A `src/lib/theory/scale/usage.ts` 32 skálánál a 26–29. oldal akkordkapcsolataiból indul ki. A modális rokonságot a katalógus hangkészlete alapján ellenőriztük. A kromatikánál a 340. oldal átmenőhangos ötlete szerepel. A többi 120 skála gyakorlóakkordjai a skála hangjaiból származnak. A rövid dallampéldák saját gyakorlási ötletek.
+- [x] A `usage.test.ts` mind a 153 típust ellenőrzi mind a 12 alaphanggal.
+
 ## 2026-12-18 – közös választó az Akkordok és Arpeggiók oldalon
 
 - [x] A `src/lib/ui/MusicPicker.svelte` kezeli a három oldal közös felületét, a kvintkört, a billentyűzetet és a mobilos visszalépést. A `ScaleFinder.svelte` és a `QualityFinder.svelte` adja át a megfelelő katalógust.
@@ -44,5 +50,5 @@ Próbák a helyi előnézetben
 
 - `src/lib/theory/scale/definitions.ts` a library.ts képleteinek és a Tonal skáláinak feloldása. A `scales.ts` a hangnevekhez és a hangnem kiválasztásához is ezt használja.
 - `src/lib/theory/scale/windows.ts` a teljes térképből válogat. A `src/routes/scales/+page.svelte` kapcsolja a fogólaphoz. A `src/lib/state/selection.ts` kezeli a sys=window, start, hand és label=finger paramétereket.
-- Kiindulás 221 teszt. Most 246 Vitest és 29 Playwright teszt sikeres, a lint, a build és a pnpm check is átment. A lefedettségi mátrix 153 × 12 hangnem × 12 hangolás × 2 bundszám.
+- Kiindulás 221 teszt. Most 248 Vitest és 30 Playwright teszt sikeres, a lint, a build és a pnpm check is átment. A lefedettségi mátrix 153 × 12 hangnem × 12 hangolás × 2 bundszám.
 - Újraellenőrzés: `pnpm lint`, `pnpm check`, `pnpm test`, `pnpm build`, `pnpm test:e2e`. A 4199-es meglévő Vite előnézet miatt a Playwright a friss builden ideiglenes konfigurációval futott, a webServer parancsa `pnpm preview --bypass-lock` volt a 4173-as porton. A projekt eredeti konfigurációja változatlan.

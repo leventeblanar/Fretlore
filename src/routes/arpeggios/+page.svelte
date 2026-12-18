@@ -38,17 +38,17 @@
 	import Card from '#lib/ui/Card.svelte';
 	import QualityFinder from '#lib/ui/QualityFinder.svelte';
 	import PositionPicker from '#lib/ui/PositionPicker.svelte';
+	import BoardToolbar from '#lib/ui/BoardToolbar.svelte';
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
-
-	const FRETS = 24;
+	import ToneStrip from '#lib/ui/ToneStrip.svelte';
 
 	let sel = $state<ArpeggioSelection>({ ...DEFAULT_ARPEGGIO_SELECTION });
 
 	const root = $derived(rootName(sel.rootPc, sel.quality));
 	const chord = $derived(buildChord(root, sel.quality));
-	const notes = $derived(chordOnBoard(chord, tuning.current, FRETS));
+	const notes = $derived(chordOnBoard(chord, tuning.current, sel.frets));
 	// Every pattern of every family for this chord (src/lib/theory/arpeggio).
-	const instrument = $derived({ ...GUITAR, tuning: tuning.current });
+	const instrument = $derived({ ...GUITAR, frets: sel.frets, tuning: tuning.current });
 	const result = $derived(generateArpeggios({ root, type: sel.quality, instrument }));
 	const names = $derived(stringNames(tuning.current));
 	const nameOf = (s: number) => names[s] ?? { note: '', number: 0, lowest: false, highest: false };
@@ -318,24 +318,19 @@
 
 <div class="page">
 	<Card variant="panel">
-		<div class="hero">
+		<BoardToolbar {labelOptions} bind:label={sel.label} bind:frets={sel.frets}>
 			<QualityFinder arpeggio bind:value={sel.quality} bind:pc={sel.rootPc} {nameFor} />
-			<div class="control">
-				<span aria-hidden="true">{t().common.labels}</span>
-				<SegmentedControl
-					label={t().common.labelsName}
-					options={labelOptions}
-					bind:value={sel.label}
-				/>
-			</div>
-		</div>
+		</BoardToolbar>
+		<h1 class="visually-hidden">{chord.symbol}</h1>
 		<div class="formula">
-			<h1>{chord.symbol}</h1>
-			<ol aria-label={t().common.chordTones}>
-				{#each chord.tones as tone (tone.label)}
-					<li>{tone.label}<small>{tone.name}</small></li>
-				{/each}
-			</ol>
+			<ToneStrip
+				label={t().common.chordTones}
+				tones={chord.tones.map((tone) => ({
+					note: tone.name,
+					interval: tone.label,
+					root: tone.role === 'root'
+				}))}
+			/>
 		</div>
 
 		<div class="pager">
@@ -373,7 +368,7 @@
 
 		<Fretboard
 			tuning={tuning.current}
-			frets={FRETS}
+			frets={sel.frets}
 			{notes}
 			label={sel.label}
 			{active}
@@ -556,48 +551,8 @@
 		max-width: 1600px;
 	}
 
-	.hero {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-4);
-		margin-bottom: var(--space-3);
-	}
-
-	.formula,
-	.formula ol {
-		display: flex;
-		align-items: baseline;
-		flex-wrap: wrap;
-		gap: var(--space-3);
-	}
 	.formula {
 		margin-bottom: var(--space-4);
-		font-family: var(--font-mono);
-		font-size: 14px;
-		color: var(--color-text-secondary);
-	}
-	.formula h1 {
-		font-size: 16px;
-		color: var(--color-primary);
-		overflow-wrap: anywhere;
-	}
-	.formula ol {
-		list-style: none;
-		padding: 0;
-		margin: 0;
-	}
-	.formula li {
-		display: inline-flex;
-		align-items: baseline;
-		gap: 4px;
-	}
-
-	.formula small {
-		font-family: var(--font-ui);
-		font-size: 12px;
-		color: var(--color-text-muted);
 	}
 
 	.control {

@@ -553,7 +553,10 @@ test('finds scales across languages, filters by chord and restores a shared exer
 		.click();
 	await expect(page.locator('circle.chord-tone')).not.toHaveCount(0);
 	await page.getByText('Scale details', { exact: true }).click();
-	await expect(page.getByText(/Book pages · 240–241/)).toBeVisible();
+	const usage = page.locator('details .usage');
+	await expect(usage).toContainText('G7 · G7(#11)');
+	await expect(usage).toContainText('Mode 4 of D melodic minor');
+	await expect(usage).toContainText('C# (#4) → D (5)');
 	await page.getByLabel('Exercise', { exact: true }).selectOption('fourths');
 	await expect(page).toHaveURL(/scale=mixolydian-sharp-4.*chord=7&exercise=fourths/);
 	await page.reload();
@@ -636,4 +639,23 @@ test('mobile scale browser drills in and back with one visible level', async ({ 
 	await panel.getByRole('button', { name: /Chromatic/ }).click();
 	await expect(page.locator('h1')).toContainText('C chromatic');
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
+test('scale guidance distinguishes improvisation tips from practice chords in Hungarian', async ({
+	page
+}) => {
+	await page.goto('/scales?key=D&scale=dorian');
+	await page
+		.getByRole('group', { name: 'Language' })
+		.getByRole('button', { name: 'Magyar' })
+		.click();
+	await page.getByText('Skála részletei', { exact: true }).click();
+	const tip = page.locator('details .usage');
+	await expect(tip).toContainText('Dm7');
+	await expect(tip).toContainText('Bluesban próbáld ki D7 fölött');
+	await expect(tip).toContainText('B (6) → A (5)');
+	await page.goto('/scales?key=A&scale=minor-blues');
+	await page.getByText('Skála részletei', { exact: true }).click();
+	await expect(tip).toContainText('Gyakorlóakkordok a skála hangjaiból');
+	await expect(tip).toContainText('Am7');
 });

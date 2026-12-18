@@ -250,7 +250,20 @@ const en = {
 		contains: 'Contains chord',
 		any: 'Any chord',
 		chordTones: 'Chord tones',
-		pages: 'Book pages',
+		usage: {
+			chart: 'Play over',
+			practice: 'Practice chords from the scale',
+			line: 'Try this over the first chord',
+			passing: 'Connect two scale or arpeggio notes with a chromatic passing tone.',
+			mode: (name: string, degree: number) => `Mode ${degree} of ${name}`,
+			dorian: (root: string) =>
+				`For a blues sound, try this over ${root}7 too. The minor third rubs against the chord’s major third.`,
+			lydian: (root: string) => `Over ${root}6, hold the raised fourth for a bright #11 sound.`,
+			mixolydian: (root: string) =>
+				`Over ${root}6, bring out the flat seventh for a darker dominant sound.`,
+			altered: 'Use the altered ninths and fifths on a dominant chord before it resolves.',
+			sharpFour: 'The raised fourth sounds like a #11 over the dominant seventh.'
+		},
 		names: {
 			...scaleNames('en'),
 			major: { label: 'Major (Ionian)', title: 'major' },
@@ -688,7 +701,21 @@ const hu: Messages = {
 		contains: 'Tartalmazza az akkordot',
 		any: 'Bármely akkord',
 		chordTones: 'Akkordhangok',
-		pages: 'Könyvoldalak',
+		usage: {
+			chart: 'Ezekre az akkordokra játszhatod',
+			practice: 'Gyakorlóakkordok a skála hangjaiból',
+			line: 'Próbáld ki az első akkord fölött',
+			passing: 'Köss össze két skála- vagy arpeggióhangot egy kromatikus átmenőhanggal.',
+			mode: (name, degree) => `Anyaskála és fok · ${name}, ${degree}. fok`,
+			dorian: (root) =>
+				`Bluesban próbáld ki ${root}7 fölött is. A skála kis terce feszültséget teremt az akkord nagy tercével.`,
+			lydian: (root) =>
+				`${root}6 fölött tartsd ki az emelt negyedik fokot. A #11 világosabbá teszi a hangzást.`,
+			mixolydian: (root) =>
+				`${root}6 fölött emeld ki a kis szeptimet a sötétebb, domináns hangzáshoz.`,
+			altered: 'A domináns akkord feloldása előtt emeld ki a módosított nónákat és kvinteket.',
+			sharpFour: 'Az emelt negyedik fok a domináns szeptimakkord fölött #11-ként szól.'
+		},
 		names: {
 			...scaleNames('hu'),
 			major: { label: 'Dúr (ión)', title: 'dúr' },

@@ -29,6 +29,7 @@ export function bassStrings(stringCount: number): number[] {
 }
 
 export interface ChordSelection {
+	frets: 22 | 24;
 	rootPc: number;
 	/** Quality id: 'maj', 'm7b5'. */
 	quality: string;
@@ -50,6 +51,7 @@ export interface ChordSelection {
 }
 
 export const DEFAULT_CHORD_SELECTION: Readonly<ChordSelection> = {
+	frets: 24,
 	rootPc: 0,
 	quality: 'maj',
 	added: [],
@@ -103,6 +105,7 @@ export function parseChordSelection(params: Pick<URLSearchParams, 'get'>): Chord
 	if (/^([x0-9]{1,2}-){5}[x0-9]{1,2}$/.test(v)) sel.voicing = v;
 
 	if (params.get('label') === 'name') sel.label = 'name';
+	if (params.get('frets') === '22') sel.frets = 22;
 	return sel;
 }
 
@@ -124,5 +127,6 @@ export function serializeChordSelection(sel: ChordSelection): URLSearchParams {
 	if (sel.inversion !== d.inversion) params.set('inv', sel.inversion);
 	if (sel.voicing) params.set('v', sel.voicing);
 	if (sel.label !== d.label) params.set('label', sel.label);
+	if (sel.frets !== d.frets) params.set('frets', String(sel.frets));
 	return params;
 }
