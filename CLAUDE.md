@@ -1,6 +1,6 @@
 # FretNoesis
 
-Static, backend-free SvelteKit app that shows scales, chords, arpeggios and chord progressions on a proportional guitar fretboard. The full design is in `FRETNOESIS_PLAN.md` (Hungarian).
+Static, backend-free SvelteKit app (the contact form posts to Web3Forms) that shows scales, chords, arpeggios and chord progressions on a proportional guitar fretboard. The full design is in `FRETNOESIS_PLAN.md` (Hungarian).
 
 ## Commands
 
@@ -18,7 +18,7 @@ CI (`.github/workflows/ci.yml`) runs lint, check, test, build and test:e2e on ev
 
 ## Layout
 
-- `src/routes/`: one `+page.svelte` each for `scales`, `chords`, `arpeggios` and `progressions`; `+layout.svelte` holds the sidebar, the header (with the tuning picker and the metronome) and the intro.
+- `src/routes/`: `+page.svelte` is the home page (what the app is, what it is for, where to send feedback; texts in `home` in `messages.ts`); `contact/+page.svelte` is the feedback form; one `+page.svelte` each for `scales`, `chords`, `arpeggios` and `progressions`; `+layout.svelte` holds the sidebar, the header (with the tuning picker and the metronome) and the intro.
 - `src/lib/theory/`: pure music theory (notes, scales, positions, CAGED, chords, voicings, diatonic chords, progressions, tuning) plus the arpeggio engine in `arpeggio/`; `arpeggios.ts` adapts engine patterns to fretboard positions.
 - `src/lib/catalog.ts`: what the pickers offer (scale groups, chord quality groups) and their option lists.
 - `src/lib/state/`: one `*-selection.ts` per page (URL parse/serialize, with tests), `metronome.ts` and `tuning.svelte.ts` (the shared tuning).
@@ -40,6 +40,7 @@ CI (`.github/workflows/ci.yml`) runs lint, check, test, build and test:e2e on ev
 - Progressions: the user drags diatonic degree chords into a lane (up to 32 items, stored in the URL as degrees, `.7` for seventh chords) and they are played as arpeggios.
 - Metronome: lives in the header (`src/lib/ui/Metronome.svelte`), tempo, meter accent and volume; space starts/stops it. Clicks are scheduled ahead on the Web Audio clock (`src/lib/audio/metronome.ts`); setting changes must reach a running metronome.
 - Intro: `src/lib/intro/Intro.svelte` writes the name on the fretboard once per browser session (`sessionStorage`: `fretnoesis-intro`). The inline script in `src/app.html` decides whether it plays (`html[data-intro]`, skipped with reduced motion); e2e tests mark it as seen in `beforeEach`. The logo (`src/lib/ui/LogoMark.svelte`) follows `docs/logo-reference.webp`.
+- Contact: the form in `src/routes/contact/+page.svelte` (email + message) posts JSON from the browser to Web3Forms (`https://api.web3forms.com/submit`), which mails it to the owner. Its access key (`ACCESS_KEY` in that file) is public by design. There is a `botcheck` honeypot; e2e mocks the request, so tests never send mail.
 - Sound: `src/lib/audio/guitar.ts` plays the FluidR3_GM nylon samples in `static/sounds/guitar/{midi}.mp3`, MIDI 28–88 (E1–E6, low enough for 8-string and dropped tunings; CC BY 3.0, credited in the sidebar and README).
 - UI text is bilingual, English by default: every string lives in `src/lib/i18n/messages.ts` (`en` and `hu`, same shape), and components read it through `t()` from `src/lib/i18n/locale.svelte.ts`. Pages are prerendered in English; the flag switch at the bottom of the sidebar stores the choice in `localStorage` (`fretnoesis-locale`), and the inline script in `src/app.html` hides the page until a stored non-English language is applied. `src/lib/theory` stays language-free (positions carry a `PositionName`, not a label). Code, comments and identifiers are English.
 - Work directly on `main` (no feature branches): every change is committed and pushed to `main` once the checks pass. Conventional Commits (`feat:`, `fix:`, `chore:` …).

@@ -12,7 +12,9 @@
 	import { afterNavigate } from '$app/navigation';
 	import AudioLines from '@lucide/svelte/icons/audio-lines';
 	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
+	import House from '@lucide/svelte/icons/house';
 	import ListOrdered from '@lucide/svelte/icons/list-ordered';
+	import MessageSquare from '@lucide/svelte/icons/message-square';
 	import Menu from '@lucide/svelte/icons/menu';
 	import Spline from '@lucide/svelte/icons/spline';
 	import X from '@lucide/svelte/icons/x';
@@ -27,10 +29,12 @@
 	let { children }: LayoutProps = $props();
 
 	const nav = $derived([
+		{ href: '/', label: t().nav.home, icon: House, soon: false },
 		{ href: '/scales', label: t().nav.scales, icon: AudioLines, soon: false },
 		{ href: '/chords', label: t().nav.chords, icon: LayoutGrid, soon: false },
 		{ href: '/arpeggios', label: t().nav.arpeggios, icon: Spline, soon: false },
-		{ href: '/progressions', label: t().nav.progressions, icon: ListOrdered, soon: false }
+		{ href: '/progressions', label: t().nav.progressions, icon: ListOrdered, soon: false },
+		{ href: '/contact', label: t().nav.contact, icon: MessageSquare, soon: false }
 	] as const);
 
 	onMount(restoreLocale);

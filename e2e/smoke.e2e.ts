@@ -5,10 +5,11 @@ test.beforeEach(async ({ page }) => {
 	await page.addInitScript(() => sessionStorage.setItem('fretnoesis-intro', 'seen'));
 });
 
-test('the home page redirects to the scales page', async ({ page }) => {
+test('the home page explains the app and links to the scales', async ({ page }) => {
 	await page.goto('/');
-	await expect(page).toHaveURL(/\/scales$/);
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+	await page.getByRole('link', { name: 'Start with scales' }).click();
+	await expect(page).toHaveURL(/\/scales$/);
 });
 
 test('the navigation reaches every section', async ({ page }) => {
@@ -658,4 +659,18 @@ test('scale guidance distinguishes improvisation tips from practice chords in Hu
 	await page.getByText('Skála részletei', { exact: true }).click();
 	await expect(tip).toContainText('Gyakorlóakkordok a skála hangjaiból');
 	await expect(tip).toContainText('Am7');
+});
+
+test('the contact form sends feedback', async ({ page }) => {
+	let sent: Record<string, string> = {};
+	await page.route('https://api.web3forms.com/submit', async (route) => {
+		sent = route.request().postDataJSON() as Record<string, string>;
+		await route.fulfill({ json: { success: true } });
+	});
+	await page.goto('/contact');
+	await page.getByLabel('Your email').fill('player@example.com');
+	await page.getByLabel('Message').fill('Great app!');
+	await page.getByRole('button', { name: 'Send' }).click();
+	await expect(page.getByRole('status')).toHaveText(/Thanks/);
+	expect(sent).toMatchObject({ email: 'player@example.com', message: 'Great app!' });
 });

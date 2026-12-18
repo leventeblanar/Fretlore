@@ -34,6 +34,8 @@ const EN_TUNINGS: Record<string, string> = {
 const en = {
 	nav: {
 		label: 'Main navigation',
+		home: 'Home',
+		contact: 'Contact',
 		group: 'Practice',
 		scales: 'Scales',
 		chords: 'Chords',
@@ -44,6 +46,26 @@ const en = {
 		closeMenu: 'Close menu',
 		samples: 'Sound samples',
 		language: 'Language'
+	},
+	home: {
+		title: 'Learn the fretboard, not just the shapes',
+		lead: 'FretNoesis shows scales, chords, arpeggios and chord progressions on a true-to-scale guitar neck, so you can see how they connect across the whole fretboard.',
+		purposeTitle: 'What is it for?',
+		purpose:
+			'It is a free practice tool for guitarists: pick a key and a scale or chord, see every note on the neck, hear it played, and practise it with the metronome. It works with 6, 7 and 8-string guitars and alternate tunings.',
+		feedbackTitle: 'Feedback',
+		feedback: 'Found a bug or missing something? Send feedback from the Contact page.',
+		start: 'Start with scales'
+	},
+	contact: {
+		title: 'Contact',
+		lead: 'Found a bug, have an idea, or just want to say hi? Write a few lines and I will get back to you.',
+		email: 'Your email',
+		message: 'Message',
+		send: 'Send',
+		sending: 'Sending…',
+		sent: 'Thanks! Your message has been sent.',
+		failed: 'Sorry, the message could not be sent. Please try again later.'
 	},
 	metronome: {
 		start: 'Start metronome (Space)',
@@ -489,6 +511,8 @@ const HU_FROM: Readonly<Record<number, string>> = {
 const hu: Messages = {
 	nav: {
 		label: 'Fő navigáció',
+		home: 'Kezdőlap',
+		contact: 'Kapcsolat',
 		group: 'Gyakorlás',
 		scales: 'Skálák',
 		chords: 'Akkordok',
@@ -499,6 +523,26 @@ const hu: Messages = {
 		closeMenu: 'Menü bezárása',
 		samples: 'Hangminták',
 		language: 'Nyelv'
+	},
+	home: {
+		title: 'Ismerd meg a fogólapot, ne csak a fogásokat',
+		lead: 'A FretNoesis valódi arányú gitárnyakon mutatja a skálákat, akkordokat, arpeggiókat és akkordmeneteket, így látod, hogyan kapcsolódnak össze a teljes fogólapon.',
+		purposeTitle: 'Mire való?',
+		purpose:
+			'Ingyenes gyakorlóeszköz gitárosoknak: válassz hangnemet és skálát vagy akkordot, nézd meg minden hangját a nyakon, hallgasd meg, és gyakorold metronómmal. 6, 7 és 8 húros gitárral és alternatív hangolásokkal is működik.',
+		feedbackTitle: 'Visszajelzés',
+		feedback: 'Hibát találtál, vagy hiányzik valami? A Kapcsolat oldalon küldhetsz visszajelzést.',
+		start: 'Kezdd a skálákkal'
+	},
+	contact: {
+		title: 'Kapcsolat',
+		lead: 'Hibát találtál, van egy ötleted, vagy csak köszönnél? Írj pár sort, és válaszolok.',
+		email: 'E-mail-címed',
+		message: 'Üzenet',
+		send: 'Küldés',
+		sending: 'Küldés…',
+		sent: 'Köszönöm! Az üzenetedet elküldtük.',
+		failed: 'Az üzenetet nem sikerült elküldeni. Próbáld újra később.'
 	},
 	metronome: {
 		start: 'Metronóm indítása (Szóköz)',
