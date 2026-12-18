@@ -28,13 +28,14 @@
 		type PracticePosition
 	} from '#lib/theory/scale/exercises.ts';
 	import Card from '#lib/ui/Card.svelte';
-	import KeyWheel from '#lib/ui/KeyWheel.svelte';
+	import { scaleInfo } from '#lib/scale-search.ts';
 	import PositionPicker from '#lib/ui/PositionPicker.svelte';
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
 	import Select from '#lib/ui/Select.svelte';
 
 	let sel = $state<Selection>({ ...DEFAULT_SELECTION });
 
+	const info = $derived(scaleInfo(sel.scale));
 	const scaleTitle = $derived(t().scales.names[sel.scale]?.title ?? sel.scale);
 	const tonic = $derived(tonicName(sel.tonicPc, sel.scale));
 	const degrees = $derived(scaleDegrees(tonic, sel.scale));
@@ -247,12 +248,14 @@
 
 <div class="page">
 	<Card variant="panel">
+		<h1 class="visually-hidden">{tonic} {scaleTitle}</h1>
 		<div class="hero">
-			<div>
-				<p class="eyebrow">{t().scales.eyebrow}</p>
-				<h1>{tonic} {scaleTitle}</h1>
-				<p class="formula">{degrees.map((d) => d.interval).join('  ')}</p>
-			</div>
+			<ScaleFinder
+				bind:value={sel.scale}
+				bind:quality={sel.quality}
+				bind:pc={sel.tonicPc}
+				{nameFor}
+			/>
 			<div class="controls">
 				<div class="control">
 					<span aria-hidden="true">{t().common.labels}</span>
@@ -273,6 +276,32 @@
 			</div>
 		</div>
 
+		<div class="strip">
+			<ol class="degrees" aria-label={t().common.scaleDegrees}>
+				{#each degrees as d (d.degree)}
+					<li class:root={d.degree === 1}>
+						<span class="visually-hidden">{t().common.degreeN(d.degree)}</span>
+						<strong>{d.note}</strong><span>{d.interval}</span>
+					</li>
+				{/each}
+			</ol>
+			{#if info}
+				<details>
+					<summary>{t().scales.picker.details}</summary>
+					<div class="explanation">
+						{#each degrees as d (d.degree)}
+							<span>{t().common.degreeN(d.degree)} · {d.note} ({d.interval})</span>
+						{/each}
+					</div>
+					{#if info.other.length}<p>{t().scales.aliases} · {info.other.join(' · ')}</p>{/if}
+					<p>
+						{t().scales.pages} · {info.pages
+							.map((p) => (p === 340 ? '340' : p + '–' + (p + 1)))
+							.join(', ')}
+					</p>
+				</details>
+			{/if}
+		</div>
 		<Fretboard
 			{chordPitches}
 			frets={sel.frets}
@@ -398,26 +427,6 @@
 			{/if}
 		</div>
 	</Card>
-	<div class="grid">
-		<Card title={t().common.key}>
-			<KeyWheel bind:value={sel.tonicPc} name={nameFor} />
-		</Card>
-
-		<Card title={t().common.scale}>
-			<div class="scale">
-				<ScaleFinder bind:value={sel.scale} bind:quality={sel.quality} {tonic} />
-				<ol class="degrees" aria-label={t().common.scaleDegrees}>
-					{#each degrees as d (d.degree)}
-						<li class:root={d.degree === 1}>
-							<span class="degree">{t().common.degreeN(d.degree)}</span>
-							<span class="note">{d.note}</span>
-							<span class="interval">{d.interval}</span>
-						</li>
-					{/each}
-				</ol>
-			</div>
-		</Card>
-	</div>
 </div>
 
 <style>
@@ -482,24 +491,10 @@
 	.hero {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: flex-end;
+		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-4);
-		margin-bottom: var(--space-5);
-	}
-
-	.eyebrow {
-		font-size: 12px;
-		font-weight: 500;
-		color: var(--color-text-muted);
-	}
-
-	.formula {
-		margin-top: var(--space-1);
-		font-family: var(--font-mono);
-		font-size: 14px;
-		color: var(--color-text-secondary);
-		white-space: pre-wrap;
+		margin-bottom: var(--space-3);
 	}
 
 	.controls {
@@ -581,69 +576,59 @@
 		border-top: 1px solid var(--color-border);
 	}
 
-	.grid {
-		display: grid;
-		grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr);
-		gap: var(--space-4);
+	.strip,
+	.degrees,
+	.degrees li,
+	.explanation {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
 	}
-
-	.scale {
-		display: grid;
-		gap: var(--space-4);
+	.strip {
+		justify-content: space-between;
+		margin-bottom: var(--space-4);
 	}
-
 	.degrees {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
-		gap: var(--space-3);
-		margin: 0;
-		padding: 0;
 		list-style: none;
+		padding: 0;
+		margin: 0;
 	}
-
 	.degrees li {
-		display: grid;
-		gap: 2px;
-		padding: var(--space-3);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		background: var(--color-surface-raised);
+		padding: var(--space-1) var(--space-2);
+		border-left: 1px solid var(--color-border-strong);
+		font-size: 15px;
 	}
-
-	.degree {
-		font-size: 12px;
-		font-weight: 500;
+	.degrees li span {
 		color: var(--color-text-muted);
+		font: 13px var(--font-mono);
 	}
-
-	.note {
-		font-size: 22px;
-		font-weight: 700;
-	}
-
-	.interval {
-		font-family: var(--font-mono);
-		font-size: 13px;
-		font-weight: 600;
-		color: var(--color-text-secondary);
-	}
-
-	.degrees li.root {
-		border-color: var(--color-primary);
-		background: var(--color-primary-soft);
-	}
-
-	.root .note,
-	.root .interval {
+	.degrees .root,
+	.degrees .root span {
 		color: var(--color-primary);
 	}
-
-	@media (max-width: 900px) {
-		.grid {
-			grid-template-columns: minmax(0, 1fr);
-		}
+	.degrees li.root {
+		border-color: var(--color-primary);
 	}
-
+	details {
+		font-size: 13px;
+		color: var(--color-text-muted);
+	}
+	summary {
+		cursor: pointer;
+	}
+	details[open] {
+		width: 100%;
+	}
+	.explanation,
+	details p {
+		margin-top: var(--space-2);
+	}
+	.explanation span {
+		padding: var(--space-1) var(--space-2);
+		background: var(--color-surface-raised);
+		border-radius: var(--radius-sm);
+	}
 	@media (hover: none) {
 		.legend .hint {
 			display: none;

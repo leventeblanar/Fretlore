@@ -1,3 +1,4 @@
+import { quickScales, scaleTree } from './scale-tree.ts';
 import { expect, it } from 'vitest';
 import { SCALES } from './catalog.ts';
 import { searchScales, scaleInfo } from './scale-search.ts';
@@ -43,4 +44,21 @@ it('keeps every chord tone and resolves the disputed spellings', () => {
 	expect(scaleInfo('locrian natural 2')?.formula).toBe('1 2 b3 4 b5 b6 b7');
 	expect(scaleInfo('locrian b4 bb7')?.formula).toBe('1 b2 b3 b4 b5 b6 bb7');
 	expect(scaleInfo('major b2 b3 b4')?.formula).toBe('1 b2 b3 b4 5 6 7');
+});
+
+it('places each scale in one bilingual branch and keeps quick links in the catalog', () => {
+	const ids = scaleTree.flatMap((g) => g.branches.flatMap((b) => [...b.scales]));
+	expect(ids.sort()).toEqual([...SCALES].sort());
+	for (const id of quickScales) expect(ids).toContain(id);
+	for (const {
+		scales: { picker }
+	} of Object.values(MESSAGES)) {
+		for (const group of scaleTree) {
+			expect(picker.families[group.id]).toBeTruthy();
+			for (const branch of group.branches) {
+				expect(picker.branches[branch.id]).toBeTruthy();
+				expect(branch.scales.length).toBeGreaterThan(0);
+			}
+		}
+	}
 });

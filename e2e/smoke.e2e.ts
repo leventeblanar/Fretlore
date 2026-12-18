@@ -62,7 +62,7 @@ test('picking a position greys out every note outside it', async ({ page }) => {
 
 test('the key and scale pickers update the title and the spelling', async ({ page }) => {
 	await page.goto('/scales');
-	await page.getByLabel('Scale type').selectOption('major');
+	await page.getByRole('button', { name: /^Key ·/ }).click();
 	await page
 		.getByRole('group', { name: 'Key (circle of fifths)' })
 		.getByText('Db', { exact: true })
@@ -415,7 +415,9 @@ test('blues window, fingering and location survive reload', async ({ page }) => 
 	await page.reload();
 	await expect(page.getByLabel('Where on the neck')).toHaveValue('6');
 	await expect(page.getByLabel('Suggested fingering')).toHaveValue('little-shift');
-	await page.getByLabel('Scale type').selectOption('major ninth pentatonic');
+	await page.getByRole('button', { name: /^Scale type ·/ }).click();
+	await page.getByRole('searchbox').fill('major ninth pentatonic');
+	await page.getByRole('searchbox').press('Enter');
 	await expect(page.locator('h1')).toHaveText('A major ninth pentatonic');
 	await page.getByText('2 notes/string', { exact: true }).click();
 	await expect(page.locator('g.note.out')).toHaveCount(0);
@@ -498,10 +500,13 @@ test('finds scales across languages, filters by chord and restores a shared exer
 }) => {
 	await page.setViewportSize({ width: 375, height: 812 });
 	await page.goto('/scales?key=G');
+	const trigger = page.getByRole('button', { name: /^Scale type ·/ });
+	await trigger.click();
 	const search = page.getByRole('searchbox', { name: 'Find a scale' });
 	await search.fill('magyar moll');
 	await search.press('Enter');
-	await expect(page.getByLabel('Scale type')).toHaveValue('melodic minor sharp 4 b6');
+	await expect(trigger).toContainText('Melodic minor #4 b6');
+	await trigger.click();
 	await search.fill('1 2 3 ♯4 5 6 ♭7');
 	await page.getByLabel('Contains chord').selectOption('7');
 	await page
@@ -509,17 +514,20 @@ test('finds scales across languages, filters by chord and restores a shared exer
 		.first()
 		.click();
 	await expect(page.locator('circle.chord-tone')).not.toHaveCount(0);
+	await page.getByText('Scale details', { exact: true }).click();
 	await expect(page.getByText(/Book pages · 240–241/)).toBeVisible();
 	await page.getByLabel('Exercise', { exact: true }).selectOption('fourths');
 	await expect(page).toHaveURL(/scale=mixolydian-sharp-4.*chord=7&exercise=fourths/);
 	await page.reload();
+	await trigger.click();
 	await expect(page.getByLabel('Contains chord')).toHaveValue('7');
 	await expect(page.getByLabel('Exercise', { exact: true })).toHaveValue('fourths');
 	await expect(page.locator('circle.marker')).toHaveCount(1);
 	await search.fill('no-such-result');
 	await expect(page.getByText('No scales match these filters.')).toBeVisible();
-	await page.getByRole('button', { name: 'Clear filters' }).click();
-	await expect(page.getByLabel('Scale type')).toHaveValue('mixolydian sharp 4');
+	await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
+	await page.keyboard.press('Escape');
+	await expect(trigger).toContainText('Mixolydian #4');
 	await expect(page.locator('circle.chord-tone')).toHaveCount(0);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
@@ -542,4 +550,52 @@ test('full position goes up then changes to the next position going down', async
 	await expect(page.locator('.practice .notes button[aria-current="step"]')).toHaveCount(1);
 	await page.getByRole('button', { name: 'Back to the start' }).click();
 	await expect(status).toContainText('Ascending · Position 1');
+});
+
+test('scale browser commits only a final choice, restores the branch and supports arrows', async ({
+	page
+}) => {
+	await page.goto('/scales?key=A&pos=1&exercise=octave');
+	const trigger = page.getByRole('button', { name: /^Scale type ·/ });
+	const panel = page.getByRole('dialog', { name: 'Scale type' });
+	const key = page.getByRole('button', { name: /^Key ·/ });
+	await expect
+		.poll(async () => (await key.boundingBox())?.y)
+		.toBe((await trigger.boundingBox())?.y);
+	await page.getByRole('button', { name: 'Play', exact: true }).click();
+	await trigger.click();
+	await panel.getByRole('button', { name: /Symmetric scales/ }).click();
+	await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+	await expect(page).toHaveURL(/pos=1&exercise=octave$/);
+	await page.keyboard.press('Escape');
+	await expect(panel).toBeHidden();
+	await expect(trigger).toBeFocused();
+	await trigger.click();
+	await panel.getByRole('button', { name: /Symmetric scales/ }).click();
+	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('Enter');
+	await expect(trigger).toContainText('Half–whole diminished');
+	await expect(page).toHaveURL(/scale=half-whole-diminished/);
+	await trigger.click();
+	await expect(panel.getByRole('button', { name: /8 notes/, pressed: true })).toBeVisible();
+	await page
+		.locator('header')
+		.first()
+		.click({ position: { x: 1, y: 1 } });
+	await expect(panel).toBeHidden();
+});
+test('mobile scale browser drills in and back with one visible level', async ({ page }) => {
+	await page.setViewportSize({ width: 375, height: 812 });
+	await page.goto('/scales');
+	await page.getByRole('button', { name: /^Scale type ·/ }).click();
+	const panel = page.getByRole('dialog', { name: 'Scale type' });
+	await panel.getByRole('button', { name: /Pentatonics/ }).click();
+	await expect(panel.getByRole('button', { name: /^Pentatonics/ })).not.toBeVisible();
+	await panel.getByRole('button', { name: /^Back/ }).click();
+	await panel.getByRole('button', { name: /Symmetric scales/ }).click();
+	await panel.getByRole('button', { name: /12 notes/ }).click();
+	await panel.getByRole('button', { name: /Chromatic/ }).click();
+	await expect(page.locator('h1')).toContainText('C chromatic');
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });

@@ -1,0 +1,4073 @@
+<!doctype html>
+<html lang="hu">
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>Fretlore · Skálaválasztó – kattintható terv</title>
+	<style>
+		* {
+			box-sizing: border-box;
+		}
+		:root {
+			color-scheme: dark;
+			--amber: #f4a437;
+			--edge: #39393c;
+			--muted: #b1afaa;
+		}
+		body {
+			margin: 0;
+			background: #141415;
+			color: #f4f2ee;
+			font:
+				15px/1.45 system-ui,
+				sans-serif;
+		}
+		main {
+			width: min(1120px, 96%);
+			margin: 5vh auto;
+		}
+		header,
+		footer,
+		.line,
+		.tools,
+		.strip,
+		button {
+			display: flex;
+			align-items: center;
+			gap: 12px;
+		}
+		header,
+		footer,
+		.tools {
+			justify-content: space-between;
+		}
+		header {
+			margin-bottom: 20px;
+			font-size: 20px;
+			font-weight: 650;
+		}
+		small,
+		footer,
+		summary {
+			font-size: 13px;
+			font-weight: 450;
+			color: var(--muted);
+		}
+		section,
+		.pop {
+			background: #1e1e20;
+			border: 1px solid var(--edge);
+			border-radius: 16px;
+			padding: 20px;
+		}
+		section {
+			position: relative;
+			background: linear-gradient(140deg, #262627, #19191a);
+		}
+		button,
+		input,
+		select {
+			cursor: pointer;
+			color: inherit;
+			font: inherit;
+			border: 1px solid #49494c;
+			background: #131314;
+			border-radius: 9px;
+			padding: 10px 12px;
+			min-height: 44px;
+			text-align: left;
+		}
+		button {
+			justify-content: space-between;
+		}
+		button:hover {
+			background: #323235;
+		}
+		:focus-visible {
+			outline: 2px solid var(--amber);
+		}
+		b,
+		button[aria-expanded='true'],
+		.current,
+		.root {
+			color: var(--amber);
+		}
+		#key,
+		#scale {
+			font-size: 18px;
+			font-weight: 600;
+		}
+		#key {
+			min-width: 80px;
+		}
+		#scale {
+			min-width: 270px;
+			max-width: 100%;
+		}
+		#key:after,
+		#scale:after {
+			content: '⌄';
+			color: var(--amber);
+		}
+		.line {
+			flex-wrap: wrap;
+		}
+		.line small {
+			margin-left: auto;
+		}
+		.strip {
+			margin: 14px 0;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.strip span {
+			padding: 3px 9px;
+			border-left: 1px solid #4d4d50;
+			font-weight: 600;
+		}
+		.strip em {
+			font: 13px monospace;
+			margin-left: 8px;
+			color: var(--muted);
+		}
+		.pop {
+			position: absolute;
+			left: 18px;
+			top: 76px;
+			box-shadow: 0 24px 70px #000b;
+			background: #222224;
+			z-index: 2;
+		}
+		#picker {
+			width: min(925px, calc(100% - 36px));
+			padding: 14px;
+		}
+		.tools {
+			flex-wrap: wrap;
+		}
+		input {
+			flex: 1;
+			min-width: 150px;
+			cursor: text;
+		}
+		#cols {
+			display: grid;
+			grid-template-columns: 1fr 1fr 1.4fr;
+			margin-top: 12px;
+			border-block: 1px solid var(--edge);
+		}
+		.col {
+			padding: 8px;
+			min-width: 0;
+		}
+		.col + .col {
+			border-left: 1px solid var(--edge);
+		}
+		h3 {
+			font-size: 11px;
+			text-transform: uppercase;
+			letter-spacing: 1.6px;
+			color: var(--muted);
+			margin: 6px 10px 10px;
+		}
+		.col button {
+			width: 100%;
+			border: 0;
+			background: none;
+			min-height: 39px;
+			padding: 8px 10px;
+			font-size: 14px;
+			gap: 6px;
+		}
+		.col button:hover {
+			background: #333335;
+		}
+		.col .selected {
+			background: #45301f;
+			color: var(--amber);
+		}
+		.col button small {
+			font-size: 12px;
+		}
+		.col:last-child button {
+			display: block;
+		}
+		.col:last-child small {
+			display: block;
+			font: 12px/1.6 monospace;
+		}
+		.list {
+			max-height: 340px;
+			overflow: auto;
+		}
+		footer {
+			padding: 12px 4px 0;
+			flex-wrap: wrap;
+		}
+		#keys {
+			width: 270px;
+			height: 270px;
+			border-radius: 50%;
+		}
+		#keys button {
+			width: 44px;
+			height: 44px;
+			position: absolute;
+			justify-content: center;
+			transform: translate(-50%, -50%);
+			border-radius: 50%;
+			padding: 0;
+		}
+		#keys b {
+			position: absolute;
+			inset: 43% 0;
+			text-align: center;
+			font-size: 24px;
+		}
+		#neck {
+			background: linear-gradient(90deg, #241a14, #39271b);
+			border-radius: 8px;
+			margin: 26px 0 15px;
+			overflow: auto;
+		}
+		svg {
+			display: block;
+			min-width: 720px;
+		}
+		details {
+			margin-top: 12px;
+			color: var(--muted);
+		}
+		summary {
+			cursor: pointer;
+		}
+		#back {
+			display: none;
+		}
+		[hidden] {
+			display: none !important;
+		}
+		@media (max-width: 740px) {
+			main {
+				margin: 14px auto;
+			}
+			section {
+				padding: 12px;
+			}
+			.line {
+				gap: 6px;
+			}
+			#scale {
+				min-width: 0;
+				flex: 1;
+				font-size: 15px;
+			}
+			.line small {
+				display: none;
+			}
+			#picker {
+				position: fixed;
+				inset: auto 0 0;
+				width: 100%;
+				max-height: 92dvh;
+				overflow: auto;
+				border-radius: 16px 16px 0 0;
+			}
+			#cols {
+				display: block;
+			}
+			.col {
+				display: none;
+			}
+			.col.active {
+				display: block;
+				border: 0;
+			}
+			#back {
+				display: block;
+				font-size: 13px;
+			}
+			.list {
+				max-height: 48dvh;
+			}
+		}
+	</style>
+	<main>
+		<header>
+			<span><b>♪</b> Fretlore</span><small>Skálák · Kattintható terv</small>
+		</header>
+		<section>
+			<div class="line">
+				<button id="key" aria-label="Alaphang"></button
+				><button id="scale" aria-label="Skála"></button><small>Hangközök　·　22 bund</small>
+			</div>
+			<div class="strip" id="strip"></div>
+			<div id="keys" class="pop" hidden></div>
+			<div id="picker" class="pop">
+				<div class="tools">
+					<input
+						type="search"
+						id="query"
+						aria-label="Keresés"
+						placeholder="Név, alias vagy képlet"
+					/><select id="chord" aria-label="Akkordszűrés"></select
+					><button id="close" aria-label="Bezárás">✕</button>
+				</div>
+				<div id="cols"></div>
+				<footer>
+					<button id="back">‹ Vissza</button><span id="trail"></span><span id="count"></span>
+				</footer>
+			</div>
+			<div id="neck"></div>
+			<details>
+				<summary>Skála részletei</summary>
+				<p id="details"></p>
+			</details>
+		</section>
+		<p>
+			<small
+				>A tervben az alaphang, a skála, a keresés és az akkordszűrő próbálható ki. A fogólap
+				tájékoztató vázlat.</small
+			>
+		</p>
+	</main>
+	<script>
+		const data = {
+			rows: [
+				[
+					'Alapskálák',
+					'Dúr és moll',
+					'Dúr (ión)',
+					'1 2 3 4 5 6 7',
+					[0, 2, 4, 5, 7, 9, 11],
+					[144],
+					['Major (Ionian)', 'ionian', 'ión'],
+					[
+						'C D E F G A B',
+						'Db Eb F Gb Ab Bb C',
+						'D E F# G A B C#',
+						'Eb F G Ab Bb C D',
+						'E F# G# A B C# D#',
+						'F G A Bb C D E',
+						'F# G# A# B C# D# E#',
+						'G A B C D E F#',
+						'Ab Bb C Db Eb F G',
+						'A B C# D E F# G#',
+						'Bb C D Eb F G A',
+						'B C# D# E F# G# A#'
+					]
+				],
+				[
+					'Alapskálák',
+					'Dúr és moll',
+					'Természetes moll (eol)',
+					'1 2 b3 4 5 b6 b7',
+					[0, 2, 3, 5, 7, 8, 10],
+					[272],
+					['Natural minor (Aeolian)', 'minor', 'natural minor'],
+					[
+						'C D Eb F G Ab Bb',
+						'C# D# E F# G# A B',
+						'D E F G A Bb C',
+						'D# E# F# G# A# B C#',
+						'E F# G A B C D',
+						'F G Ab Bb C Db Eb',
+						'F# G# A B C# D E',
+						'G A Bb C D Eb F',
+						'G# A# B C# D# E F#',
+						'A B C D E F G',
+						'Bb C Db Eb F Gb Ab',
+						'B C# D E F# G A'
+					]
+				],
+				[
+					'Alapskálák',
+					'Dúr és moll',
+					'Harmonikus moll',
+					'1 2 b3 4 5 b6 7',
+					[0, 2, 3, 5, 7, 8, 11],
+					[276],
+					['Harmonic minor'],
+					[
+						'C D Eb F G Ab B',
+						'C# D# E F# G# A B#',
+						'D E F G A Bb C#',
+						'Eb F Gb Ab Bb Cb D',
+						'E F# G A B C D#',
+						'F G Ab Bb C Db E',
+						'F# G# A B C# D E#',
+						'G A Bb C D Eb F#',
+						'G# A# B C# D# E F##',
+						'A B C D E F G#',
+						'Bb C Db Eb F Gb A',
+						'B C# D E F# G A#'
+					]
+				],
+				[
+					'Alapskálák',
+					'Dúr és moll',
+					'Melodikus moll',
+					'1 2 b3 4 5 6 7',
+					[0, 2, 3, 5, 7, 9, 11],
+					[314],
+					['Melodic minor'],
+					[
+						'C D Eb F G A B',
+						'C# D# E F# G# A# B#',
+						'D E F G A B C#',
+						'Eb F Gb Ab Bb C D',
+						'E F# G A B C# D#',
+						'F G Ab Bb C D E',
+						'F# G# A B C# D# E#',
+						'G A Bb C D E F#',
+						'Ab Bb Cb Db Eb F G',
+						'A B C D E F# G#',
+						'Bb C Db Eb F G A',
+						'B C# D E F# G# A#'
+					]
+				],
+				[
+					'Alapskálák',
+					'További móduszok',
+					'Dór',
+					'1 2 b3 4 5 6 b7',
+					[0, 2, 3, 5, 7, 9, 10],
+					[254],
+					['Dorian'],
+					[
+						'C D Eb F G A Bb',
+						'C# D# E F# G# A# B',
+						'D E F G A B C',
+						'Eb F Gb Ab Bb C Db',
+						'E F# G A B C# D',
+						'F G Ab Bb C D Eb',
+						'F# G# A B C# D# E',
+						'G A Bb C D E F',
+						'G# A# B C# D# E# F#',
+						'A B C D E F# G',
+						'Bb C Db Eb F G Ab',
+						'B C# D E F# G# A'
+					]
+				],
+				[
+					'Alapskálák',
+					'További móduszok',
+					'Fríg',
+					'1 b2 b3 4 5 b6 b7',
+					[0, 1, 3, 5, 7, 8, 10],
+					[278],
+					['Phrygian'],
+					[
+						'C Db Eb F G Ab Bb',
+						'C# D E F# G# A B',
+						'D Eb F G A Bb C',
+						'D# E F# G# A# B C#',
+						'E F G A B C D',
+						'F Gb Ab Bb C Db Eb',
+						'F# G A B C# D E',
+						'G Ab Bb C D Eb F',
+						'G# A B C# D# E F#',
+						'A Bb C D E F G',
+						'A# B C# D# E# F# G#',
+						'B C D E F# G A'
+					]
+				],
+				[
+					'Alapskálák',
+					'További móduszok',
+					'Líd',
+					'1 2 3 #4 5 6 7',
+					[0, 2, 4, 6, 7, 9, 11],
+					[180],
+					['Lydian'],
+					[
+						'C D E F# G A B',
+						'Db Eb F G Ab Bb C',
+						'D E F# G# A B C#',
+						'Eb F G A Bb C D',
+						'E F# G# A# B C# D#',
+						'F G A B C D E',
+						'Gb Ab Bb C Db Eb F',
+						'G A B C# D E F#',
+						'Ab Bb C D Eb F G',
+						'A B C# D# E F# G#',
+						'Bb C D E F G A',
+						'B C# D# E# F# G# A#'
+					]
+				],
+				[
+					'Alapskálák',
+					'További móduszok',
+					'Mixolíd',
+					'1 2 3 4 5 6 b7',
+					[0, 2, 4, 5, 7, 9, 10],
+					[208],
+					['Mixolydian'],
+					[
+						'C D E F G A Bb',
+						'C# D# E# F# G# A# B',
+						'D E F# G A B C',
+						'Eb F G Ab Bb C Db',
+						'E F# G# A B C# D',
+						'F G A Bb C D Eb',
+						'F# G# A# B C# D# E',
+						'G A B C D E F',
+						'Ab Bb C Db Eb F Gb',
+						'A B C# D E F# G',
+						'Bb C D Eb F G Ab',
+						'B C# D# E F# G# A'
+					]
+				],
+				[
+					'Alapskálák',
+					'További móduszok',
+					'Lokriszi',
+					'1 b2 b3 4 b5 b6 b7',
+					[0, 1, 3, 5, 6, 8, 10],
+					[288],
+					['Locrian'],
+					[
+						'C Db Eb F Gb Ab Bb',
+						'C# D E F# G A B',
+						'D Eb F G Ab Bb C',
+						'D# E F# G# A B C#',
+						'E F G A Bb C D',
+						'F Gb Ab Bb Cb Db Eb',
+						'F# G A B C D E',
+						'G Ab Bb C Db Eb F',
+						'G# A B C# D E F#',
+						'A Bb C D Eb F G',
+						'A# B C# D# E F# G#',
+						'B C D E F G A'
+					]
+				],
+				[
+					'Pentatonok',
+					'6/9 változatok',
+					'Dúr pentaton',
+					'1 2 3 5 6',
+					[0, 2, 4, 7, 9],
+					[50],
+					['Major pentatonic', 'major 6/9'],
+					[
+						'C D E G A',
+						'Db Eb F Ab Bb',
+						'D E F# A B',
+						'Eb F G Bb C',
+						'E F# G# B C#',
+						'F G A C D',
+						'F# G# A# C# D#',
+						'G A B D E',
+						'Ab Bb C Eb F',
+						'A B C# E F#',
+						'Bb C D F G',
+						'B C# D# F# G#'
+					]
+				],
+				[
+					'Pentatonok',
+					'7/11 és 7/♯11',
+					'Moll pentaton',
+					'1 b3 4 5 b7',
+					[0, 3, 5, 7, 10],
+					[30],
+					['Minor pentatonic', 'minor 7/11'],
+					[
+						'C Eb F G Bb',
+						'C# E F# G# B',
+						'D F G A C',
+						'D# F# G# A# C#',
+						'E G A B D',
+						'F Ab Bb C Eb',
+						'F# A B C# E',
+						'G Bb C D F',
+						'G# B C# D# F#',
+						'A C D E G',
+						'Bb Db Eb F Ab',
+						'B D E F# A'
+					]
+				],
+				[
+					'Pentatonok',
+					'Domináns 9 és sus',
+					'Domináns 9 pentaton',
+					'1 2 3 5 b7',
+					[0, 2, 4, 7, 10],
+					[68],
+					['Dominant ninth pentatonic', 'dominant 9', 'domináns 9'],
+					[
+						'C D E G Bb',
+						'C# D# E# G# B',
+						'D E F# A C',
+						'Eb F G Bb Db',
+						'E F# G# B D',
+						'F G A C Eb',
+						'F# G# A# C# E',
+						'G A B D F',
+						'Ab Bb C Eb Gb',
+						'A B C# E G',
+						'Bb C D F Ab',
+						'B C# D# F# A'
+					]
+				],
+				[
+					'Pentatonok',
+					'Moll és dúr 9',
+					'Dúr 9 pentaton',
+					'1 2 3 5 7',
+					[0, 2, 4, 7, 11],
+					[100],
+					['Major ninth pentatonic', 'Δ9', 'maj9'],
+					[
+						'C D E G B',
+						'Db Eb F Ab C',
+						'D E F# A C#',
+						'Eb F G Bb D',
+						'E F# G# B D#',
+						'F G A C E',
+						'Gb Ab Bb Db F',
+						'G A B D F#',
+						'Ab Bb C Eb G',
+						'A B C# E G#',
+						'Bb C D F A',
+						'B C# D# F# A#'
+					]
+				],
+				[
+					'Bővített hangkészletek',
+					'6 hang · blues és rokonai',
+					'Moll blues',
+					'1 b3 4 #4 5 b7',
+					[0, 3, 5, 6, 7, 10],
+					[136],
+					['Minor blues', 'minor 7/11 with chromatic #4', 'blues', '1 b3 4 b5 5 b7'],
+					[
+						'C Eb F F# G Bb',
+						'C# E F# F## G# B',
+						'D F G G# A C',
+						'Eb Gb Ab A Bb Db',
+						'E G A A# B D',
+						'F Ab Bb B C Eb',
+						'F# A B B# C# E',
+						'G Bb C C# D F',
+						'Ab Cb Db D Eb Gb',
+						'A C D D# E G',
+						'Bb Db Eb E F Ab',
+						'B D E E# F# A'
+					]
+				],
+				[
+					'Mixolíd és domináns',
+					'♭2 változatok',
+					'Fríg domináns',
+					'1 b2 3 4 5 b6 b7',
+					[0, 1, 4, 5, 7, 8, 10],
+					[218],
+					['Phrygian dominant', 'Mixolydian b2b6', 'mixolíd b2 b6'],
+					[
+						'C Db E F G Ab Bb',
+						'C# D E# F# G# A B',
+						'D Eb F# G A Bb C',
+						'D# E F## G# A# B C#',
+						'E F G# A B C D',
+						'F Gb A Bb C Db Eb',
+						'F# G A# B C# D E',
+						'G Ab B C D Eb F',
+						'G# A B# C# D# E F#',
+						'A Bb C# D E F G',
+						'Bb Cb D Eb F Gb Ab',
+						'B C D# E F# G A'
+					]
+				],
+				[
+					'Szimmetrikus',
+					'6 hang',
+					'Egészhangú',
+					'1 2 3 #4 #5 b7',
+					[0, 2, 4, 6, 8, 10],
+					[134],
+					['Whole tone'],
+					[
+						'C D E F# G# Bb',
+						'Db Eb F G A Cb',
+						'D E F# G# A# C',
+						'Eb F G A B Db',
+						'E F# G# A# B# D',
+						'F G A B C# Eb',
+						'Gb Ab Bb C D Fb',
+						'G A B C# D# F',
+						'Ab Bb C D E Gb',
+						'A B C# D# E# G',
+						'Bb C D E F# Ab',
+						'B C# D# E# F## A'
+					]
+				],
+				[
+					'Szimmetrikus',
+					'8 hang',
+					'Szűkített (fél–egész)',
+					'1 b2 #2 3 #4 5 6 b7',
+					[0, 1, 3, 4, 6, 7, 9, 10],
+					[336],
+					['Half–whole diminished'],
+					[
+						'C Db D# E F# G A Bb',
+						'Db Ebb E F G Ab Bb Cb',
+						'D Eb E# F# G# A B C',
+						'Eb Fb F# G A Bb C Db',
+						'E F F## G# A# B C# D',
+						'F Gb G# A B C D Eb',
+						'F# G G## A# B# C# D# E',
+						'G Ab A# B C# D E F',
+						'Ab Bbb B C D Eb F Gb',
+						'A Bb B# C# D# E F# G',
+						'Bb Cb C# D E F G Ab',
+						'B C C## D# E# F# G# A'
+					]
+				],
+				[
+					'Szimmetrikus',
+					'8 hang',
+					'Szűkített (egész–fél)',
+					'1 2 b3 4 b5 #5 6 7',
+					[0, 2, 3, 5, 6, 8, 9, 11],
+					[338],
+					['Whole–half diminished', 'diminished'],
+					[
+						'C D Eb F Gb G# A B',
+						'C# D# E F# G G## A# B#',
+						'D E F G Ab A# B C#',
+						'Eb F Gb Ab Bbb B C D',
+						'E F# G A Bb B# C# D#',
+						'F G Ab Bb Cb C# D E',
+						'F# G# A B C C## D# E#',
+						'G A Bb C Db D# E F#',
+						'Ab Bb Cb Db Ebb E F G',
+						'A B C D Eb E# F# G#',
+						'Bb C Db Eb Fb F# G A',
+						'B C# D E F F## G# A#'
+					]
+				],
+				[
+					'Szimmetrikus',
+					'12 hang',
+					'Kromatikus',
+					'1 b2 2 b3 3 4 b5 5 b6 6 b7 7',
+					[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+					[340],
+					['Chromatic'],
+					[
+						'C Db D Eb E F Gb G Ab A Bb B',
+						'C# D D# E E# F# G G# A A# B B#',
+						'D Eb E F F# G Ab A Bb B C C#',
+						'Eb Fb F Gb G Ab Bbb Bb Cb C Db D',
+						'E F F# G G# A Bb B C C# D D#',
+						'F Gb G Ab A Bb Cb C Db D Eb E',
+						'F# G G# A A# B C C# D D# E E#',
+						'G Ab A Bb B C Db D Eb E F F#',
+						'G# A A# B B# C# D D# E E# F# F##',
+						'A Bb B C C# D Eb E F F# G G#',
+						'Bb Cb C Db D Eb Fb F Gb G Ab A',
+						'B C C# D D# E F F# G G# A A#'
+					]
+				],
+				[
+					'Pentatonok',
+					'7/11 és 7/♯11',
+					'Moll 7/11 b5 pentaton',
+					'1 b3 4 b5 b7',
+					[0, 3, 5, 6, 10],
+					[32],
+					['Minor 7/11 b5 pentatonic', 'minor 7/11b5', 'locrian pentatonic'],
+					[
+						'C Eb F Gb Bb',
+						'C# E F# G B',
+						'D F G Ab C',
+						'D# F# G# A C#',
+						'E G A Bb D',
+						'F Ab Bb Cb Eb',
+						'F# A B C E',
+						'G Bb C Db F',
+						'G# B C# D F#',
+						'A C D Eb G',
+						'A# C# D# E G#',
+						'B D E F A'
+					]
+				],
+				[
+					'Pentatonok',
+					'7/11 és 7/♯11',
+					'Moll 7/#11 pentaton',
+					'1 b3 #4 5 b7',
+					[0, 3, 6, 7, 10],
+					[34],
+					['Minor 7/#11 pentatonic', 'minor 7/#11'],
+					[
+						'C Eb F# G Bb',
+						'C# E F## G# B',
+						'D F G# A C',
+						'Eb Gb A Bb Db',
+						'E G A# B D',
+						'F Ab B C Eb',
+						'F# A B# C# E',
+						'G Bb C# D F',
+						'Ab Cb D Eb Gb',
+						'A C D# E G',
+						'Bb Db E F Ab',
+						'B D E# F# A'
+					]
+				],
+				[
+					'Pentatonok',
+					'7/11 és 7/♯11',
+					'Moll ♮7/11 pentaton',
+					'1 b3 4 5 7',
+					[0, 3, 5, 7, 11],
+					[36],
+					['Minor natural 7/11 pentatonic', 'minor natural 7/11', 'minor #7m pentatonic'],
+					[
+						'C Eb F G B',
+						'C# E F# G# B#',
+						'D F G A C#',
+						'Eb Gb Ab Bb D',
+						'E G A B D#',
+						'F Ab Bb C E',
+						'F# A B C# E#',
+						'G Bb C D F#',
+						'Ab Cb Db Eb G',
+						'A C D E G#',
+						'Bb Db Eb F A',
+						'B D E F# A#'
+					]
+				],
+				[
+					'Pentatonok',
+					'7/11 és 7/♯11',
+					'Moll ♮7/#11 pentaton',
+					'1 b3 #4 5 7',
+					[0, 3, 6, 7, 11],
+					[38],
+					['Minor natural 7/#11 pentatonic', 'minor natural 7/#11'],
+					[
+						'C Eb F# G B',
+						'Db Fb G Ab C',
+						'D F G# A C#',
+						'Eb Gb A Bb D',
+						'E G A# B D#',
+						'F Ab B C E',
+						'F# A B# C# E#',
+						'G Bb C# D F#',
+						'Ab Cb D Eb G',
+						'A C D# E G#',
+						'Bb Db E F A',
+						'B D E# F# A#'
+					]
+				],
+				[
+					'Pentatonok',
+					'7/11 és 7/♯11',
+					'7/11 pentaton',
+					'1 3 4 5 b7',
+					[0, 4, 5, 7, 10],
+					[40],
+					['7/11 pentatonic', '7/11', 'mixolydian pentatonic'],
+					[
+						'C E F G Bb',
+						'C# E# F# G# B',
+						'D F# G A C',
+						'Eb G Ab Bb Db',
+						'E G# A B D',
+						'F A Bb C Eb',
+						'F# A# B C# E',
+						'G B C D F',
+						'Ab C Db Eb Gb',
+						'A C# D E G',
+						'Bb D Eb F Ab',
+						'B D# E F# A'
+					]
+				],
+				[
+					'Pentatonok',
+					'7/11 és 7/♯11',
+					'7/#11 pentaton',
+					'1 3 #4 5 b7',
+					[0, 4, 6, 7, 10],
+					[42],
+					['7/#11 pentatonic', '7/#11', 'lydian dominant pentatonic'],
+					[
+						'C E F# G Bb',
+						'Db F G Ab Cb',
+						'D F# G# A C',
+						'Eb G A Bb Db',
+						'E G# A# B D',
+						'F A B C Eb',
+						'F# A# B# C# E',
+						'G B C# D F',
+						'Ab C D Eb Gb',
+						'A C# D# E G',
+						'Bb D E F Ab',
+						'B D# E# F# A'
+					]
+				],
+				[
+					'Pentatonok',
+					'7/11 és 7/♯11',
+					'7/11 b5 pentaton',
+					'1 3 4 b5 b7',
+					[0, 4, 5, 6, 10],
+					[44],
+					['7/11 b5 pentatonic', '7/11 b5', 'neapolitan major pentatonic'],
+					[
+						'C E F Gb Bb',
+						'C# E# F# G B',
+						'D F# G Ab C',
+						'D# F## G# A C#',
+						'E G# A Bb D',
+						'F A Bb Cb Eb',
+						'F# A# B C E',
+						'G B C Db F',
+						'G# B# C# D F#',
+						'A C# D Eb G',
+						'Bb D Eb Fb Ab',
+						'B D# E F A'
+					]
+				],
+				[
+					'Pentatonok',
+					'7/11 és 7/♯11',
+					'Δ7/11 pentaton',
+					'1 3 4 5 7',
+					[0, 4, 5, 7, 11],
+					[46],
+					['Δ7/11 pentatonic', 'Δ7/11', 'ionian pentatonic'],
+					[
+						'C E F G B',
+						'Db F Gb Ab C',
+						'D F# G A C#',
+						'Eb G Ab Bb D',
+						'E G# A B D#',
+						'F A Bb C E',
+						'F# A# B C# E#',
+						'G B C D F#',
+						'Ab C Db Eb G',
+						'A C# D E G#',
+						'Bb D Eb F A',
+						'B D# E F# A#'
+					]
+				],
+				[
+					'Pentatonok',
+					'7/11 és 7/♯11',
+					'Δ7/#11 pentaton',
+					'1 3 #4 5 7',
+					[0, 4, 6, 7, 11],
+					[48],
+					['Δ7/#11 pentatonic', 'Δ7/#11', 'lydian pentatonic'],
+					[
+						'C E F# G B',
+						'Db F G Ab C',
+						'D F# G# A C#',
+						'Eb G A Bb D',
+						'E G# A# B D#',
+						'F A B C E',
+						'Gb Bb C Db F',
+						'G B C# D F#',
+						'Ab C D Eb G',
+						'A C# D# E G#',
+						'Bb D E F A',
+						'B D# E# F# A#'
+					]
+				],
+				[
+					'Pentatonok',
+					'6/9 változatok',
+					'Dúr 6/b9 pentaton',
+					'1 b2 3 5 6',
+					[0, 1, 4, 7, 9],
+					[52],
+					['Major 6/b9 pentatonic', 'major 6/b9', 'scriabin'],
+					[
+						'C Db E G A',
+						'C# D E# G# A#',
+						'D Eb F# A B',
+						'Eb Fb G Bb C',
+						'E F G# B C#',
+						'F Gb A C D',
+						'F# G A# C# D#',
+						'G Ab B D E',
+						'G# A B# D# E#',
+						'A Bb C# E F#',
+						'Bb Cb D F G',
+						'B C D# F# G#'
+					]
+				],
+				[
+					'Pentatonok',
+					'6/9 változatok',
+					'Dúr b6/9 pentaton',
+					'1 2 3 5 b6',
+					[0, 2, 4, 7, 8],
+					[54],
+					['Major b6/9 pentatonic', 'major b6/9', 'flat six pentatonic'],
+					[
+						'C D E G Ab',
+						'C# D# E# G# A',
+						'D E F# A Bb',
+						'Eb F G Bb Cb',
+						'E F# G# B C',
+						'F G A C Db',
+						'F# G# A# C# D',
+						'G A B D Eb',
+						'G# A# B# D# E',
+						'A B C# E F',
+						'Bb C D F Gb',
+						'B C# D# F# G'
+					]
+				],
+				[
+					'Pentatonok',
+					'6/9 változatok',
+					'Dúr b6/b9 pentaton',
+					'1 b2 3 5 b6',
+					[0, 1, 4, 7, 8],
+					[56],
+					['Major b6/b9 pentatonic', 'major b6/b9'],
+					[
+						'C Db E G Ab',
+						'C# D E# G# A',
+						'D Eb F# A Bb',
+						'D# E F## A# B',
+						'E F G# B C',
+						'F Gb A C Db',
+						'F# G A# C# D',
+						'G Ab B D Eb',
+						'G# A B# D# E',
+						'A Bb C# E F',
+						'Bb Cb D F Gb',
+						'B C D# F# G'
+					]
+				],
+				[
+					'Pentatonok',
+					'6/9 változatok',
+					'Moll 6/9 pentaton',
+					'1 2 b3 5 6',
+					[0, 2, 3, 7, 9],
+					[58],
+					['Minor 6/9 pentatonic', 'minor 6/9', 'flat three pentatonic'],
+					[
+						'C D Eb G A',
+						'C# D# E G# A#',
+						'D E F A B',
+						'Eb F Gb Bb C',
+						'E F# G B C#',
+						'F G Ab C D',
+						'F# G# A C# D#',
+						'G A Bb D E',
+						'G# A# B D# E#',
+						'A B C E F#',
+						'Bb C Db F G',
+						'B C# D F# G#'
+					]
+				],
+				[
+					'Pentatonok',
+					'6/9 változatok',
+					'Moll 6/b9 pentaton',
+					'1 b2 b3 5 6',
+					[0, 1, 3, 7, 9],
+					[60],
+					['Minor 6/b9 pentatonic', 'minor 6/b9'],
+					[
+						'C Db Eb G A',
+						'C# D E G# A#',
+						'D Eb F A B',
+						'D# E F# A# B#',
+						'E F G B C#',
+						'F Gb Ab C D',
+						'F# G A C# D#',
+						'G Ab Bb D E',
+						'G# A B D# E#',
+						'A Bb C E F#',
+						'Bb Cb Db F G',
+						'B C D F# G#'
+					]
+				],
+				[
+					'Pentatonok',
+					'6/9 változatok',
+					'Moll b6/9 pentaton',
+					'1 2 b3 5 b6',
+					[0, 2, 3, 7, 8],
+					[62],
+					['Minor b6/9 pentatonic', 'minor b6/9', 'hirajoshi'],
+					[
+						'C D Eb G Ab',
+						'C# D# E G# A',
+						'D E F A Bb',
+						'D# E# F# A# B',
+						'E F# G B C',
+						'F G Ab C Db',
+						'F# G# A C# D',
+						'G A Bb D Eb',
+						'G# A# B D# E',
+						'A B C E F',
+						'Bb C Db F Gb',
+						'B C# D F# G'
+					]
+				],
+				[
+					'Pentatonok',
+					'6/9 változatok',
+					'Moll b6/b9 pentaton',
+					'1 b2 b3 5 b6',
+					[0, 1, 3, 7, 8],
+					[64],
+					['Minor b6/b9 pentatonic', 'minor b6/b9', 'pelog'],
+					[
+						'C Db Eb G Ab',
+						'C# D E G# A',
+						'D Eb F A Bb',
+						'D# E F# A# B',
+						'E F G B C',
+						'F Gb Ab C Db',
+						'F# G A C# D',
+						'G Ab Bb D Eb',
+						'G# A B D# E',
+						'A Bb C E F',
+						'A# B C# E# F#',
+						'B C D F# G'
+					]
+				],
+				[
+					'Pentatonok',
+					'6/9 változatok',
+					'6/9 sus. 4 pentaton',
+					'1 2 4 5 6',
+					[0, 2, 5, 7, 9],
+					[66],
+					['6/9 sus. 4 pentatonic', '6/9 sus. 4', 'ritusen'],
+					[
+						'C D F G A',
+						'C# D# F# G# A#',
+						'D E G A B',
+						'Eb F Ab Bb C',
+						'E F# A B C#',
+						'F G Bb C D',
+						'F# G# B C# D#',
+						'G A C D E',
+						'Ab Bb Db Eb F',
+						'A B D E F#',
+						'Bb C Eb F G',
+						'B C# E F# G#'
+					]
+				],
+				[
+					'Pentatonok',
+					'Domináns 9 és sus',
+					'9 sus. 4 pentaton',
+					'1 2 4 5 b7',
+					[0, 2, 5, 7, 10],
+					[70],
+					['9 sus. 4 pentatonic', '9 sus. 4', 'egyptian'],
+					[
+						'C D F G Bb',
+						'C# D# F# G# B',
+						'D E G A C',
+						'Eb F Ab Bb Db',
+						'E F# A B D',
+						'F G Bb C Eb',
+						'F# G# B C# E',
+						'G A C D F',
+						'G# A# C# D# F#',
+						'A B D E G',
+						'Bb C Eb F Ab',
+						'B C# E F# A'
+					]
+				],
+				[
+					'Pentatonok',
+					'Domináns 9 és sus',
+					'9 b5 pentaton',
+					'1 2 3 b5 b7',
+					[0, 2, 4, 6, 10],
+					[72],
+					['9 b5 pentatonic', '9b5'],
+					[
+						'C D E Gb Bb',
+						'C# D# E# G B',
+						'D E F# Ab C',
+						'Eb F G Bbb Db',
+						'E F# G# Bb D',
+						'F G A Cb Eb',
+						'F# G# A# C E',
+						'G A B Db F',
+						'G# A# B# D F#',
+						'A B C# Eb G',
+						'Bb C D Fb Ab',
+						'B C# D# F A'
+					]
+				],
+				[
+					'Pentatonok',
+					'Domináns 9 és sus',
+					'7 b5 b9 pentaton',
+					'1 b2 3 b5 b7',
+					[0, 1, 4, 6, 10],
+					[74],
+					['7 b5 b9 pentatonic', '7b5b9'],
+					[
+						'C Db E Gb Bb',
+						'C# D E# G B',
+						'D Eb F# Ab C',
+						'D# E F## A C#',
+						'E F G# Bb D',
+						'F Gb A Cb Eb',
+						'F# G A# C E',
+						'G Ab B Db F',
+						'G# A B# D F#',
+						'A Bb C# Eb G',
+						'A# B C## E G#',
+						'B C D# F A'
+					]
+				],
+				[
+					'Pentatonok',
+					'Domináns 9 és sus',
+					'7 b5 b9 sus. 4 pentaton',
+					'1 b2 4 b5 b7',
+					[0, 1, 5, 6, 10],
+					[76],
+					['7 b5 b9 sus. 4 pentatonic', '7b5b9 sus. 4', 'iwato'],
+					[
+						'C Db F Gb Bb',
+						'C# D F# G B',
+						'D Eb G Ab C',
+						'D# E G# A C#',
+						'E F A Bb D',
+						'F Gb Bb Cb Eb',
+						'F# G B C E',
+						'G Ab C Db F',
+						'G# A C# D F#',
+						'A Bb D Eb G',
+						'A# B D# E G#',
+						'B C E F A'
+					]
+				],
+				[
+					'Pentatonok',
+					'Domináns 9 és sus',
+					'7 b5 #9 pentaton',
+					'1 #2 3 b5 b7',
+					[0, 3, 4, 6, 10],
+					[78],
+					['7 b5 #9 pentatonic', '7b5#9', 'super locrian pentatonic'],
+					[
+						'C D# E Gb Bb',
+						'C# D## E# G B',
+						'D E# F# Ab C',
+						'Eb F# G Bbb Db',
+						'E F## G# Bb D',
+						'F G# A Cb Eb',
+						'F# G## A# C E',
+						'G A# B Db F',
+						'Ab B C Ebb Gb',
+						'A B# C# Eb G',
+						'Bb C# D Fb Ab',
+						'B C## D# F A'
+					]
+				],
+				[
+					'Pentatonok',
+					'Domináns 9 és sus',
+					'9 #5 pentaton',
+					'1 2 3 #5 b7',
+					[0, 2, 4, 8, 10],
+					[80],
+					['9 #5 pentatonic', '9#5'],
+					[
+						'C D E G# Bb',
+						'Db Eb F A Cb',
+						'D E F# A# C',
+						'Eb F G B Db',
+						'E F# G# B# D',
+						'F G A C# Eb',
+						'Gb Ab Bb D Fb',
+						'G A B D# F',
+						'Ab Bb C E Gb',
+						'A B C# E# G',
+						'Bb C D F# Ab',
+						'B C# D# F## A'
+					]
+				],
+				[
+					'Pentatonok',
+					'Domináns 9 és sus',
+					'7 #5 b9 pentaton',
+					'1 b2 3 #5 b7',
+					[0, 1, 4, 8, 10],
+					[82],
+					['7 #5 b9 pentatonic', '7#5b9'],
+					[
+						'C Db E G# Bb',
+						'C# D E# G## B',
+						'D Eb F# A# C',
+						'Eb Fb G B Db',
+						'E F G# B# D',
+						'F Gb A C# Eb',
+						'F# G A# C## E',
+						'G Ab B D# F',
+						'Ab Bbb C E Gb',
+						'A Bb C# E# G',
+						'Bb Cb D F# Ab',
+						'B C D# F## A'
+					]
+				],
+				[
+					'Pentatonok',
+					'Domináns 9 és sus',
+					'7 #5 #9 pentaton',
+					'1 #2 3 #5 b7',
+					[0, 3, 4, 8, 10],
+					[84],
+					['7 #5 #9 pentatonic', '7#5#9'],
+					[
+						'C D# E G# Bb',
+						'Db E F A Cb',
+						'D E# F# A# C',
+						'Eb F# G B Db',
+						'E F## G# B# D',
+						'F G# A C# Eb',
+						'Gb A Bb D Fb',
+						'G A# B D# F',
+						'Ab B C E Gb',
+						'A B# C# E# G',
+						'Bb C# D F# Ab',
+						'B C## D# F## A'
+					]
+				],
+				[
+					'Pentatonok',
+					'Domináns 9 és sus',
+					'7 b9 pentaton',
+					'1 b2 3 5 b7',
+					[0, 1, 4, 7, 10],
+					[86],
+					['7 b9 pentatonic', '7b9'],
+					[
+						'C Db E G Bb',
+						'C# D E# G# B',
+						'D Eb F# A C',
+						'Eb Fb G Bb Db',
+						'E F G# B D',
+						'F Gb A C Eb',
+						'F# G A# C# E',
+						'G Ab B D F',
+						'G# A B# D# F#',
+						'A Bb C# E G',
+						'Bb Cb D F Ab',
+						'B C D# F# A'
+					]
+				],
+				[
+					'Pentatonok',
+					'Domináns 9 és sus',
+					'7 #9 pentaton',
+					'1 #2 3 5 b7',
+					[0, 3, 4, 7, 10],
+					[88],
+					['7 #9 pentatonic', '7#9'],
+					[
+						'C D# E G Bb',
+						'Db E F Ab Cb',
+						'D E# F# A C',
+						'Eb F# G Bb Db',
+						'E F## G# B D',
+						'F G# A C Eb',
+						'Gb A Bb Db Fb',
+						'G A# B D F',
+						'Ab B C Eb Gb',
+						'A B# C# E G',
+						'Bb C# D F Ab',
+						'B C## D# F# A'
+					]
+				],
+				[
+					'Pentatonok',
+					'Domináns 9 és sus',
+					'7 b9 sus. 4 pentaton',
+					'1 b2 4 5 b7',
+					[0, 1, 5, 7, 10],
+					[90],
+					['7 b9 sus. 4 pentatonic', '7b9 sus. 4', 'in-sen'],
+					[
+						'C Db F G Bb',
+						'C# D F# G# B',
+						'D Eb G A C',
+						'D# E G# A# C#',
+						'E F A B D',
+						'F Gb Bb C Eb',
+						'F# G B C# E',
+						'G Ab C D F',
+						'G# A C# D# F#',
+						'A Bb D E G',
+						'A# B D# E# G#',
+						'B C E F# A'
+					]
+				],
+				[
+					'Pentatonok',
+					'Moll és dúr 9',
+					'm9 pentaton',
+					'1 2 b3 5 b7',
+					[0, 2, 3, 7, 10],
+					[92],
+					['m9 pentatonic', 'm9'],
+					[
+						'C D Eb G Bb',
+						'C# D# E G# B',
+						'D E F A C',
+						'Eb F Gb Bb Db',
+						'E F# G B D',
+						'F G Ab C Eb',
+						'F# G# A C# E',
+						'G A Bb D F',
+						'G# A# B D# F#',
+						'A B C E G',
+						'Bb C Db F Ab',
+						'B C# D F# A'
+					]
+				],
+				[
+					'Pentatonok',
+					'Moll és dúr 9',
+					'm9 b5 pentaton',
+					'1 2 b3 b5 b7',
+					[0, 2, 3, 6, 10],
+					[94],
+					['m9 b5 pentatonic', 'm9b5'],
+					[
+						'C D Eb Gb Bb',
+						'C# D# E G B',
+						'D E F Ab C',
+						'D# E# F# A C#',
+						'E F# G Bb D',
+						'F G Ab Cb Eb',
+						'F# G# A C E',
+						'G A Bb Db F',
+						'G# A# B D F#',
+						'A B C Eb G',
+						'A# B# C# E G#',
+						'B C# D F A'
+					]
+				],
+				[
+					'Pentatonok',
+					'Moll és dúr 9',
+					'm9 ♮7 pentaton',
+					'1 2 b3 5 7',
+					[0, 2, 3, 7, 11],
+					[96],
+					['m9 natural 7 pentatonic', 'm9 natural 7'],
+					[
+						'C D Eb G B',
+						'C# D# E G# B#',
+						'D E F A C#',
+						'Eb F Gb Bb D',
+						'E F# G B D#',
+						'F G Ab C E',
+						'F# G# A C# E#',
+						'G A Bb D F#',
+						'Ab Bb Cb Eb G',
+						'A B C E G#',
+						'Bb C Db F A',
+						'B C# D F# A#'
+					]
+				],
+				[
+					'Pentatonok',
+					'Moll és dúr 9',
+					'm9 ♮7 b5 pentaton',
+					'1 2 b3 b5 7',
+					[0, 2, 3, 6, 11],
+					[98],
+					['m9 natural 7 b5 pentatonic', 'm9 natural 7 b5'],
+					[
+						'C D Eb Gb B',
+						'C# D# E G B#',
+						'D E F Ab C#',
+						'Eb F Gb Bbb D',
+						'E F# G Bb D#',
+						'F G Ab Cb E',
+						'F# G# A C E#',
+						'G A Bb Db F#',
+						'G# A# B D F##',
+						'A B C Eb G#',
+						'Bb C Db Fb A',
+						'B C# D F A#'
+					]
+				],
+				[
+					'Pentatonok',
+					'Moll és dúr 9',
+					'Δ9 b5 pentaton',
+					'1 2 3 b5 7',
+					[0, 2, 4, 6, 11],
+					[102],
+					['Δ9 b5 pentatonic', 'Δ9b5'],
+					[
+						'C D E Gb B',
+						'C# D# E# G B#',
+						'D E F# Ab C#',
+						'Eb F G Bbb D',
+						'E F# G# Bb D#',
+						'F G A Cb E',
+						'F# G# A# C E#',
+						'G A B Db F#',
+						'Ab Bb C Ebb G',
+						'A B C# Eb G#',
+						'Bb C D Fb A',
+						'B C# D# F A#'
+					]
+				],
+				[
+					'Pentatonok',
+					'Moll és dúr 9',
+					'Δ9 #5 pentaton',
+					'1 2 3 #5 7',
+					[0, 2, 4, 8, 11],
+					[104],
+					['Δ9 #5 pentatonic', 'Δ9#5'],
+					[
+						'C D E G# B',
+						'Db Eb F A C',
+						'D E F# A# C#',
+						'Eb F G B D',
+						'E F# G# B# D#',
+						'F G A C# E',
+						'Gb Ab Bb D F',
+						'G A B D# F#',
+						'Ab Bb C E G',
+						'A B C# E# G#',
+						'Bb C D F# A',
+						'B C# D# F## A#'
+					]
+				],
+				[
+					'Pentatonok',
+					'7/6 változatok',
+					'Domináns 7/6 pentaton',
+					'1 3 5 6 b7',
+					[0, 4, 7, 9, 10],
+					[106],
+					['Dominant 7/6 pentatonic', 'dominant 7/6'],
+					[
+						'C E G A Bb',
+						'C# E# G# A# B',
+						'D F# A B C',
+						'Eb G Bb C Db',
+						'E G# B C# D',
+						'F A C D Eb',
+						'F# A# C# D# E',
+						'G B D E F',
+						'Ab C Eb F Gb',
+						'A C# E F# G',
+						'Bb D F G Ab',
+						'B D# F# G# A'
+					]
+				],
+				[
+					'Pentatonok',
+					'7/6 változatok',
+					'7/6 b5 pentaton',
+					'1 3 b5 6 b7',
+					[0, 4, 6, 9, 10],
+					[108],
+					['7/6 b5 pentatonic', '7/6b5'],
+					[
+						'C E Gb A Bb',
+						'C# E# G A# B',
+						'D F# Ab B C',
+						'Eb G Bbb C Db',
+						'E G# Bb C# D',
+						'F A Cb D Eb',
+						'F# A# C D# E',
+						'G B Db E F',
+						'G# B# D E# F#',
+						'A C# Eb F# G',
+						'Bb D Fb G Ab',
+						'B D# F G# A'
+					]
+				],
+				[
+					'Pentatonok',
+					'7/6 változatok',
+					'Moll 7/6 pentaton',
+					'1 b3 5 6 b7',
+					[0, 3, 7, 9, 10],
+					[110],
+					['Minor 7/6 pentatonic', 'minor 7/6'],
+					[
+						'C Eb G A Bb',
+						'C# E G# A# B',
+						'D F A B C',
+						'Eb Gb Bb C Db',
+						'E G B C# D',
+						'F Ab C D Eb',
+						'F# A C# D# E',
+						'G Bb D E F',
+						'G# B D# E# F#',
+						'A C E F# G',
+						'Bb Db F G Ab',
+						'B D F# G# A'
+					]
+				],
+				[
+					'Pentatonok',
+					'7/6 változatok',
+					'Moll 7/6 b5 pentaton',
+					'1 b3 b5 6 b7',
+					[0, 3, 6, 9, 10],
+					[112],
+					['Minor 7/6 b5 pentatonic', 'minor 7/6b5'],
+					[
+						'C Eb Gb A Bb',
+						'C# E G A# B',
+						'D F Ab B C',
+						'D# F# A B# C#',
+						'E G Bb C# D',
+						'F Ab Cb D Eb',
+						'F# A C D# E',
+						'G Bb Db E F',
+						'G# B D E# F#',
+						'A C Eb F# G',
+						'Bb Db Fb G Ab',
+						'B D F G# A'
+					]
+				],
+				[
+					'Pentatonok',
+					'7/6 változatok',
+					'Δ7/6 pentaton',
+					'1 3 5 6 7',
+					[0, 4, 7, 9, 11],
+					[114],
+					['Δ7/6 pentatonic', 'Δ7/6'],
+					[
+						'C E G A B',
+						'Db F Ab Bb C',
+						'D F# A B C#',
+						'Eb G Bb C D',
+						'E G# B C# D#',
+						'F A C D E',
+						'Gb Bb Db Eb F',
+						'G B D E F#',
+						'Ab C Eb F G',
+						'A C# E F# G#',
+						'Bb D F G A',
+						'B D# F# G# A#'
+					]
+				],
+				[
+					'Bővített hangkészletek',
+					'6 hang · 11 és ♯11',
+					'6/9/11 hexaton',
+					'1 2 3 4 5 6',
+					[0, 2, 4, 5, 7, 9],
+					[116],
+					['6/9/11 hexatonic', '6/9/11'],
+					[
+						'C D E F G A',
+						'Db Eb F Gb Ab Bb',
+						'D E F# G A B',
+						'Eb F G Ab Bb C',
+						'E F# G# A B C#',
+						'F G A Bb C D',
+						'F# G# A# B C# D#',
+						'G A B C D E',
+						'Ab Bb C Db Eb F',
+						'A B C# D E F#',
+						'Bb C D Eb F G',
+						'B C# D# E F# G#'
+					]
+				],
+				[
+					'Bővített hangkészletek',
+					'6 hang · 11 és ♯11',
+					'm6/9/11 hexaton',
+					'1 2 b3 4 5 6',
+					[0, 2, 3, 5, 7, 9],
+					[118],
+					['m6/9/11 hexatonic', 'm6/9/11'],
+					[
+						'C D Eb F G A',
+						'C# D# E F# G# A#',
+						'D E F G A B',
+						'Eb F Gb Ab Bb C',
+						'E F# G A B C#',
+						'F G Ab Bb C D',
+						'F# G# A B C# D#',
+						'G A Bb C D E',
+						'G# A# B C# D# E#',
+						'A B C D E F#',
+						'Bb C Db Eb F G',
+						'B C# D E F# G#'
+					]
+				],
+				[
+					'Bővített hangkészletek',
+					'6 hang · 11 és ♯11',
+					'Domináns 11 hexaton',
+					'1 2 3 4 5 b7',
+					[0, 2, 4, 5, 7, 10],
+					[120],
+					['Dominant 11 hexatonic', 'dominant 11'],
+					[
+						'C D E F G Bb',
+						'C# D# E# F# G# B',
+						'D E F# G A C',
+						'Eb F G Ab Bb Db',
+						'E F# G# A B D',
+						'F G A Bb C Eb',
+						'F# G# A# B C# E',
+						'G A B C D F',
+						'Ab Bb C Db Eb Gb',
+						'A B C# D E G',
+						'Bb C D Eb F Ab',
+						'B C# D# E F# A'
+					]
+				],
+				[
+					'Bővített hangkészletek',
+					'6 hang · 11 és ♯11',
+					'9 #11 hexaton',
+					'1 2 3 #4 5 b7',
+					[0, 2, 4, 6, 7, 10],
+					[122],
+					['9 #11 hexatonic', '9#11'],
+					[
+						'C D E F# G Bb',
+						'Db Eb F G Ab Cb',
+						'D E F# G# A C',
+						'Eb F G A Bb Db',
+						'E F# G# A# B D',
+						'F G A B C Eb',
+						'F# G# A# B# C# E',
+						'G A B C# D F',
+						'Ab Bb C D Eb Gb',
+						'A B C# D# E G',
+						'Bb C D E F Ab',
+						'B C# D# E# F# A'
+					]
+				],
+				[
+					'Bővített hangkészletek',
+					'6 hang · 11 és ♯11',
+					'Moll 11 hexaton',
+					'1 2 b3 4 5 b7',
+					[0, 2, 3, 5, 7, 10],
+					[124],
+					['Minor 11 hexatonic', 'minor 11'],
+					[
+						'C D Eb F G Bb',
+						'C# D# E F# G# B',
+						'D E F G A C',
+						'Eb F Gb Ab Bb Db',
+						'E F# G A B D',
+						'F G Ab Bb C Eb',
+						'F# G# A B C# E',
+						'G A Bb C D F',
+						'G# A# B C# D# F#',
+						'A B C D E G',
+						'Bb C Db Eb F Ab',
+						'B C# D E F# A'
+					]
+				],
+				[
+					'Bővített hangkészletek',
+					'6 hang · 11 és ♯11',
+					'Δ9 #11 hexaton',
+					'1 2 3 #4 5 7',
+					[0, 2, 4, 6, 7, 11],
+					[126],
+					['Δ9 #11 hexatonic', 'Δ9#11'],
+					[
+						'C D E F# G B',
+						'Db Eb F G Ab C',
+						'D E F# G# A C#',
+						'Eb F G A Bb D',
+						'E F# G# A# B D#',
+						'F G A B C E',
+						'Gb Ab Bb C Db F',
+						'G A B C# D F#',
+						'Ab Bb C D Eb G',
+						'A B C# D# E G#',
+						'Bb C D E F A',
+						'B C# D# E# F# A#'
+					]
+				],
+				[
+					'Bővített hangkészletek',
+					'6 hang · 9/6',
+					'Domináns 9/6 hexaton',
+					'1 2 3 5 6 b7',
+					[0, 2, 4, 7, 9, 10],
+					[128],
+					['Dominant 9/6 hexatonic', 'dominant 9/6'],
+					[
+						'C D E G A Bb',
+						'C# D# E# G# A# B',
+						'D E F# A B C',
+						'Eb F G Bb C Db',
+						'E F# G# B C# D',
+						'F G A C D Eb',
+						'F# G# A# C# D# E',
+						'G A B D E F',
+						'Ab Bb C Eb F Gb',
+						'A B C# E F# G',
+						'Bb C D F G Ab',
+						'B C# D# F# G# A'
+					]
+				],
+				[
+					'Bővített hangkészletek',
+					'6 hang · 9/6',
+					'Moll 9/6 hexaton',
+					'1 2 b3 5 6 b7',
+					[0, 2, 3, 7, 9, 10],
+					[130],
+					['Minor 9/6 hexatonic', 'minor 9/6'],
+					[
+						'C D Eb G A Bb',
+						'C# D# E G# A# B',
+						'D E F A B C',
+						'Eb F Gb Bb C Db',
+						'E F# G B C# D',
+						'F G Ab C D Eb',
+						'F# G# A C# D# E',
+						'G A Bb D E F',
+						'G# A# B D# E# F#',
+						'A B C E F# G',
+						'Bb C Db F G Ab',
+						'B C# D F# G# A'
+					]
+				],
+				[
+					'Bővített hangkészletek',
+					'6 hang · 9/6',
+					'Δ9/6 hexaton',
+					'1 2 3 5 6 7',
+					[0, 2, 4, 7, 9, 11],
+					[132],
+					['Δ9/6 hexatonic', 'Δ9/6'],
+					[
+						'C D E G A B',
+						'Db Eb F Ab Bb C',
+						'D E F# A B C#',
+						'Eb F G Bb C D',
+						'E F# G# B C# D#',
+						'F G A C D E',
+						'Gb Ab Bb Db Eb F',
+						'G A B D E F#',
+						'Ab Bb C Eb F G',
+						'A B C# E F# G#',
+						'Bb C D F G A',
+						'B C# D# F# G# A#'
+					]
+				],
+				[
+					'Bővített hangkészletek',
+					'6 hang · blues és rokonai',
+					'7 #9/11 hexaton',
+					'1 #2 3 4 5 b7',
+					[0, 3, 4, 5, 7, 10],
+					[138],
+					['7 #9/11 hexatonic', '7#9/11'],
+					[
+						'C D# E F G Bb',
+						'Db E F Gb Ab Cb',
+						'D E# F# G A C',
+						'Eb F# G Ab Bb Db',
+						'E F## G# A B D',
+						'F G# A Bb C Eb',
+						'F# G## A# B C# E',
+						'G A# B C D F',
+						'Ab B C Db Eb Gb',
+						'A B# C# D E G',
+						'Bb C# D Eb F Ab',
+						'B C## D# E F# A'
+					]
+				],
+				[
+					'Bővített hangkészletek',
+					'6 hang · blues és rokonai',
+					'Moll 6/9 + #5 hexaton',
+					'1 2 b3 5 #5 6',
+					[0, 2, 3, 7, 8, 9],
+					[140],
+					['Minor 6/9 + #5 hexatonic', 'minor 6/9 with chromatic #5'],
+					[
+						'C D Eb G G# A',
+						'Db Eb Fb Ab A Bb',
+						'D E F A A# B',
+						'Eb F Gb Bb B C',
+						'E F# G B B# C#',
+						'F G Ab C C# D',
+						'F# G# A C# C## D#',
+						'G A Bb D D# E',
+						'Ab Bb Cb Eb E F',
+						'A B C E E# F#',
+						'Bb C Db F F# G',
+						'B C# D F# F## G#'
+					]
+				],
+				[
+					'Szimmetrikus',
+					'6 hang',
+					'Bővített',
+					'1 #2 3 5 b6 7',
+					[0, 3, 4, 7, 8, 11],
+					[142],
+					['Augmented', 'augmented  Δ7#9/b6'],
+					[
+						'C D# E G Ab B',
+						'Db E F Ab Bbb C',
+						'D E# F# A Bb C#',
+						'Eb F# G Bb Cb D',
+						'E F## G# B C D#',
+						'F G# A C Db E',
+						'Gb A Bb Db Ebb F',
+						'G A# B D Eb F#',
+						'Ab B C Eb Fb G',
+						'A B# C# E F G#',
+						'Bb C# D F Gb A',
+						'B C## D# F# G A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Dúr · ♭2',
+					'Dúr b2',
+					'1 b2 3 4 5 6 7',
+					[0, 1, 4, 5, 7, 9, 11],
+					[146],
+					['Major b2'],
+					[
+						'C Db E F G A B',
+						'C# D E# F# G# A# B#',
+						'D Eb F# G A B C#',
+						'Eb Fb G Ab Bb C D',
+						'E F G# A B C# D#',
+						'F Gb A Bb C D E',
+						'F# G A# B C# D# E#',
+						'G Ab B C D E F#',
+						'Ab Bbb C Db Eb F G',
+						'A Bb C# D E F# G#',
+						'Bb Cb D Eb F G A',
+						'B C D# E F# G# A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Dúr · ♭2',
+					'Dúr b2 b5',
+					'1 b2 3 4 b5 6 7',
+					[0, 1, 4, 5, 6, 9, 11],
+					[148],
+					['Major b2 b5'],
+					[
+						'C Db E F Gb A B',
+						'C# D E# F# G A# B#',
+						'D Eb F# G Ab B C#',
+						'Eb Fb G Ab Bbb C D',
+						'E F G# A Bb C# D#',
+						'F Gb A Bb Cb D E',
+						'F# G A# B C D# E#',
+						'G Ab B C Db E F#',
+						'G# A B# C# D E# F##',
+						'A Bb C# D Eb F# G#',
+						'Bb Cb D Eb Fb G A',
+						'B C D# E F G# A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Dúr · ♭2',
+					'Dúr b2 #5',
+					'1 b2 3 4 #5 6 7',
+					[0, 1, 4, 5, 8, 9, 11],
+					[150],
+					['Major b2 #5'],
+					[
+						'C Db E F G# A B',
+						'Db Ebb F Gb A Bb C',
+						'D Eb F# G A# B C#',
+						'Eb Fb G Ab B C D',
+						'E F G# A B# C# D#',
+						'F Gb A Bb C# D E',
+						'F# G A# B C## D# E#',
+						'G Ab B C D# E F#',
+						'Ab Bbb C Db E F G',
+						'A Bb C# D E# F# G#',
+						'Bb Cb D Eb F# G A',
+						'B C D# E F## G# A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Dúr · ♭2',
+					'Dúr b2 b6',
+					'1 b2 3 4 5 b6 7',
+					[0, 1, 4, 5, 7, 8, 11],
+					[152],
+					['Major b2 b6', 'double harmonic major', 'dupla harmonikus dúr'],
+					[
+						'C Db E F G Ab B',
+						'C# D E# F# G# A B#',
+						'D Eb F# G A Bb C#',
+						'Eb Fb G Ab Bb Cb D',
+						'E F G# A B C D#',
+						'F Gb A Bb C Db E',
+						'F# G A# B C# D E#',
+						'G Ab B C D Eb F#',
+						'G# A B# C# D# E F##',
+						'A Bb C# D E F G#',
+						'Bb Cb D Eb F Gb A',
+						'B C D# E F# G A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Dúr · ♭2',
+					'Dúr b2 #6',
+					'1 b2 3 4 5 #6 7',
+					[0, 1, 4, 5, 7, 10, 11],
+					[154],
+					['Major b2 #6'],
+					[
+						'C Db E F G A# B',
+						'Db Ebb F Gb Ab B C',
+						'D Eb F# G A B# C#',
+						'Eb Fb G Ab Bb C# D',
+						'E F G# A B C## D#',
+						'F Gb A Bb C D# E',
+						'F# G A# B C# D## E#',
+						'G Ab B C D E# F#',
+						'Ab Bbb C Db Eb F# G',
+						'A Bb C# D E F## G#',
+						'Bb Cb D Eb F G# A',
+						'B C D# E F# G## A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Dúr · ♭2',
+					'Dúr b2 b3 b4',
+					'1 b2 b3 b4 5 6 7',
+					[0, 1, 3, 4, 7, 9, 11],
+					[156],
+					['Major b2 b3 b4', '1 b2 #2 3 5 6 7'],
+					[
+						'C Db Eb Fb G A B',
+						'C# D E F G# A# B#',
+						'D Eb F Gb A B C#',
+						'D# E F# G A# B# C##',
+						'E F G Ab B C# D#',
+						'F Gb Ab Bbb C D E',
+						'F# G A Bb C# D# E#',
+						'G Ab Bb Cb D E F#',
+						'G# A B C D# E# F##',
+						'A Bb C Db E F# G#',
+						'Bb Cb Db Ebb F G A',
+						'B C D Eb F# G# A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Dúr · ♯2',
+					'Dúr #2',
+					'1 #2 3 4 5 6 7',
+					[0, 3, 4, 5, 7, 9, 11],
+					[158],
+					['Major #2', 'ionian #2'],
+					[
+						'C D# E F G A B',
+						'Db E F Gb Ab Bb C',
+						'D E# F# G A B C#',
+						'Eb F# G Ab Bb C D',
+						'E F## G# A B C# D#',
+						'F G# A Bb C D E',
+						'Gb A Bb Cb Db Eb F',
+						'G A# B C D E F#',
+						'Ab B C Db Eb F G',
+						'A B# C# D E F# G#',
+						'Bb C# D Eb F G A',
+						'B C## D# E F# G# A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Dúr · ♯2',
+					'Dúr #2 b5',
+					'1 #2 3 4 b5 6 7',
+					[0, 3, 4, 5, 6, 9, 11],
+					[160],
+					['Major #2 b5'],
+					[
+						'C D# E F Gb A B',
+						'Db E F Gb Abb Bb C',
+						'D E# F# G Ab B C#',
+						'Eb F# G Ab Bbb C D',
+						'E F## G# A Bb C# D#',
+						'F G# A Bb Cb D E',
+						'F# G## A# B C D# E#',
+						'G A# B C Db E F#',
+						'Ab B C Db Ebb F G',
+						'A B# C# D Eb F# G#',
+						'Bb C# D Eb Fb G A',
+						'B C## D# E F G# A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Dúr · ♯2',
+					'Dúr #2 #5',
+					'1 #2 3 4 #5 6 7',
+					[0, 3, 4, 5, 8, 9, 11],
+					[162],
+					['Major #2 #5', 'ionian augmented #2'],
+					[
+						'C D# E F G# A B',
+						'Db E F Gb A Bb C',
+						'D E# F# G A# B C#',
+						'Eb F# G Ab B C D',
+						'E F## G# A B# C# D#',
+						'F G# A Bb C# D E',
+						'Gb A Bb Cb D Eb F',
+						'G A# B C D# E F#',
+						'Ab B C Db E F G',
+						'A B# C# D E# F# G#',
+						'Bb C# D Eb F# G A',
+						'B C## D# E F## G# A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Dúr · ♯2',
+					'Dúr #2 b6',
+					'1 #2 3 4 5 b6 7',
+					[0, 3, 4, 5, 7, 8, 11],
+					[164],
+					['Major #2 b6', 'augmented heptatonic'],
+					[
+						'C D# E F G Ab B',
+						'Db E F Gb Ab Bbb C',
+						'D E# F# G A Bb C#',
+						'Eb F# G Ab Bb Cb D',
+						'E F## G# A B C D#',
+						'F G# A Bb C Db E',
+						'F# G## A# B C# D E#',
+						'G A# B C D Eb F#',
+						'Ab B C Db Eb Fb G',
+						'A B# C# D E F G#',
+						'Bb C# D Eb F Gb A',
+						'B C## D# E F# G A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Dúr · egyéb',
+					'Dúr b3 b4',
+					'1 2 b3 b4 5 6 7',
+					[0, 2, 3, 4, 7, 9, 11],
+					[166],
+					['Major b3 b4'],
+					[
+						'C D Eb Fb G A B',
+						'C# D# E F G# A# B#',
+						'D E F Gb A B C#',
+						'Eb F Gb Abb Bb C D',
+						'E F# G Ab B C# D#',
+						'F G Ab Bbb C D E',
+						'F# G# A Bb C# D# E#',
+						'G A Bb Cb D E F#',
+						'G# A# B C D# E# F##',
+						'A B C Db E F# G#',
+						'Bb C Db Ebb F G A',
+						'B C# D Eb F# G# A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Dúr · egyéb',
+					'Dúr b5',
+					'1 2 3 4 b5 6 7',
+					[0, 2, 4, 5, 6, 9, 11],
+					[168],
+					['Major b5'],
+					[
+						'C D E F Gb A B',
+						'C# D# E# F# G A# B#',
+						'D E F# G Ab B C#',
+						'Eb F G Ab Bbb C D',
+						'E F# G# A Bb C# D#',
+						'F G A Bb Cb D E',
+						'F# G# A# B C D# E#',
+						'G A B C Db E F#',
+						'Ab Bb C Db Ebb F G',
+						'A B C# D Eb F# G#',
+						'Bb C D Eb Fb G A',
+						'B C# D# E F G# A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Dúr · egyéb',
+					'Dúr b5 b6',
+					'1 2 3 4 b5 b6 7',
+					[0, 2, 4, 5, 6, 8, 11],
+					[170],
+					['Major b5 b6'],
+					[
+						'C D E F Gb Ab B',
+						'C# D# E# F# G A B#',
+						'D E F# G Ab Bb C#',
+						'Eb F G Ab Bbb Cb D',
+						'E F# G# A Bb C D#',
+						'F G A Bb Cb Db E',
+						'F# G# A# B C D E#',
+						'G A B C Db Eb F#',
+						'G# A# B# C# D E F##',
+						'A B C# D Eb F G#',
+						'Bb C D Eb Fb Gb A',
+						'B C# D# E F G A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Dúr · egyéb',
+					'Dúr #5',
+					'1 2 3 4 #5 6 7',
+					[0, 2, 4, 5, 8, 9, 11],
+					[172],
+					['Major #5', 'major augmented'],
+					[
+						'C D E F G# A B',
+						'Db Eb F Gb A Bb C',
+						'D E F# G A# B C#',
+						'Eb F G Ab B C D',
+						'E F# G# A B# C# D#',
+						'F G A Bb C# D E',
+						'Gb Ab Bb Cb D Eb F',
+						'G A B C D# E F#',
+						'Ab Bb C Db E F G',
+						'A B C# D E# F# G#',
+						'Bb C D Eb F# G A',
+						'B C# D# E F## G# A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Dúr · egyéb',
+					'Dúr #5 #6',
+					'1 2 3 4 #5 #6 7',
+					[0, 2, 4, 5, 8, 10, 11],
+					[174],
+					['Major #5 #6'],
+					[
+						'C D E F G# A# B',
+						'Db Eb F Gb A B C',
+						'D E F# G A# B# C#',
+						'Eb F G Ab B C# D',
+						'E F# G# A B# C## D#',
+						'F G A Bb C# D# E',
+						'Gb Ab Bb Cb D E F',
+						'G A B C D# E# F#',
+						'Ab Bb C Db E F# G',
+						'A B C# D E# F## G#',
+						'Bb C D Eb F# G# A',
+						'B C# D# E F## G## A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Dúr · egyéb',
+					'Dúr b6',
+					'1 2 3 4 5 b6 7',
+					[0, 2, 4, 5, 7, 8, 11],
+					[176],
+					['Major b6', 'harmonic major', 'harmonikus dúr'],
+					[
+						'C D E F G Ab B',
+						'C# D# E# F# G# A B#',
+						'D E F# G A Bb C#',
+						'Eb F G Ab Bb Cb D',
+						'E F# G# A B C D#',
+						'F G A Bb C Db E',
+						'F# G# A# B C# D E#',
+						'G A B C D Eb F#',
+						'Ab Bb C Db Eb Fb G',
+						'A B C# D E F G#',
+						'Bb C D Eb F Gb A',
+						'B C# D# E F# G A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Dúr · egyéb',
+					'Dúr #6',
+					'1 2 3 4 5 #6 7',
+					[0, 2, 4, 5, 7, 10, 11],
+					[178],
+					['Major #6'],
+					[
+						'C D E F G A# B',
+						'Db Eb F Gb Ab B C',
+						'D E F# G A B# C#',
+						'Eb F G Ab Bb C# D',
+						'E F# G# A B C## D#',
+						'F G A Bb C D# E',
+						'Gb Ab Bb Cb Db E F',
+						'G A B C D E# F#',
+						'Ab Bb C Db Eb F# G',
+						'A B C# D E F## G#',
+						'Bb C D Eb F G# A',
+						'B C# D# E F# G## A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Líd · ♭2',
+					'Líd b2',
+					'1 b2 3 #4 5 6 7',
+					[0, 1, 4, 6, 7, 9, 11],
+					[182],
+					['Lydian b2'],
+					[
+						'C Db E F# G A B',
+						'Db Ebb F G Ab Bb C',
+						'D Eb F# G# A B C#',
+						'Eb Fb G A Bb C D',
+						'E F G# A# B C# D#',
+						'F Gb A B C D E',
+						'F# G A# B# C# D# E#',
+						'G Ab B C# D E F#',
+						'Ab Bbb C D Eb F G',
+						'A Bb C# D# E F# G#',
+						'Bb Cb D E F G A',
+						'B C D# E# F# G# A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Líd · ♭2',
+					'Líd b2 #5',
+					'1 b2 3 #4 #5 6 7',
+					[0, 1, 4, 6, 8, 9, 11],
+					[184],
+					['Lydian b2 #5'],
+					[
+						'C Db E F# G# A B',
+						'Db Ebb F G A Bb C',
+						'D Eb F# G# A# B C#',
+						'Eb Fb G A B C D',
+						'E F G# A# B# C# D#',
+						'F Gb A B C# D E',
+						'Gb Abb Bb C D Eb F',
+						'G Ab B C# D# E F#',
+						'Ab Bbb C D E F G',
+						'A Bb C# D# E# F# G#',
+						'Bb Cb D E F# G A',
+						'B C D# E# F## G# A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Líd · ♭2',
+					'Líd b2 b6',
+					'1 b2 3 #4 5 b6 7',
+					[0, 1, 4, 6, 7, 8, 11],
+					[186],
+					['Lydian b2 b6', 'double harmonic lydian'],
+					[
+						'C Db E F# G Ab B',
+						'C# D E# F## G# A B#',
+						'D Eb F# G# A Bb C#',
+						'Eb Fb G A Bb Cb D',
+						'E F G# A# B C D#',
+						'F Gb A B C Db E',
+						'F# G A# B# C# D E#',
+						'G Ab B C# D Eb F#',
+						'Ab Bbb C D Eb Fb G',
+						'A Bb C# D# E F G#',
+						'Bb Cb D E F Gb A',
+						'B C D# E# F# G A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Líd · ♭2',
+					'Líd b2 #6',
+					'1 b2 3 #4 5 #6 7',
+					[0, 1, 4, 6, 7, 10, 11],
+					[188],
+					['Lydian b2 #6'],
+					[
+						'C Db E F# G A# B',
+						'Db Ebb F G Ab B C',
+						'D Eb F# G# A B# C#',
+						'Eb Fb G A Bb C# D',
+						'E F G# A# B C## D#',
+						'F Gb A B C D# E',
+						'Gb Abb Bb C Db E F',
+						'G Ab B C# D E# F#',
+						'Ab Bbb C D Eb F# G',
+						'A Bb C# D# E F## G#',
+						'Bb Cb D E F G# A',
+						'B C D# E# F# G## A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Líd · ♭2',
+					'Líd b2 #5 #6',
+					'1 b2 3 #4 #5 #6 7',
+					[0, 1, 4, 6, 8, 10, 11],
+					[190],
+					['Lydian b2 #5 #6', 'enigmatic'],
+					[
+						'C Db E F# G# A# B',
+						'Db Ebb F G A B C',
+						'D Eb F# G# A# B# C#',
+						'Eb Fb G A B C# D',
+						'E F G# A# B# C## D#',
+						'F Gb A B C# D# E',
+						'Gb Abb Bb C D E F',
+						'G Ab B C# D# E# F#',
+						'Ab Bbb C D E F# G',
+						'A Bb C# D# E# F## G#',
+						'Bb Cb D E F# G# A',
+						'B C D# E# F## G## A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Líd · ♯2',
+					'Líd #2',
+					'1 #2 3 #4 5 6 7',
+					[0, 3, 4, 6, 7, 9, 11],
+					[192],
+					['Lydian #2', 'lydian #9'],
+					[
+						'C D# E F# G A B',
+						'Db E F G Ab Bb C',
+						'D E# F# G# A B C#',
+						'Eb F# G A Bb C D',
+						'E F## G# A# B C# D#',
+						'F G# A B C D E',
+						'Gb A Bb C Db Eb F',
+						'G A# B C# D E F#',
+						'Ab B C D Eb F G',
+						'A B# C# D# E F# G#',
+						'Bb C# D E F G A',
+						'B C## D# E# F# G# A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Líd · ♯2',
+					'Líd #2 #5',
+					'1 #2 3 #4 #5 6 7',
+					[0, 3, 4, 6, 8, 9, 11],
+					[194],
+					['Lydian #2 #5', 'lydian augmented #2'],
+					[
+						'C D# E F# G# A B',
+						'Db E F G A Bb C',
+						'D E# F# G# A# B C#',
+						'Eb F# G A B C D',
+						'E F## G# A# B# C# D#',
+						'F G# A B C# D E',
+						'Gb A Bb C D Eb F',
+						'G A# B C# D# E F#',
+						'Ab B C D E F G',
+						'A B# C# D# E# F# G#',
+						'Bb C# D E F# G A',
+						'B C## D# E# F## G# A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Líd · ♯2',
+					'Líd #2 b6',
+					'1 #2 3 #4 5 b6 7',
+					[0, 3, 4, 6, 7, 8, 11],
+					[196],
+					['Lydian #2 b6'],
+					[
+						'C D# E F# G Ab B',
+						'Db E F G Ab Bbb C',
+						'D E# F# G# A Bb C#',
+						'Eb F# G A Bb Cb D',
+						'E F## G# A# B C D#',
+						'F G# A B C Db E',
+						'Gb A Bb C Db Ebb F',
+						'G A# B C# D Eb F#',
+						'Ab B C D Eb Fb G',
+						'A B# C# D# E F G#',
+						'Bb C# D E F Gb A',
+						'B C## D# E# F# G A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Líd · ♯2',
+					'Líd #2 #6',
+					'1 #2 3 #4 5 #6 7',
+					[0, 3, 4, 6, 7, 10, 11],
+					[198],
+					['Lydian #2 #6'],
+					[
+						'C D# E F# G A# B',
+						'Db E F G Ab B C',
+						'D E# F# G# A B# C#',
+						'Eb F# G A Bb C# D',
+						'E F## G# A# B C## D#',
+						'F G# A B C D# E',
+						'Gb A Bb C Db E F',
+						'G A# B C# D E# F#',
+						'Ab B C D Eb F# G',
+						'A B# C# D# E F## G#',
+						'Bb C# D E F G# A',
+						'B C## D# E# F# G## A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Líd · egyéb',
+					'Líd #5',
+					'1 2 3 #4 #5 6 7',
+					[0, 2, 4, 6, 8, 9, 11],
+					[200],
+					['Lydian #5', 'lydian augmented'],
+					[
+						'C D E F# G# A B',
+						'Db Eb F G A Bb C',
+						'D E F# G# A# B C#',
+						'Eb F G A B C D',
+						'E F# G# A# B# C# D#',
+						'F G A B C# D E',
+						'Gb Ab Bb C D Eb F',
+						'G A B C# D# E F#',
+						'Ab Bb C D E F G',
+						'A B C# D# E# F# G#',
+						'Bb C D E F# G A',
+						'B C# D# E# F## G# A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Líd · egyéb',
+					'Líd #5 #6',
+					'1 2 3 #4 #5 #6 7',
+					[0, 2, 4, 6, 8, 10, 11],
+					[202],
+					['Lydian #5 #6', 'leading whole tone'],
+					[
+						'C D E F# G# A# B',
+						'Db Eb F G A B C',
+						'D E F# G# A# B# C#',
+						'Eb F G A B C# D',
+						'E F# G# A# B# C## D#',
+						'F G A B C# D# E',
+						'Gb Ab Bb C D E F',
+						'G A B C# D# E# F#',
+						'Ab Bb C D E F# G',
+						'A B C# D# E# F## G#',
+						'Bb C D E F# G# A',
+						'B C# D# E# F## G## A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Líd · egyéb',
+					'Líd b6',
+					'1 2 3 #4 5 b6 7',
+					[0, 2, 4, 6, 7, 8, 11],
+					[204],
+					['Lydian b6'],
+					[
+						'C D E F# G Ab B',
+						'Db Eb F G Ab Bbb C',
+						'D E F# G# A Bb C#',
+						'Eb F G A Bb Cb D',
+						'E F# G# A# B C D#',
+						'F G A B C Db E',
+						'F# G# A# B# C# D E#',
+						'G A B C# D Eb F#',
+						'Ab Bb C D Eb Fb G',
+						'A B C# D# E F G#',
+						'Bb C D E F Gb A',
+						'B C# D# E# F# G A#'
+					]
+				],
+				[
+					'Dúr és líd',
+					'Líd · egyéb',
+					'Líd #6',
+					'1 2 3 #4 5 #6 7',
+					[0, 2, 4, 6, 7, 10, 11],
+					[206],
+					['Lydian #6'],
+					[
+						'C D E F# G A# B',
+						'Db Eb F G Ab B C',
+						'D E F# G# A B# C#',
+						'Eb F G A Bb C# D',
+						'E F# G# A# B C## D#',
+						'F G A B C D# E',
+						'Gb Ab Bb C Db E F',
+						'G A B C# D E# F#',
+						'Ab Bb C D Eb F# G',
+						'A B C# D# E F## G#',
+						'Bb C D E F G# A',
+						'B C# D# E# F# G## A#'
+					]
+				],
+				[
+					'Mixolíd és domináns',
+					'♭2 változatok',
+					'Mixolíd b2',
+					'1 b2 3 4 5 6 b7',
+					[0, 1, 4, 5, 7, 9, 10],
+					[210],
+					['Mixolydian b2'],
+					[
+						'C Db E F G A Bb',
+						'C# D E# F# G# A# B',
+						'D Eb F# G A B C',
+						'Eb Fb G Ab Bb C Db',
+						'E F G# A B C# D',
+						'F Gb A Bb C D Eb',
+						'F# G A# B C# D# E',
+						'G Ab B C D E F',
+						'G# A B# C# D# E# F#',
+						'A Bb C# D E F# G',
+						'Bb Cb D Eb F G Ab',
+						'B C D# E F# G# A'
+					]
+				],
+				[
+					'Mixolíd és domináns',
+					'♭2 változatok',
+					'Mixolíd b2 #4',
+					'1 b2 3 #4 5 6 b7',
+					[0, 1, 4, 6, 7, 9, 10],
+					[212],
+					['Mixolydian b2 #4'],
+					[
+						'C Db E F# G A Bb',
+						'C# D E# F## G# A# B',
+						'D Eb F# G# A B C',
+						'Eb Fb G A Bb C Db',
+						'E F G# A# B C# D',
+						'F Gb A B C D Eb',
+						'F# G A# B# C# D# E',
+						'G Ab B C# D E F',
+						'Ab Bbb C D Eb F Gb',
+						'A Bb C# D# E F# G',
+						'Bb Cb D E F G Ab',
+						'B C D# E# F# G# A'
+					]
+				],
+				[
+					'Mixolíd és domináns',
+					'♭2 változatok',
+					'Mixolíd b2 b5',
+					'1 b2 3 4 b5 6 b7',
+					[0, 1, 4, 5, 6, 9, 10],
+					[214],
+					['Mixolydian b2 b5', 'oriental'],
+					[
+						'C Db E F Gb A Bb',
+						'C# D E# F# G A# B',
+						'D Eb F# G Ab B C',
+						'D# E F## G# A B# C#',
+						'E F G# A Bb C# D',
+						'F Gb A Bb Cb D Eb',
+						'F# G A# B C D# E',
+						'G Ab B C Db E F',
+						'G# A B# C# D E# F#',
+						'A Bb C# D Eb F# G',
+						'Bb Cb D Eb Fb G Ab',
+						'B C D# E F G# A'
+					]
+				],
+				[
+					'Mixolíd és domináns',
+					'♭2 változatok',
+					'Mixolíd b2 #5',
+					'1 b2 3 4 #5 6 b7',
+					[0, 1, 4, 5, 8, 9, 10],
+					[216],
+					['Mixolydian b2 #5'],
+					[
+						'C Db E F G# A Bb',
+						'C# D E# F# G## A# B',
+						'D Eb F# G A# B C',
+						'Eb Fb G Ab B C Db',
+						'E F G# A B# C# D',
+						'F Gb A Bb C# D Eb',
+						'F# G A# B C## D# E',
+						'G Ab B C D# E F',
+						'Ab Bbb C Db E F Gb',
+						'A Bb C# D E# F# G',
+						'Bb Cb D Eb F# G Ab',
+						'B C D# E F## G# A'
+					]
+				],
+				[
+					'Mixolíd és domináns',
+					'♭2 változatok',
+					'Mixolíd b2 #4 b6',
+					'1 b2 3 #4 5 b6 b7',
+					[0, 1, 4, 6, 7, 8, 10],
+					[220],
+					['Mixolydian b2 #4 b6'],
+					[
+						'C Db E F# G Ab Bb',
+						'C# D E# F## G# A B',
+						'D Eb F# G# A Bb C',
+						'Eb Fb G A Bb Cb Db',
+						'E F G# A# B C D',
+						'F Gb A B C Db Eb',
+						'F# G A# B# C# D E',
+						'G Ab B C# D Eb F',
+						'G# A B# C## D# E F#',
+						'A Bb C# D# E F G',
+						'Bb Cb D E F Gb Ab',
+						'B C D# E# F# G A'
+					]
+				],
+				[
+					'Mixolíd és domináns',
+					'♭2 változatok',
+					'Mixolíd b2 b3 b4',
+					'1 b2 b3 b4 5 6 b7',
+					[0, 1, 3, 4, 7, 9, 10],
+					[222],
+					['Mixolydian b2 b3 b4'],
+					[
+						'C Db Eb Fb G A Bb',
+						'C# D E F G# A# B',
+						'D Eb F Gb A B C',
+						'D# E F# G A# B# C#',
+						'E F G Ab B C# D',
+						'F Gb Ab Bbb C D Eb',
+						'F# G A Bb C# D# E',
+						'G Ab Bb Cb D E F',
+						'G# A B C D# E# F#',
+						'A Bb C Db E F# G',
+						'A# B C# D E# F## G#',
+						'B C D Eb F# G# A'
+					]
+				],
+				[
+					'Mixolíd és domináns',
+					'♯2 változatok',
+					'Mixolíd #2',
+					'1 #2 3 4 5 6 b7',
+					[0, 3, 4, 5, 7, 9, 10],
+					[226],
+					['Mixolydian #2'],
+					[
+						'C D# E F G A Bb',
+						'Db E F Gb Ab Bb Cb',
+						'D E# F# G A B C',
+						'Eb F# G Ab Bb C Db',
+						'E F## G# A B C# D',
+						'F G# A Bb C D Eb',
+						'F# G## A# B C# D# E',
+						'G A# B C D E F',
+						'Ab B C Db Eb F Gb',
+						'A B# C# D E F# G',
+						'Bb C# D Eb F G Ab',
+						'B C## D# E F# G# A'
+					]
+				],
+				[
+					'Mixolíd és domináns',
+					'♯2 változatok',
+					'Mixolíd #2 #4',
+					'1 #2 3 #4 5 6 b7',
+					[0, 3, 4, 6, 7, 9, 10],
+					[228],
+					['Mixolydian #2 #4', 'hungarian major', 'magyar dúr'],
+					[
+						'C D# E F# G A Bb',
+						'Db E F G Ab Bb Cb',
+						'D E# F# G# A B C',
+						'Eb F# G A Bb C Db',
+						'E F## G# A# B C# D',
+						'F G# A B C D Eb',
+						'Gb A Bb C Db Eb Fb',
+						'G A# B C# D E F',
+						'Ab B C D Eb F Gb',
+						'A B# C# D# E F# G',
+						'Bb C# D E F G Ab',
+						'B C## D# E# F# G# A'
+					]
+				],
+				[
+					'Mixolíd és domináns',
+					'♯2 változatok',
+					'Mixolíd #2 b5',
+					'1 #2 3 4 b5 6 b7',
+					[0, 3, 4, 5, 6, 9, 10],
+					[230],
+					['Mixolydian #2 b5'],
+					[
+						'C D# E F Gb A Bb',
+						'C# D## E# F# G A# B',
+						'D E# F# G Ab B C',
+						'Eb F# G Ab Bbb C Db',
+						'E F## G# A Bb C# D',
+						'F G# A Bb Cb D Eb',
+						'F# G## A# B C D# E',
+						'G A# B C Db E F',
+						'Ab B C Db Ebb F Gb',
+						'A B# C# D Eb F# G',
+						'Bb C# D Eb Fb G Ab',
+						'B C## D# E F G# A'
+					]
+				],
+				[
+					'Mixolíd és domináns',
+					'♯2 változatok',
+					'Mixolíd #2 #5',
+					'1 #2 3 4 #5 6 b7',
+					[0, 3, 4, 5, 8, 9, 10],
+					[232],
+					['Mixolydian #2 #5'],
+					[
+						'C D# E F G# A Bb',
+						'Db E F Gb A Bb Cb',
+						'D E# F# G A# B C',
+						'Eb F# G Ab B C Db',
+						'E F## G# A B# C# D',
+						'F G# A Bb C# D Eb',
+						'Gb A Bb Cb D Eb Fb',
+						'G A# B C D# E F',
+						'Ab B C Db E F Gb',
+						'A B# C# D E# F# G',
+						'Bb C# D Eb F# G Ab',
+						'B C## D# E F## G# A'
+					]
+				],
+				[
+					'Mixolíd és domináns',
+					'♯2 változatok',
+					'Mixolíd #2 b6',
+					'1 #2 3 4 5 b6 b7',
+					[0, 3, 4, 5, 7, 8, 10],
+					[234],
+					['Mixolydian #2 b6'],
+					[
+						'C D# E F G Ab Bb',
+						'C# D## E# F# G# A B',
+						'D E# F# G A Bb C',
+						'Eb F# G Ab Bb Cb Db',
+						'E F## G# A B C D',
+						'F G# A Bb C Db Eb',
+						'F# G## A# B C# D E',
+						'G A# B C D Eb F',
+						'Ab B C Db Eb Fb Gb',
+						'A B# C# D E F G',
+						'Bb C# D Eb F Gb Ab',
+						'B C## D# E F# G A'
+					]
+				],
+				[
+					'Mixolíd és domináns',
+					'Módosított 4. fok',
+					'Mixolíd b3 b4',
+					'1 2 b3 b4 5 6 b7',
+					[0, 2, 3, 4, 7, 9, 10],
+					[236],
+					['Mixolydian b3 b4'],
+					[
+						'C D Eb Fb G A Bb',
+						'C# D# E F G# A# B',
+						'D E F Gb A B C',
+						'D# E# F# G A# B# C#',
+						'E F# G Ab B C# D',
+						'F G Ab Bbb C D Eb',
+						'F# G# A Bb C# D# E',
+						'G A Bb Cb D E F',
+						'G# A# B C D# E# F#',
+						'A B C Db E F# G',
+						'Bb C Db Ebb F G Ab',
+						'B C# D Eb F# G# A'
+					]
+				],
+				[
+					'Mixolíd és domináns',
+					'Módosított 4. fok',
+					'Mixolíd b3 b4 b6',
+					'1 2 b3 b4 5 b6 b7',
+					[0, 2, 3, 4, 7, 8, 10],
+					[238],
+					['Mixolydian b3 b4 b6'],
+					[
+						'C D Eb Fb G Ab Bb',
+						'C# D# E F G# A B',
+						'D E F Gb A Bb C',
+						'D# E# F# G A# B C#',
+						'E F# G Ab B C D',
+						'F G Ab Bbb C Db Eb',
+						'F# G# A Bb C# D E',
+						'G A Bb Cb D Eb F',
+						'G# A# B C D# E F#',
+						'A B C Db E F G',
+						'A# B# C# D E# F# G#',
+						'B C# D Eb F# G A'
+					]
+				],
+				[
+					'Mixolíd és domináns',
+					'Módosított 4. fok',
+					'Mixolíd #4',
+					'1 2 3 #4 5 6 b7',
+					[0, 2, 4, 6, 7, 9, 10],
+					[240],
+					['Mixolydian #4', 'lydian dominant', 'líd domináns', 'lydian b7'],
+					[
+						'C D E F# G A Bb',
+						'Db Eb F G Ab Bb Cb',
+						'D E F# G# A B C',
+						'Eb F G A Bb C Db',
+						'E F# G# A# B C# D',
+						'F G A B C D Eb',
+						'F# G# A# B# C# D# E',
+						'G A B C# D E F',
+						'Ab Bb C D Eb F Gb',
+						'A B C# D# E F# G',
+						'Bb C D E F G Ab',
+						'B C# D# E# F# G# A'
+					]
+				],
+				[
+					'Mixolíd és domináns',
+					'Módosított 4. fok',
+					'Mixolíd #4 #5',
+					'1 2 3 #4 #5 6 b7',
+					[0, 2, 4, 6, 8, 9, 10],
+					[242],
+					['Mixolydian #4 #5', 'lydian augmented dominant'],
+					[
+						'C D E F# G# A Bb',
+						'Db Eb F G A Bb Cb',
+						'D E F# G# A# B C',
+						'Eb F G A B C Db',
+						'E F# G# A# B# C# D',
+						'F G A B C# D Eb',
+						'Gb Ab Bb C D Eb Fb',
+						'G A B C# D# E F',
+						'Ab Bb C D E F Gb',
+						'A B C# D# E# F# G',
+						'Bb C D E F# G Ab',
+						'B C# D# E# F## G# A'
+					]
+				],
+				[
+					'Mixolíd és domináns',
+					'Módosított 4. fok',
+					'Mixolíd #4 b6',
+					'1 2 3 #4 5 b6 b7',
+					[0, 2, 4, 6, 7, 8, 10],
+					[244],
+					['Mixolydian #4 b6', 'lydian minor'],
+					[
+						'C D E F# G Ab Bb',
+						'C# D# E# F## G# A B',
+						'D E F# G# A Bb C',
+						'Eb F G A Bb Cb Db',
+						'E F# G# A# B C D',
+						'F G A B C Db Eb',
+						'F# G# A# B# C# D E',
+						'G A B C# D Eb F',
+						'Ab Bb C D Eb Fb Gb',
+						'A B C# D# E F G',
+						'Bb C D E F Gb Ab',
+						'B C# D# E# F# G A'
+					]
+				],
+				[
+					'Mixolíd és domináns',
+					'5. és 6. fok',
+					'Mixolíd b5',
+					'1 2 3 4 b5 6 b7',
+					[0, 2, 4, 5, 6, 9, 10],
+					[246],
+					['Mixolydian b5'],
+					[
+						'C D E F Gb A Bb',
+						'C# D# E# F# G A# B',
+						'D E F# G Ab B C',
+						'Eb F G Ab Bbb C Db',
+						'E F# G# A Bb C# D',
+						'F G A Bb Cb D Eb',
+						'F# G# A# B C D# E',
+						'G A B C Db E F',
+						'G# A# B# C# D E# F#',
+						'A B C# D Eb F# G',
+						'Bb C D Eb Fb G Ab',
+						'B C# D# E F G# A'
+					]
+				],
+				[
+					'Mixolíd és domináns',
+					'5. és 6. fok',
+					'Mixolíd b5 b6',
+					'1 2 3 4 b5 b6 b7',
+					[0, 2, 4, 5, 6, 8, 10],
+					[248],
+					['Mixolydian b5 b6', 'locrian major'],
+					[
+						'C D E F Gb Ab Bb',
+						'C# D# E# F# G A B',
+						'D E F# G Ab Bb C',
+						'D# E# F## G# A B C#',
+						'E F# G# A Bb C D',
+						'F G A Bb Cb Db Eb',
+						'F# G# A# B C D E',
+						'G A B C Db Eb F',
+						'G# A# B# C# D E F#',
+						'A B C# D Eb F G',
+						'Bb C D Eb Fb Gb Ab',
+						'B C# D# E F G A'
+					]
+				],
+				[
+					'Mixolíd és domináns',
+					'5. és 6. fok',
+					'Mixolíd #5',
+					'1 2 3 4 #5 6 b7',
+					[0, 2, 4, 5, 8, 9, 10],
+					[250],
+					['Mixolydian #5', 'mixolydian augmented'],
+					[
+						'C D E F G# A Bb',
+						'Db Eb F Gb A Bb Cb',
+						'D E F# G A# B C',
+						'Eb F G Ab B C Db',
+						'E F# G# A B# C# D',
+						'F G A Bb C# D Eb',
+						'F# G# A# B C## D# E',
+						'G A B C D# E F',
+						'Ab Bb C Db E F Gb',
+						'A B C# D E# F# G',
+						'Bb C D Eb F# G Ab',
+						'B C# D# E F## G# A'
+					]
+				],
+				[
+					'Mixolíd és domináns',
+					'5. és 6. fok',
+					'Mixolíd b6',
+					'1 2 3 4 5 b6 b7',
+					[0, 2, 4, 5, 7, 8, 10],
+					[252],
+					['Mixolydian b6'],
+					[
+						'C D E F G Ab Bb',
+						'C# D# E# F# G# A B',
+						'D E F# G A Bb C',
+						'Eb F G Ab Bb Cb Db',
+						'E F# G# A B C D',
+						'F G A Bb C Db Eb',
+						'F# G# A# B C# D E',
+						'G A B C D Eb F',
+						'G# A# B# C# D# E F#',
+						'A B C# D E F G',
+						'Bb C D Eb F Gb Ab',
+						'B C# D# E F# G A'
+					]
+				],
+				[
+					'Moll és rokonai',
+					'Dór',
+					'Dór b2',
+					'1 b2 b3 4 5 6 b7',
+					[0, 1, 3, 5, 7, 9, 10],
+					[256],
+					['Dorian b2'],
+					[
+						'C Db Eb F G A Bb',
+						'C# D E F# G# A# B',
+						'D Eb F G A B C',
+						'D# E F# G# A# B# C#',
+						'E F G A B C# D',
+						'F Gb Ab Bb C D Eb',
+						'F# G A B C# D# E',
+						'G Ab Bb C D E F',
+						'G# A B C# D# E# F#',
+						'A Bb C D E F# G',
+						'Bb Cb Db Eb F G Ab',
+						'B C D E F# G# A'
+					]
+				],
+				[
+					'Moll és rokonai',
+					'Dór',
+					'Dór b2 #4',
+					'1 b2 b3 #4 5 6 b7',
+					[0, 1, 3, 6, 7, 9, 10],
+					[258],
+					['Dorian b2 #4'],
+					[
+						'C Db Eb F# G A Bb',
+						'C# D E F## G# A# B',
+						'D Eb F G# A B C',
+						'Eb Fb Gb A Bb C Db',
+						'E F G A# B C# D',
+						'F Gb Ab B C D Eb',
+						'F# G A B# C# D# E',
+						'G Ab Bb C# D E F',
+						'G# A B C## D# E# F#',
+						'A Bb C D# E F# G',
+						'Bb Cb Db E F G Ab',
+						'B C D E# F# G# A'
+					]
+				],
+				[
+					'Moll és rokonai',
+					'Dór',
+					'Dór b2 #5',
+					'1 b2 b3 4 #5 6 b7',
+					[0, 1, 3, 5, 8, 9, 10],
+					[262],
+					['Dorian b2 #5'],
+					[
+						'C Db Eb F G# A Bb',
+						'C# D E F# G## A# B',
+						'D Eb F G A# B C',
+						'Eb Fb Gb Ab B C Db',
+						'E F G A B# C# D',
+						'F Gb Ab Bb C# D Eb',
+						'F# G A B C## D# E',
+						'G Ab Bb C D# E F',
+						'G# A B C# D## E# F#',
+						'A Bb C D E# F# G',
+						'Bb Cb Db Eb F# G Ab',
+						'B C D E F## G# A'
+					]
+				],
+				[
+					'Moll és rokonai',
+					'Dór',
+					'Dór #4',
+					'1 2 b3 #4 5 6 b7',
+					[0, 2, 3, 6, 7, 9, 10],
+					[264],
+					['Dorian #4'],
+					[
+						'C D Eb F# G A Bb',
+						'C# D# E F## G# A# B',
+						'D E F G# A B C',
+						'Eb F Gb A Bb C Db',
+						'E F# G A# B C# D',
+						'F G Ab B C D Eb',
+						'F# G# A B# C# D# E',
+						'G A Bb C# D E F',
+						'Ab Bb Cb D Eb F Gb',
+						'A B C D# E F# G',
+						'Bb C Db E F G Ab',
+						'B C# D E# F# G# A'
+					]
+				],
+				[
+					'Moll és rokonai',
+					'Dór',
+					'Dór #4 #5',
+					'1 2 b3 #4 #5 6 b7',
+					[0, 2, 3, 6, 8, 9, 10],
+					[266],
+					['Dorian #4 #5'],
+					[
+						'C D Eb F# G# A Bb',
+						'Db Eb Fb G A Bb Cb',
+						'D E F G# A# B C',
+						'Eb F Gb A B C Db',
+						'E F# G A# B# C# D',
+						'F G Ab B C# D Eb',
+						'F# G# A B# C## D# E',
+						'G A Bb C# D# E F',
+						'Ab Bb Cb D E F Gb',
+						'A B C D# E# F# G',
+						'Bb C Db E F# G Ab',
+						'B C# D E# F## G# A'
+					]
+				],
+				[
+					'Moll és rokonai',
+					'Dór',
+					'Dór b5',
+					'1 2 b3 4 b5 6 b7',
+					[0, 2, 3, 5, 6, 9, 10],
+					[268, 294],
+					['Dorian b5', 'Locrian natural 2 natural 6', 'Lokriszi ♮2 ♮6'],
+					[
+						'C D Eb F Gb A Bb',
+						'C# D# E F# G A# B',
+						'D E F G Ab B C',
+						'D# E# F# G# A B# C#',
+						'E F# G A Bb C# D',
+						'F G Ab Bb Cb D Eb',
+						'F# G# A B C D# E',
+						'G A Bb C Db E F',
+						'G# A# B C# D E# F#',
+						'A B C D Eb F# G',
+						'Bb C Db Eb Fb G Ab',
+						'B C# D E F G# A'
+					]
+				],
+				[
+					'Moll és rokonai',
+					'Dór',
+					'Dór #5',
+					'1 2 b3 4 #5 6 b7',
+					[0, 2, 3, 5, 8, 9, 10],
+					[270],
+					['Dorian #5'],
+					[
+						'C D Eb F G# A Bb',
+						'C# D# E F# G## A# B',
+						'D E F G A# B C',
+						'Eb F Gb Ab B C Db',
+						'E F# G A B# C# D',
+						'F G Ab Bb C# D Eb',
+						'F# G# A B C## D# E',
+						'G A Bb C D# E F',
+						'Ab Bb Cb Db E F Gb',
+						'A B C D E# F# G',
+						'Bb C Db Eb F# G Ab',
+						'B C# D E F## G# A'
+					]
+				],
+				[
+					'Moll és rokonai',
+					'Eol és fríg',
+					'Eol #4',
+					'1 2 b3 #4 5 b6 b7',
+					[0, 2, 3, 6, 7, 8, 10],
+					[274],
+					['Aeolian #4'],
+					[
+						'C D Eb F# G Ab Bb',
+						'C# D# E F## G# A B',
+						'D E F G# A Bb C',
+						'Eb F Gb A Bb Cb Db',
+						'E F# G A# B C D',
+						'F G Ab B C Db Eb',
+						'F# G# A B# C# D E',
+						'G A Bb C# D Eb F',
+						'G# A# B C## D# E F#',
+						'A B C D# E F G',
+						'Bb C Db E F Gb Ab',
+						'B C# D E# F# G A'
+					]
+				],
+				[
+					'Moll és rokonai',
+					'Eol és fríg',
+					'Fríg b4',
+					'1 b2 b3 b4 5 b6 b7',
+					[0, 1, 3, 4, 7, 8, 10],
+					[224, 280],
+					['Phrygian b4', 'Mixolydian b2b3b4b6', 'Mixolíd b2 b3 b4 b6'],
+					[
+						'C Db Eb Fb G Ab Bb',
+						'C# D E F G# A B',
+						'D Eb F Gb A Bb C',
+						'D# E F# G A# B C#',
+						'E F G Ab B C D',
+						'F Gb Ab Bbb C Db Eb',
+						'F# G A Bb C# D E',
+						'G Ab Bb Cb D Eb F',
+						'G# A B C D# E F#',
+						'A Bb C Db E F G',
+						'A# B C# D E# F# G#',
+						'B C D Eb F# G A'
+					]
+				],
+				[
+					'Moll és rokonai',
+					'Eol és fríg',
+					'Fríg b4 ♮7',
+					'1 b2 b3 b4 5 b6 7',
+					[0, 1, 3, 4, 7, 8, 11],
+					[282],
+					['Phrygian b4 natural 7'],
+					[
+						'C Db Eb Fb G Ab B',
+						'C# D E F G# A B#',
+						'D Eb F Gb A Bb C#',
+						'D# E F# G A# B C##',
+						'E F G Ab B C D#',
+						'F Gb Ab Bbb C Db E',
+						'F# G A Bb C# D E#',
+						'G Ab Bb Cb D Eb F#',
+						'G# A B C D# E F##',
+						'A Bb C Db E F G#',
+						'A# B C# D E# F# G##',
+						'B C D Eb F# G A#'
+					]
+				],
+				[
+					'Moll és rokonai',
+					'Eol és fríg',
+					'Fríg #4',
+					'1 b2 b3 #4 5 b6 b7',
+					[0, 1, 3, 6, 7, 8, 10],
+					[284],
+					['Phrygian #4'],
+					[
+						'C Db Eb F# G Ab Bb',
+						'C# D E F## G# A B',
+						'D Eb F G# A Bb C',
+						'D# E F# G## A# B C#',
+						'E F G A# B C D',
+						'F Gb Ab B C Db Eb',
+						'F# G A B# C# D E',
+						'G Ab Bb C# D Eb F',
+						'G# A B C## D# E F#',
+						'A Bb C D# E F G',
+						'Bb Cb Db E F Gb Ab',
+						'B C D E# F# G A'
+					]
+				],
+				[
+					'Moll és rokonai',
+					'Eol és fríg',
+					'Fríg #4 ♮7',
+					'1 b2 b3 #4 5 b6 7',
+					[0, 1, 3, 6, 7, 8, 11],
+					[286],
+					['Phrygian #4 natural 7', 'todi raga'],
+					[
+						'C Db Eb F# G Ab B',
+						'C# D E F## G# A B#',
+						'D Eb F G# A Bb C#',
+						'Eb Fb Gb A Bb Cb D',
+						'E F G A# B C D#',
+						'F Gb Ab B C Db E',
+						'F# G A B# C# D E#',
+						'G Ab Bb C# D Eb F#',
+						'G# A B C## D# E F##',
+						'A Bb C D# E F G#',
+						'Bb Cb Db E F Gb A',
+						'B C D E# F# G A#'
+					]
+				],
+				[
+					'Lokriszi',
+					'Tiszta 4. fok',
+					'Lokriszi ♮2',
+					'1 2 b3 4 b5 b6 b7',
+					[0, 2, 3, 5, 6, 8, 10],
+					[290],
+					['Locrian natural 2', 'locrian #2', 'aeolian b5', 'eol b5'],
+					[
+						'C D Eb F Gb Ab Bb',
+						'C# D# E F# G A B',
+						'D E F G Ab Bb C',
+						'D# E# F# G# A B C#',
+						'E F# G A Bb C D',
+						'F G Ab Bb Cb Db Eb',
+						'F# G# A B C D E',
+						'G A Bb C Db Eb F',
+						'G# A# B C# D E F#',
+						'A B C D Eb F G',
+						'A# B# C# D# E F# G#',
+						'B C# D E F G A'
+					]
+				],
+				[
+					'Lokriszi',
+					'Tiszta 4. fok',
+					'Lokriszi ♮7',
+					'1 b2 b3 4 b5 b6 7',
+					[0, 1, 3, 5, 6, 8, 11],
+					[292],
+					['Locrian natural 7'],
+					[
+						'C Db Eb F Gb Ab B',
+						'C# D E F# G A B#',
+						'D Eb F G Ab Bb C#',
+						'D# E F# G# A B C##',
+						'E F G A Bb C D#',
+						'F Gb Ab Bb Cb Db E',
+						'F# G A B C D E#',
+						'G Ab Bb C Db Eb F#',
+						'G# A B C# D E F##',
+						'A Bb C D Eb F G#',
+						'A# B C# D# E F# G##',
+						'B C D E F G A#'
+					]
+				],
+				[
+					'Lokriszi',
+					'Tiszta 4. fok',
+					'Lokriszi ♮6',
+					'1 b2 b3 4 b5 6 b7',
+					[0, 1, 3, 5, 6, 9, 10],
+					[260, 296],
+					['Locrian natural 6', 'locrian 6', 'Dorian b2b5', 'Dór b2 b5'],
+					[
+						'C Db Eb F Gb A Bb',
+						'C# D E F# G A# B',
+						'D Eb F G Ab B C',
+						'D# E F# G# A B# C#',
+						'E F G A Bb C# D',
+						'F Gb Ab Bb Cb D Eb',
+						'F# G A B C D# E',
+						'G Ab Bb C Db E F',
+						'G# A B C# D E# F#',
+						'A Bb C D Eb F# G',
+						'A# B C# D# E F## G#',
+						'B C D E F G# A'
+					]
+				],
+				[
+					'Lokriszi',
+					'Tiszta 4. fok',
+					'Lokriszi ♮6 ♮7',
+					'1 b2 b3 4 b5 6 7',
+					[0, 1, 3, 5, 6, 9, 11],
+					[298],
+					['Locrian natural 6 natural 7', 'Locrian nat.6, nat. 7'],
+					[
+						'C Db Eb F Gb A B',
+						'C# D E F# G A# B#',
+						'D Eb F G Ab B C#',
+						'D# E F# G# A B# C##',
+						'E F G A Bb C# D#',
+						'F Gb Ab Bb Cb D E',
+						'F# G A B C D# E#',
+						'G Ab Bb C Db E F#',
+						'G# A B C# D E# F##',
+						'A Bb C D Eb F# G#',
+						'Bb Cb Db Eb Fb G A',
+						'B C D E F G# A#'
+					]
+				],
+				[
+					'Lokriszi',
+					'Tiszta 4. fok',
+					'Lokriszi bb7',
+					'1 b2 b3 4 b5 b6 bb7',
+					[0, 1, 3, 5, 6, 8, 9],
+					[300],
+					['Locrian bb7'],
+					[
+						'C Db Eb F Gb Ab Bbb',
+						'C# D E F# G A Bb',
+						'D Eb F G Ab Bb Cb',
+						'D# E F# G# A B C',
+						'E F G A Bb C Db',
+						'F Gb Ab Bb Cb Db Ebb',
+						'F# G A B C D Eb',
+						'G Ab Bb C Db Eb Fb',
+						'G# A B C# D E F',
+						'A Bb C D Eb F Gb',
+						'A# B C# D# E F# G',
+						'B C D E F G Ab'
+					]
+				],
+				[
+					'Lokriszi',
+					'Leszállított 4. fok',
+					'Lokriszi ♮2 b4',
+					'1 2 b3 b4 b5 b6 b7',
+					[0, 2, 3, 4, 6, 8, 10],
+					[302],
+					['Locrian natural 2 b4', 'locrian #2 b4'],
+					[
+						'C D Eb Fb Gb Ab Bb',
+						'C# D# E F G A B',
+						'D E F Gb Ab Bb C',
+						'D# E# F# G A B C#',
+						'E F# G Ab Bb C D',
+						'F G Ab Bbb Cb Db Eb',
+						'F# G# A Bb C D E',
+						'G A Bb Cb Db Eb F',
+						'G# A# B C D E F#',
+						'A B C Db Eb F G',
+						'A# B# C# D E F# G#',
+						'B C# D Eb F G A'
+					]
+				],
+				[
+					'Lokriszi',
+					'Leszállított 4. fok',
+					'Lokriszi ♮2 b4 ♮6',
+					'1 2 b3 b4 b5 6 b7',
+					[0, 2, 3, 4, 6, 9, 10],
+					[304],
+					['Locrian natural 2 b4 natural 6', 'Locrian nat. 2, b4, nat. 6'],
+					[
+						'C D Eb Fb Gb A Bb',
+						'C# D# E F G A# B',
+						'D E F Gb Ab B C',
+						'D# E# F# G A B# C#',
+						'E F# G Ab Bb C# D',
+						'F G Ab Bbb Cb D Eb',
+						'F# G# A Bb C D# E',
+						'G A Bb Cb Db E F',
+						'G# A# B C D E# F#',
+						'A B C Db Eb F# G',
+						'A# B# C# D E F## G#',
+						'B C# D Eb F G# A'
+					]
+				],
+				[
+					'Lokriszi',
+					'Leszállított 4. fok',
+					'Lokriszi b4',
+					'1 b2 b3 b4 b5 b6 b7',
+					[0, 1, 3, 4, 6, 8, 10],
+					[306],
+					['Locrian b4', 'altered', 'super locrian', 'alterált'],
+					[
+						'C Db Eb Fb Gb Ab Bb',
+						'C# D E F G A B',
+						'D Eb F Gb Ab Bb C',
+						'D# E F# G A B C#',
+						'E F G Ab Bb C D',
+						'F Gb Ab Bbb Cb Db Eb',
+						'F# G A Bb C D E',
+						'G Ab Bb Cb Db Eb F',
+						'G# A B C D E F#',
+						'A Bb C Db Eb F G',
+						'A# B C# D E F# G#',
+						'B C D Eb F G A'
+					]
+				],
+				[
+					'Lokriszi',
+					'Leszállított 4. fok',
+					'Lokriszi b4 ♮6',
+					'1 b2 b3 b4 b5 6 b7',
+					[0, 1, 3, 4, 6, 9, 10],
+					[308],
+					['Locrian b4 natural 6'],
+					[
+						'C Db Eb Fb Gb A Bb',
+						'C# D E F G A# B',
+						'D Eb F Gb Ab B C',
+						'D# E F# G A B# C#',
+						'E F G Ab Bb C# D',
+						'F Gb Ab Bbb Cb D Eb',
+						'F# G A Bb C D# E',
+						'G Ab Bb Cb Db E F',
+						'G# A B C D E# F#',
+						'A Bb C Db Eb F# G',
+						'A# B C# D E F## G#',
+						'B C D Eb F G# A'
+					]
+				],
+				[
+					'Lokriszi',
+					'Leszállított 4. fok',
+					'Lokriszi b4 ♮7',
+					'1 b2 b3 b4 b5 b6 7',
+					[0, 1, 3, 4, 6, 8, 11],
+					[310],
+					['Locrian b4 natural 7'],
+					[
+						'C Db Eb Fb Gb Ab B',
+						'C# D E F G A B#',
+						'D Eb F Gb Ab Bb C#',
+						'D# E F# G A B C##',
+						'E F G Ab Bb C D#',
+						'F Gb Ab Bbb Cb Db E',
+						'F# G A Bb C D E#',
+						'G Ab Bb Cb Db Eb F#',
+						'G# A B C D E F##',
+						'A Bb C Db Eb F G#',
+						'A# B C# D E F# G##',
+						'B C D Eb F G A#'
+					]
+				],
+				[
+					'Lokriszi',
+					'Leszállított 4. fok',
+					'Lokriszi b4 bb7',
+					'1 b2 b3 b4 b5 b6 bb7',
+					[0, 1, 3, 4, 6, 8, 9],
+					[312],
+					['Locrian b4 bb7', 'ultralocrian'],
+					[
+						'C Db Eb Fb Gb Ab Bbb',
+						'C# D E F G A Bb',
+						'D Eb F Gb Ab Bb Cb',
+						'D# E F# G A B C',
+						'E F G Ab Bb C Db',
+						'F Gb Ab Bbb Cb Db Ebb',
+						'F# G A Bb C D Eb',
+						'G Ab Bb Cb Db Eb Fb',
+						'G# A B C D E F',
+						'A Bb C Db Eb F Gb',
+						'A# B C# D E F# G',
+						'B C D Eb F G Ab'
+					]
+				],
+				[
+					'Moll és rokonai',
+					'Melodikus moll',
+					'Melodikus moll b2',
+					'1 b2 b3 4 5 6 7',
+					[0, 1, 3, 5, 7, 9, 11],
+					[316],
+					['Melodic minor b2', 'neapolitan major'],
+					[
+						'C Db Eb F G A B',
+						'C# D E F# G# A# B#',
+						'D Eb F G A B C#',
+						'Eb Fb Gb Ab Bb C D',
+						'E F G A B C# D#',
+						'F Gb Ab Bb C D E',
+						'F# G A B C# D# E#',
+						'G Ab Bb C D E F#',
+						'G# A B C# D# E# F##',
+						'A Bb C D E F# G#',
+						'Bb Cb Db Eb F G A',
+						'B C D E F# G# A#'
+					]
+				],
+				[
+					'Moll és rokonai',
+					'Melodikus moll',
+					'Melodikus moll b2 #4',
+					'1 b2 b3 #4 5 6 7',
+					[0, 1, 3, 6, 7, 9, 11],
+					[318],
+					['Melodic minor b2 #4'],
+					[
+						'C Db Eb F# G A B',
+						'C# D E F## G# A# B#',
+						'D Eb F G# A B C#',
+						'Eb Fb Gb A Bb C D',
+						'E F G A# B C# D#',
+						'F Gb Ab B C D E',
+						'F# G A B# C# D# E#',
+						'G Ab Bb C# D E F#',
+						'Ab Bbb Cb D Eb F G',
+						'A Bb C D# E F# G#',
+						'Bb Cb Db E F G A',
+						'B C D E# F# G# A#'
+					]
+				],
+				[
+					'Moll és rokonai',
+					'Melodikus moll',
+					'Melodikus moll #4',
+					'1 2 b3 #4 5 6 7',
+					[0, 2, 3, 6, 7, 9, 11],
+					[320],
+					['Melodic minor #4', 'lydian diminished'],
+					[
+						'C D Eb F# G A B',
+						'Db Eb Fb G Ab Bb C',
+						'D E F G# A B C#',
+						'Eb F Gb A Bb C D',
+						'E F# G A# B C# D#',
+						'F G Ab B C D E',
+						'F# G# A B# C# D# E#',
+						'G A Bb C# D E F#',
+						'Ab Bb Cb D Eb F G',
+						'A B C D# E F# G#',
+						'Bb C Db E F G A',
+						'B C# D E# F# G# A#'
+					]
+				],
+				[
+					'Moll és rokonai',
+					'Melodikus moll',
+					'Melodikus moll #4 #5',
+					'1 2 b3 #4 #5 6 7',
+					[0, 2, 3, 6, 8, 9, 11],
+					[322],
+					['Melodic minor #4 #5'],
+					[
+						'C D Eb F# G# A B',
+						'Db Eb Fb G A Bb C',
+						'D E F G# A# B C#',
+						'Eb F Gb A B C D',
+						'E F# G A# B# C# D#',
+						'F G Ab B C# D E',
+						'Gb Ab Bbb C D Eb F',
+						'G A Bb C# D# E F#',
+						'Ab Bb Cb D E F G',
+						'A B C D# E# F# G#',
+						'Bb C Db E F# G A',
+						'B C# D E# F## G# A#'
+					]
+				],
+				[
+					'Moll és rokonai',
+					'Melodikus moll',
+					'Melodikus moll #4 b6',
+					'1 2 b3 #4 5 b6 7',
+					[0, 2, 3, 6, 7, 8, 11],
+					[324],
+					['Melodic minor #4 b6', 'hungarian minor', 'magyar moll'],
+					[
+						'C D Eb F# G Ab B',
+						'C# D# E F## G# A B#',
+						'D E F G# A Bb C#',
+						'Eb F Gb A Bb Cb D',
+						'E F# G A# B C D#',
+						'F G Ab B C Db E',
+						'F# G# A B# C# D E#',
+						'G A Bb C# D Eb F#',
+						'Ab Bb Cb D Eb Fb G',
+						'A B C D# E F G#',
+						'Bb C Db E F Gb A',
+						'B C# D E# F# G A#'
+					]
+				],
+				[
+					'Moll és rokonai',
+					'Melodikus moll',
+					'Melodikus moll #4 #6',
+					'1 2 b3 #4 5 #6 7',
+					[0, 2, 3, 6, 7, 10, 11],
+					[326],
+					['Melodic minor #4 #6'],
+					[
+						'C D Eb F# G A# B',
+						'Db Eb Fb G Ab B C',
+						'D E F G# A B# C#',
+						'Eb F Gb A Bb C# D',
+						'E F# G A# B C## D#',
+						'F G Ab B C D# E',
+						'Gb Ab Bbb C Db E F',
+						'G A Bb C# D E# F#',
+						'Ab Bb Cb D Eb F# G',
+						'A B C D# E F## G#',
+						'Bb C Db E F G# A',
+						'B C# D E# F# G## A#'
+					]
+				],
+				[
+					'Moll és rokonai',
+					'Melodikus moll',
+					'Melodikus moll b5',
+					'1 2 b3 4 b5 6 7',
+					[0, 2, 3, 5, 6, 9, 11],
+					[328],
+					['Melodic minor b5'],
+					[
+						'C D Eb F Gb A B',
+						'C# D# E F# G A# B#',
+						'D E F G Ab B C#',
+						'Eb F Gb Ab Bbb C D',
+						'E F# G A Bb C# D#',
+						'F G Ab Bb Cb D E',
+						'F# G# A B C D# E#',
+						'G A Bb C Db E F#',
+						'G# A# B C# D E# F##',
+						'A B C D Eb F# G#',
+						'Bb C Db Eb Fb G A',
+						'B C# D E F G# A#'
+					]
+				],
+				[
+					'Moll és rokonai',
+					'Melodikus moll',
+					'Melodikus moll #6',
+					'1 2 b3 4 5 #6 7',
+					[0, 2, 3, 5, 7, 10, 11],
+					[330],
+					['Melodic minor #6'],
+					[
+						'C D Eb F G A# B',
+						'Db Eb Fb Gb Ab B C',
+						'D E F G A B# C#',
+						'Eb F Gb Ab Bb C# D',
+						'E F# G A B C## D#',
+						'F G Ab Bb C D# E',
+						'F# G# A B C# D## E#',
+						'G A Bb C D E# F#',
+						'Ab Bb Cb Db Eb F# G',
+						'A B C D E F## G#',
+						'Bb C Db Eb F G# A',
+						'B C# D E F# G## A#'
+					]
+				],
+				[
+					'Bővített hangkészletek',
+					'7 hang · pentaton alap',
+					'Moll 7/11 + #4 + 7',
+					'1 b3 4 #4 5 b7 7',
+					[0, 3, 5, 6, 7, 10, 11],
+					[332],
+					['Minor 7/11 + #4 + 7', 'minor 7/11 with #4 and 7'],
+					[
+						'C Eb F F# G Bb B',
+						'Db Fb Gb G Ab Cb C',
+						'D F G G# A C C#',
+						'Eb Gb Ab A Bb Db D',
+						'E G A A# B D D#',
+						'F Ab Bb B C Eb E',
+						'F# A B B# C# E E#',
+						'G Bb C C# D F F#',
+						'Ab Cb Db D Eb Gb G',
+						'A C D D# E G G#',
+						'Bb Db Eb E F Ab A',
+						'B D E E# F# A A#'
+					]
+				],
+				[
+					'Bővített hangkészletek',
+					'7 hang · pentaton alap',
+					'Dúr 6/9 + #2 + #5',
+					'1 2 #2 3 5 #5 6',
+					[0, 2, 3, 4, 7, 8, 9],
+					[334],
+					['Major 6/9 + #2 + #5', 'major 6/9 with #2 and #5'],
+					[
+						'C D D# E G G# A',
+						'Db Eb E F Ab A Bb',
+						'D E E# F# A A# B',
+						'Eb F F# G Bb B C',
+						'E F# F## G# B B# C#',
+						'F G G# A C C# D',
+						'Gb Ab A Bb Db D Eb',
+						'G A A# B D D# E',
+						'Ab Bb B C Eb E F',
+						'A B B# C# E E# F#',
+						'Bb C C# D F F# G',
+						'B C# C## D# F# F## G#'
+					]
+				]
+			],
+			chords: [
+				['dúr', [0, 4, 7]],
+				['m', [0, 3, 7]],
+				['7', [0, 4, 7, 10]],
+				['maj7', [0, 4, 7, 11]],
+				['m7', [0, 3, 7, 10]],
+				['m(maj7)', [0, 3, 7, 11]],
+				['m7b5', [0, 3, 6, 10]],
+				['dim', [0, 3, 6]],
+				['dim7', [0, 3, 6, 9]],
+				['aug', [0, 4, 8]],
+				['maj7#5', [0, 4, 8, 11]],
+				['6', [0, 4, 7, 9]],
+				['m6', [0, 3, 7, 9]],
+				['sus2', [0, 2, 7]],
+				['sus4', [0, 5, 7]]
+			]
+		};
+		const $ = (id) => document.getElementById(id);
+		const families = [
+			'Alapskálák',
+			'Pentatonok',
+			'Bővített hangkészletek',
+			'Dúr és líd',
+			'Mixolíd és domináns',
+			'Moll és rokonai',
+			'Lokriszi',
+			'Szimmetrikus'
+		];
+		const mobile = () => matchMedia('(max-width:740px)').matches;
+		let selected = data.rows.find((r) => r[2] === 'Moll blues'),
+			key = 9,
+			family = selected[0],
+			branch = selected[1],
+			level = 0;
+		const tonic = () => selected[7][key].split(' ')[0];
+		function button(text, action, style = '') {
+			const el = document.createElement('button');
+			el.textContent = text;
+			el.className = style;
+			el.onclick = action;
+			return el;
+		}
+		function pop(id) {
+			for (const [panel, trigger] of [
+				['picker', 'scale'],
+				['keys', 'key']
+			]) {
+				$(panel).hidden = panel !== id;
+				$(trigger).setAttribute('aria-expanded', String(panel === id));
+			}
+		}
+		function draw() {
+			$('key').textContent = tonic();
+			$('scale').textContent = selected[2];
+			$('strip').replaceChildren();
+			const notes = selected[7][key].split(' '),
+				formula = selected[3].split(' ');
+			notes.forEach((name, i) => {
+				const s = document.createElement('span');
+				s.innerHTML = name + '<em>' + formula[i] + '</em>';
+				if (!i) s.className = 'root';
+				$('strip').append(s);
+			});
+			$('details').textContent =
+				selected[6].join(' · ') + '　|　Könyvoldal ' + selected[5].join(', ');
+			$('keys').innerHTML = '<b>' + tonic() + '</b>';
+			for (let i = 0; i < 12; i++) {
+				const pc = (i * 7) % 12,
+					angle = (i * Math.PI) / 6;
+				const el = button(
+					selected[7][pc].split(' ')[0],
+					() => {
+						key = pc;
+						draw();
+						pop();
+						$('key').focus();
+					},
+					pc === key ? 'current' : ''
+				);
+				el.style.left = 50 + 38 * Math.sin(angle) + '%';
+				el.style.top = 50 - 38 * Math.cos(angle) + '%';
+				$('keys').append(el);
+			}
+			$('chord').replaceChildren(new Option('Bármely akkord', ''));
+			data.chords.forEach(([symbol], i) =>
+				$('chord').add(new Option(tonic() + (i === 0 ? '' : symbol), i))
+			);
+			let svg = '<svg width="100%" viewBox="0 0 1080 216">';
+			for (let f = 0; f <= 22; f++)
+				svg += '<path stroke="#998779" d="M' + (46 + 46 * f) + ' 10v196"/>';
+			[4, 11, 7, 2, 9, 4].forEach((open, i) => {
+				const y = 23 + i * 34;
+				svg += '<path stroke="#c3b39f" d="M0 ' + y + 'h1080"/>';
+				for (let f = 0; f <= 22; f++) {
+					const d = selected[4].indexOf((open + f + 12 - key) % 12);
+					if (d < 0) continue;
+					svg +=
+						'<g transform="translate(' +
+						(23 + 46 * f) +
+						' ' +
+						y +
+						')"><circle r="13" fill="' +
+						(d ? '#e7dfd2' : '#f4a437') +
+						'"/><text fill="#171718" text-anchor="middle" y="4" font-size="12">' +
+						formula[d] +
+						'</text></g>';
+				}
+			});
+			$('neck').innerHTML = svg + '</svg>';
+		}
+		const norm = (s) =>
+			s
+				.toLowerCase()
+				.normalize('NFD')
+				.replace(/\p{M}/gu, '')
+				.replaceAll('♯', '#')
+				.replaceAll('♭', 'b')
+				.replaceAll('♮', 'natural')
+				.replace(/[\s,./()–-]/g, '');
+		function render() {
+			const q = norm($('query').value),
+				required = data.chords[$('chord').value]?.[1] ?? [];
+			const rows = data.rows.filter(
+				(r) =>
+					[r[2], r[3], ...r[6]].some((x) => norm(x).includes(q)) &&
+					required.every((n) => r[4].includes(n))
+			);
+			const first = families.filter((a) => rows.some((r) => r[0] === a));
+			if (!first.includes(family)) family = first[0];
+			const subset = rows.filter((r) => r[0] === family);
+			const second = [...new Set(subset.map((r) => r[1]))].sort((a, b) =>
+				a.localeCompare(b, 'hu', { numeric: true })
+			);
+			if (!second.includes(branch)) branch = second[0];
+			const end = subset.filter((r) => r[1] === branch);
+			$('cols').replaceChildren();
+			[first, second, end].forEach((items, i) => {
+				const col = document.createElement('div');
+				col.className = 'col' + (level === i ? ' active' : '');
+				col.innerHTML = '<h3>' + ['Csoport', 'Alcsoport', 'Skála'][i] + '</h3>';
+				const list = document.createElement('div');
+				list.className = 'list';
+				for (const item of items) {
+					const el = button(
+						i === 2 ? item[2] : item,
+						() => {
+							if (i === 2) {
+								selected = item;
+								draw();
+								pop();
+								$('scale').focus();
+								return;
+							}
+							if (i === 0) {
+								family = item;
+								branch = null;
+							} else branch = item;
+							level = i + 1;
+							render();
+						},
+						item === [family, branch, selected][i] ? 'selected' : ''
+					);
+					const hint = document.createElement('small');
+					hint.textContent =
+						i === 2
+							? item[3] + (item === selected ? '  ✓' : '')
+							: rows.filter((r) => r[0] === (i === 0 ? item : family) && (i === 0 || r[1] === item))
+									.length + '  ›';
+					el.append(hint);
+					list.append(el);
+				}
+				col.append(list);
+				$('cols').append(col);
+			});
+			$('count').textContent = rows.length + ' / 153 skála';
+			$('trail').textContent = rows.length
+				? family + '　›　' + branch
+				: 'Nincs találat. Módosítsd a szűrőt.';
+			$('back').disabled = level === 0;
+		}
+		$('scale').onclick = () => {
+			if (!$('picker').hidden) {
+				pop();
+				return;
+			}
+			family = selected[0];
+			branch = selected[1];
+			level = 0;
+			$('query').value = '';
+			$('chord').value = '';
+			pop('picker');
+			render();
+		};
+		$('key').onclick = () => pop($('keys').hidden ? 'keys' : '');
+		$('back').onclick = () => {
+			level = Math.max(0, level - 1);
+			render();
+		};
+		$('query').oninput = $('chord').onchange = () => {
+			level = 0;
+			render();
+		};
+		$('close').onclick = () => {
+			pop();
+			$('scale').focus();
+		};
+		document.addEventListener('keydown', (e) => {
+			if (e.key === 'Escape') pop();
+		});
+		document.addEventListener('pointerdown', (e) => {
+			if (!e.target.closest('.pop,#key,#scale')) pop();
+		});
+		draw();
+		pop('picker');
+		render();
+	</script>
+</html>
