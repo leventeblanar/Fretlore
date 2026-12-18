@@ -21,6 +21,7 @@ export interface Selection {
 	quality: string;
 	system: PositionSystem;
 	hand: Hand;
+	alternate: boolean;
 	exercise: Exercise | '';
 	/** Position id within the system ('1'…'7', 'C'…'D'); '' = the whole neck. */
 	position: string;
@@ -37,6 +38,7 @@ export const DEFAULT_SELECTION: Readonly<Selection> = {
 	system: '3nps',
 	hand: 'index',
 	exercise: '',
+	alternate: false,
 	position: '',
 	octave: false,
 	label: 'interval',
@@ -78,6 +80,7 @@ export function parseSelection(params: Pick<URLSearchParams, 'get'>): Selection 
 	if (label === 'finger' && sel.system === 'window' && sel.position) sel.label = 'finger';
 	if (params.get('frets') === '22') sel.frets = 22;
 
+	sel.alternate = !!sel.exercise && !!sel.position && params.get('alternate') === '1';
 	return sel;
 }
 
@@ -98,5 +101,6 @@ export function serializeSelection(sel: Selection): URLSearchParams {
 	if (sel.frets !== d.frets) params.set('frets', String(sel.frets));
 	if (sel.quality) params.set('chord', sel.quality);
 	if (sel.exercise) params.set('exercise', sel.exercise);
+	if (sel.exercise && sel.position && sel.alternate) params.set('alternate', '1');
 	return params;
 }

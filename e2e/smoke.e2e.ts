@@ -467,21 +467,26 @@ test('scale practice follows the board, shares tempo and cancels on position cha
 	await page.getByLabel('Loop', { exact: true }).check();
 	await page.getByRole('button', { name: /Start metronome/ }).click();
 	await control('Play').click();
-	await expect(page.locator('.practice p').last()).not.toContainText(/^1 \/ 13/);
+	await expect(page.locator('.practice p').last()).not.toContainText(/· 1 \/ 27/);
 	await page.getByRole('button', { name: /Stop metronome/ }).click();
 	await expect(page.locator('html')).toHaveAttribute('data-last-guitar-beat', /^[0-9]/);
-	await expect(page.locator('.practice p').last()).toContainText('13 / 13');
-	await expect(page.locator('.practice p').last()).toContainText('2 / 13');
+	await page.waitForFunction(() =>
+		document
+			.querySelector('.practice .notes button[aria-current=step]')
+			?.getAttribute('aria-label')
+			?.startsWith('27.')
+	);
+	await expect(page.locator('.practice p').last()).toContainText('2 / 27');
 	await control('Pause').click();
 	await control('Play').click();
 	await control('Next position').click();
 	await expect(control('Play')).toBeVisible();
-	await expect(page.locator('.practice p').last()).toContainText('1 / 13');
+	await expect(page.locator('.practice p').last()).toContainText('1 / 27');
 	await page.getByLabel('Sound', { exact: true }).uncheck();
 	await page.getByLabel('Exercise', { exact: true }).selectOption('quads');
 	await expect(page.getByLabel('Sound', { exact: true })).not.toBeChecked();
 	await expect(page.getByLabel('Loop', { exact: true })).toBeChecked();
-	await expect(page.locator('.practice .notes .group')).toHaveCount(4);
+	await expect(page.locator('.practice .notes .group')).toHaveCount(22);
 	await expect(page).toHaveURL(/exercise=quads/);
 	await page.reload();
 	await expect(page.getByLabel('Exercise', { exact: true })).toHaveValue('quads');
@@ -517,4 +522,24 @@ test('finds scales across languages, filters by chord and restores a shared exer
 	await expect(page.getByLabel('Scale type')).toHaveValue('mixolydian sharp 4');
 	await expect(page.locator('circle.chord-tone')).toHaveCount(0);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
+test('full position goes up then changes to the next position going down', async ({ page }) => {
+	await page.goto('/scales?pos=1&exercise=octave');
+	const alternate = page.getByLabel('Alternate direction across positions');
+	const status = page.locator('.practice p').last();
+	await expect(status).toContainText('1 / 35');
+	await alternate.check();
+	await expect(page).toHaveURL(/alternate=1/);
+	await page.reload();
+	await expect(alternate).toBeChecked();
+	await expect(status).toContainText('Ascending · Position 1');
+	await page.locator('.practice .notes button').last().click();
+	await page.getByLabel('Practice tempo').press('End');
+	await page.getByRole('button', { name: 'Play', exact: true }).click();
+	await expect(status).toContainText('Descending · Position 2');
+	await page.getByRole('button', { name: 'Pause', exact: true }).click();
+	await expect(page.locator('.practice .notes button[aria-current="step"]')).toHaveCount(1);
+	await page.getByRole('button', { name: 'Back to the start' }).click();
+	await expect(status).toContainText('Ascending · Position 1');
 });

@@ -17,13 +17,11 @@
 		index = $bindable(),
 		sound = $bindable(),
 		repeat = $bindable(),
-		groupSize,
 		strings
 	}: {
 		steps: ExerciseStep[];
 		sound: boolean;
 		repeat: boolean;
-		groupSize: number;
 		index: number;
 		strings: number;
 	} = $props();
@@ -31,11 +29,17 @@
 
 	let unavailable = $state(false);
 	const current = $derived(steps[index]);
-	const groups = $derived(
-		Array.from({ length: Math.ceil(steps.length / groupSize) }, (_, i) =>
-			steps.slice(i * groupSize, (i + 1) * groupSize)
-		)
-	);
+	const visiblePosition = $derived(current?.position);
+	const groups = $derived.by(() => {
+		const rows: { first: number; notes: ExerciseStep[] }[] = [];
+		steps.forEach((note, i) => {
+			if (note.position !== visiblePosition) return;
+			const row = rows.at(-1);
+			if (row && row.notes[0]?.group === note.group) row.notes.push(note);
+			else rows.push({ first: i, notes: [note] });
+		});
+		return rows;
+	});
 	const midis = $derived(steps.map((n) => n.midi));
 	const silent = $derived(unavailable || midis.some((m) => m < LOWEST || m > HIGHEST));
 	$effect(() => {
@@ -147,7 +151,13 @@
 	</div>
 	{#if current}
 		<p aria-live={playing ? 'off' : 'polite'}>
-			{index + 1} / {steps.length} · <strong>{current.name}</strong> ({current.interval}) · {t().board.string(
+			<strong>{current.descending ? '↓ ' + t().practice.down : '↑ ' + t().practice.up}</strong>
+			{#if current.position}
+				· {current.position.name
+					? t().positions.name(current.position.name) + ' · '
+					: ''}{t().common.frets(current.position.minFret, current.position.maxFret)}
+			{/if}
+			· {index + 1} / {steps.length} · <strong>{current.name}</strong> ({current.interval}) · {t().board.string(
 				strings - current.string
 			)} · {current.fret ? t().board.fret(current.fret) : t().board.openString}{current.finger
 				? ' · ' + t().arpeggios.fingerN(current.finger)
@@ -155,10 +165,10 @@
 		</p>
 	{/if}
 	<div class="row notes">
-		{#each groups as notes, group (group)}
+		{#each groups as group (group.first)}
 			<div class="group">
-				{#each notes as n, j (j)}
-					{@const i = group * groupSize + j}
+				{#each group.notes as n, j (j)}
+					{@const i = group.first + j}
 					<button
 						aria-current={index === i ? 'step' : undefined}
 						aria-label={`${i + 1}. ${n.name}, ${t().board.string(strings - n.string)}, ${t().board.fret(n.fret)}`}

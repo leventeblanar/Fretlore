@@ -15,7 +15,7 @@
 		type Selection
 	} from '#lib/state/selection.ts';
 	import { cagedFits, cagedPositions, supportsCaged } from '#lib/theory/caged.ts';
-	import { windowChoices, windowLayout } from '#lib/theory/scale/windows.ts';
+	import { windowChoices, windowLayout, scaleWindow } from '#lib/theory/scale/windows.ts';
 	import { sameTuning, STANDARD, openMidi } from '#lib/theory/tuning.ts';
 	import { scalePositions, shiftPosition } from '#lib/theory/positions.ts';
 	import { scaleDegrees, scaleOnBoard, tonicName } from '#lib/theory/scales.ts';
@@ -25,8 +25,7 @@
 		EXERCISES,
 		exerciseSteps,
 		nearbyWindow,
-		nineNotePath,
-		octavePath
+		type PracticePosition
 	} from '#lib/theory/scale/exercises.ts';
 	import Card from '#lib/ui/Card.svelte';
 	import KeyWheel from '#lib/ui/KeyWheel.svelte';
@@ -72,26 +71,31 @@
 	let step = $state(0);
 	let sound = $state(true);
 	let repeat = $state(false);
-	const path = $derived(
-		sel.exercise === 'nine'
-			? nineNotePath(notes, degrees.length, active)
-			: sel.exercise
-				? octavePath(notes, degrees.length, active)
-				: []
-	);
+	const following = $derived.by(() => {
+		const next: PracticePosition[] = [];
+		if (!active || !sel.exercise) return next;
+		if (inWindow) {
+			for (let fret = start + 1; fret <= layout.lastStart; fret++) {
+				const shape = scaleWindow(notes, tuning.current, sel.frets, fret, sel.hand);
+				if (shape) next.push(shape);
+			}
+		} else {
+			for (const p of positions.slice(positions.findIndex((p) => p.id === active.id) + 1)) {
+				next.push(sel.octave && p.maxFret + 12 <= sel.frets ? shiftPosition(p, 12) : p);
+			}
+		}
+		return next;
+	});
 	const steps = $derived(
-		sel.exercise ? exerciseSteps(path, sel.exercise, windowPosition?.fingers) : []
+		sel.exercise
+			? exerciseSteps(notes, sel.exercise, sel.alternate ? [active, ...following] : [active])
+			: []
 	);
+	const current = $derived(steps[step]);
+	const shown = $derived(current?.position ?? active);
 	const alternative = $derived(
 		sel.exercise && !steps.length
-			? nearbyWindow(
-					notes,
-					degrees.length,
-					tuning.current,
-					sel.frets,
-					active?.minFret ?? 0,
-					sel.exercise
-				)
+			? nearbyWindow(notes, tuning.current, sel.frets, active?.minFret ?? 0, sel.exercise)
 			: undefined
 	);
 	const exerciseOptions = $derived([
@@ -275,9 +279,9 @@
 			tuning={tuning.current}
 			{notes}
 			label={sel.label}
-			{active}
-			step={steps[step] ?? null}
-			fingers={windowPosition?.fingers ?? new Map()}
+			active={shown}
+			step={current ?? null}
+			fingers={current?.position?.fingers ?? windowPosition?.fingers ?? new Map()}
 		/>
 
 		<ul class="legend" aria-label={t().common.legend}>
@@ -363,19 +367,17 @@
 				groups={[{ label: t().practice.title, options: exerciseOptions }]}
 				bind:value={sel.exercise}
 			/>
+			{#if following.length}
+				<label class="alternate">
+					<input type="checkbox" bind:checked={sel.alternate} />{t().practice.alternate}
+				</label>
+			{/if}
 			{#if steps.length}
 				<p>{t().practice.hint}</p>
 				{#key steps}
 					<ScalePractice
 						bind:sound
 						bind:repeat
-						groupSize={sel.exercise === 'skips' || sel.exercise === 'fourths'
-							? 2
-							: sel.exercise === 'triples'
-								? 3
-								: sel.exercise === 'quads'
-									? 4
-									: steps.length}
 						{steps}
 						strings={tuning.current.strings.length}
 						bind:index={step}
@@ -419,6 +421,14 @@
 </div>
 
 <style>
+	.alternate {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		accent-color: var(--color-primary);
+		font-size: 14px;
+	}
+
 	.windows,
 	.finger-choice {
 		min-width: 0;

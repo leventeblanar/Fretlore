@@ -3,126 +3,127 @@ import type { Position } from '../positions.ts';
 import type { Tuning } from '../tuning.ts';
 import { scaleWindow } from './windows.ts';
 
+// Keep "octave" as the URL id of the original straight run.
 export const EXERCISES = ['octave', 'triples', 'quads', 'skips', 'fourths', 'nine'] as const;
 export type Exercise = (typeof EXERCISES)[number];
+export type PracticePosition = Position & { fingers?: ReadonlyMap<string, number> };
 export interface ExerciseStep extends BoardNote {
 	finger?: number;
 	beats: number;
+	position: PracticePosition | null;
+	descending: boolean;
+	group: number;
 }
 
 function movement(a: BoardNote, b: BoardNote) {
 	return Math.abs(a.fret - b.fret) + 2 * Math.abs(a.string - b.string);
 }
 
-/** Try each tonic from low to high. Keep the cheapest path to each physical
- * alternative of the next degree, so one duplicated pitch never adds a step. */
-export function octavePath(board: readonly BoardNote[], size: number, position: Position | null) {
+/** Cover the entire range. For duplicate pitches keep the least movement
+ * across the run, without losing the string/fret used by the marker. */
+export function positionPath(board: readonly BoardNote[], position: Position | null) {
 	const allowed = position && new Set(position.notes.map((n) => n.string + '-' + n.fret));
-	const notes = board.filter((n) => !allowed || allowed.has(n.string + '-' + n.fret));
-	const roots = [...new Set(notes.filter((n) => n.degree === 1).map((n) => n.midi))].sort(
-		(a, b) => a - b
-	);
-	for (const root of roots) {
-		let paths = notes
-			.filter((n) => n.midi === root)
-			.map((note) => ({ note, cost: 0, path: [note] }));
-		for (let i = 1; i <= size && paths.length; i++) {
-			const candidates = notes.filter((n) =>
-				i === size
-					? n.midi === root + 12
-					: n.degree === i + 1 && n.midi > root && n.midi < root + 12
-			);
-			paths = candidates.map((note) => {
-				const best = paths
-					.map((p) => ({ cost: p.cost + movement(p.note, note), path: p.path }))
-					.reduce((a, b) => (a.cost <= b.cost ? a : b));
-				return { note, cost: best.cost, path: [...best.path, note] };
-			});
-		}
-		if (paths.length) return paths.reduce((a, b) => (a.cost <= b.cost ? a : b)).path;
-	}
-	return [];
-}
-
-/** Three consecutive scale notes on each of three adjacent strings (pp. 349–350).
- * Prefer compact runs on the middle strings. */
-export function nineNotePath(board: readonly BoardNote[], size: number, position: Position | null) {
-	const allowed = position && new Set(position.notes.map((n) => n.string + '-' + n.fret));
-	const strings = new Map<number, BoardNote[]>();
+	const pitches = new Map<number, BoardNote[]>();
 	for (const n of board) {
 		if (allowed && !allowed.has(n.string + '-' + n.fret)) continue;
-		const row = strings.get(n.string) ?? [];
+		const row = pitches.get(n.midi) ?? [];
 		row.push(n);
-		strings.set(n.string, row);
+		pitches.set(n.midi, row);
 	}
-	let best: BoardNote[] = [];
-	let score = Infinity;
-	for (const [string, row] of strings) {
-		for (let i = 0; i + 2 < row.length; i++) {
-			const run = row.slice(i, i + 3);
-			for (let offset = 1; offset <= 2; offset++) {
-				const last = run.at(-1);
-				const next = strings.get(string + offset);
-				if (!last || !next) break;
-				const j = next.findIndex(
-					(n) =>
-						n.midi > last.midi && n.midi < last.midi + 12 && n.degree === (last.degree % size) + 1
-				);
-				if (j < 0 || j + 3 > next.length) break;
-				run.push(...next.slice(j, j + 3));
-			}
-			if (run.length !== 9) continue;
-			const frets = run.map((n) => n.fret);
-			const span = Math.max(...frets) - Math.min(...frets);
-			const cost = span * 10 + Math.abs(string - 1);
-			if (span <= 6 && cost < score) {
-				best = run;
-				score = cost;
-			}
-		}
+	let paths: { note: BoardNote; cost: number; path: BoardNote[] }[] = [];
+	for (const candidates of [...pitches.entries()].sort(([a], [b]) => a - b).map(([, row]) => row)) {
+		paths = candidates.map((note) => {
+			if (!paths.length) return { note, cost: 0, path: [note] };
+			const best = paths
+				.map((p) => ({ cost: p.cost + movement(p.note, note), path: p.path }))
+				.reduce((a, b) => (a.cost <= b.cost ? a : b));
+			return { note, cost: best.cost, path: [...best.path, note] };
+		});
 	}
-	return best;
+	return paths.length ? paths.reduce((a, b) => (a.cost <= b.cost ? a : b)).path : [];
 }
 
-export function exerciseSteps(
-	path: readonly BoardNote[],
-	exercise: Exercise,
-	fingers?: ReadonlyMap<string, number>
-): ExerciseStep[] {
-	const width = exercise === 'triples' ? 3 : 4;
-	let order: BoardNote[];
-	if (exercise === 'octave' || exercise === 'nine')
-		order = [...path, ...path.slice(0, -1).reverse()];
-	else if (exercise === 'skips' || exercise === 'fourths') {
-		order = path.flatMap((note, i) => {
+function ascending(path: BoardNote[], exercise: Exercise) {
+	if (exercise === 'octave') return path.length > 1 ? [path] : [];
+	if (exercise === 'skips' || exercise === 'fourths') {
+		return path.flatMap((note, i) => {
 			const next = exercise === 'skips' ? path[i + 2] : path.find((n) => n.midi === note.midi + 5);
-			return next ? [note, next] : [];
+			return next ? [[note, next]] : [];
 		});
-	} else order = path.flatMap((_, i) => (i + width <= path.length ? path.slice(i, i + width) : []));
-	return order.map((n) => {
-		const finger = fingers?.get(n.string + '-' + n.fret);
-		return { ...n, beats: 1, ...(finger === undefined ? {} : { finger }) };
-	});
+	}
+	const width = exercise === 'nine' ? 9 : exercise === 'triples' ? 3 : 4;
+	const groups: BoardNote[][] = [];
+	// Advance a three-note row at a time for the nine-note drill. Anchor
+	// its last complete group to the top even on a non-3NPS fingering.
+	for (let i = 0; i + width <= path.length; i += width === 9 ? 3 : 1)
+		groups.push(path.slice(i, i + width));
+	if (groups.length && groups.at(-1)?.at(-1) !== path.at(-1)) groups.push(path.slice(-width));
+	return groups;
+}
+
+/** One position turns around at the top. With several, change direction
+ * at each new position. If the last pass goes up, finish by coming down. */
+export function exerciseSteps(
+	board: readonly BoardNote[],
+	exercise: Exercise,
+	positions: readonly (PracticePosition | null)[]
+) {
+	const steps: ExerciseStep[] = [];
+	let group = 0;
+	let descending = false;
+	function append(
+		groups: BoardNote[][],
+		position: PracticePosition | null,
+		down: boolean,
+		turn = false
+	) {
+		const ordered = down ? groups.slice().reverse() : groups;
+		for (const [i, row] of ordered.entries()) {
+			const notes = down ? row.slice().reverse() : row;
+			for (const [j, n] of notes.entries()) {
+				if (turn && i === 0 && j === 0) continue;
+				const finger = position?.fingers?.get(n.string + '-' + n.fret);
+				steps.push({
+					...n,
+					beats: 1,
+					position,
+					descending: down,
+					group,
+					...(finger === undefined ? {} : { finger })
+				});
+			}
+			group++;
+		}
+	}
+	let last: BoardNote[][] = [];
+	let finalPosition: PracticePosition | null = null;
+	for (const position of positions) {
+		const groups = ascending(positionPath(board, position), exercise);
+		if (!groups.length) {
+			if (!steps.length) return [];
+			continue;
+		}
+		append(groups, position, descending);
+		last = groups;
+		finalPosition = position;
+		descending = !descending;
+	}
+	if (descending) append(last, finalPosition, true, true);
+	return steps;
 }
 
 export function nearbyWindow(
 	board: readonly BoardNote[],
-	size: number,
 	tuning: Tuning,
 	frets: number,
 	from: number,
-	exercise: Exercise = 'octave'
+	exercise: Exercise
 ) {
 	const starts = Array.from({ length: frets - 3 }, (_, i) => i).sort(
 		(a, b) => Math.abs(a - from) - Math.abs(b - from)
 	);
 	return starts.find((start) => {
 		const shape = scaleWindow(board, tuning, frets, start, 'index');
-		if (!shape) return false;
-		const path =
-			exercise === 'nine'
-				? nineNotePath(shape.notes, size, null)
-				: octavePath(shape.notes, size, null);
-		return exerciseSteps(path, exercise).length > 0;
+		return shape && ascending(positionPath(shape.notes, null), exercise).length > 0;
 	});
 }

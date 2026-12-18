@@ -95,3 +95,11 @@ it('shares the exercise without autoplay and ignores unknown templates', () => {
 	}
 	expect(parse('exercise=unknown')).toEqual(DEFAULT_SELECTION);
 });
+
+it('shares alternating practice only when a starting position and exercise are selected', () => {
+	const sel = parse('pos=1&exercise=octave&alternate=1');
+	expect(sel.alternate).toBe(true);
+	expect(parseSelection(serializeSelection(sel))).toEqual(sel);
+	expect(parse('exercise=octave&alternate=1').alternate).toBe(false);
+	expect(parse('pos=1&alternate=1').alternate).toBe(false);
+});
