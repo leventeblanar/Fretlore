@@ -2,6 +2,12 @@
 
 [Fejlesztési terv](docs/SCALES_DEPLOYMENT_PLAN.md) · [155 oldalpár jegyzéke](docs/scale-audit.csv)
 
+## 2026-12-18 – közös választó az Akkordok és Arpeggiók oldalon
+
+- [x] A `src/lib/ui/MusicPicker.svelte` kezeli a három oldal közös felületét, a kvintkört, a billentyűzetet és a mobilos visszalépést. A `ScaleFinder.svelte` és a `QualityFinder.svelte` adja át a megfelelő katalógust.
+- [x] A `src/lib/quality-tree.ts` az Akkordok 15 és az Arpeggiók 43 típusát rendezi csoportokba. A keresés névvel, akkordjellel és képlettel is működik. Az akkordhoz hozzáadott hangok külön állíthatók.
+- [ ] Telefonos próbán nyisd meg az `/arpeggios?q=7%235sus4` linket, majd nézd meg a kijelölt szeptimakkord alcsoportját és a hosszú neveket.
+
 ## 2026-12-18 – közös Key és Scale sáv
 
 - [x] A Skálák oldal tetején a két gomb nyitja a kvintkört és a skálaválasztót. A `src/lib/scale-tree.ts` 8 csoportba és 29 alcsoportba rendezi a 153 skálát. Új skála felvételekor itt is add meg az azonosítóját. A fordításokat az `i18n/messages.ts` tartalmazza.
@@ -38,5 +44,5 @@ Próbák a helyi előnézetben
 
 - `src/lib/theory/scale/definitions.ts` a library.ts képleteinek és a Tonal skáláinak feloldása. A `scales.ts` a hangnevekhez és a hangnem kiválasztásához is ezt használja.
 - `src/lib/theory/scale/windows.ts` a teljes térképből válogat. A `src/routes/scales/+page.svelte` kapcsolja a fogólaphoz. A `src/lib/state/selection.ts` kezeli a sys=window, start, hand és label=finger paramétereket.
-- Kiindulás 221 teszt. Most 244 Vitest és 28 Playwright teszt sikeres, a lint, a build és a pnpm check is átment. A lefedettségi mátrix 153 × 12 hangnem × 12 hangolás × 2 bundszám.
+- Kiindulás 221 teszt. Most 246 Vitest és 29 Playwright teszt sikeres, a lint, a build és a pnpm check is átment. A lefedettségi mátrix 153 × 12 hangnem × 12 hangolás × 2 bundszám.
 - Újraellenőrzés: `pnpm lint`, `pnpm check`, `pnpm test`, `pnpm build`, `pnpm test:e2e`. A 4199-es meglévő Vite előnézet miatt a Playwright a friss builden ideiglenes konfigurációval futott, a webServer parancsa `pnpm preview --bypass-lock` volt a 4173-as porton. A projekt eredeti konfigurációja változatlan.

@@ -4,7 +4,6 @@
 	import { preload, strum } from '#lib/audio/guitar.ts';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { qualityOptions } from '#lib/catalog.ts';
 	import { t } from '#lib/i18n/locale.svelte.ts';
 	import Fretboard from '#lib/fretboard/Fretboard.svelte';
 	import {
@@ -35,9 +34,8 @@
 		type Voicing
 	} from '#lib/theory/voicings.ts';
 	import Card from '#lib/ui/Card.svelte';
-	import KeyWheel from '#lib/ui/KeyWheel.svelte';
+	import QualityFinder from '#lib/ui/QualityFinder.svelte';
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
-	import Select from '#lib/ui/Select.svelte';
 	import ToneChips from '#lib/ui/ToneChips.svelte';
 	import VoicingPicker from '#lib/ui/VoicingPicker.svelte';
 
@@ -263,8 +261,6 @@
 		{ family: 'other', text: t().common.otherChordTones },
 		{ family: 'out', text: t().chords.notInVoicingLegend }
 	]);
-
-	const qualityGroups = $derived(qualityOptions(t()));
 </script>
 
 <svelte:head><title>{chord.symbol} · {t().chords.title} · FretNoesis</title></svelte:head>
@@ -272,20 +268,7 @@
 <div class="page">
 	<Card variant="panel">
 		<div class="hero">
-			<div>
-				<p class="eyebrow">{t().chords.eyebrow}</p>
-				<h1>{chord.symbol}</h1>
-				<p class="formula">
-					{#each chord.tones as tone (tone.label)}
-						<span
-							class:optional={!tone.required}
-							title={tone.required ? undefined : t().chords.optional}
-						>
-							{tone.label}<small>{tone.name}</small>
-						</span>
-					{/each}
-				</p>
-			</div>
+			<QualityFinder bind:value={sel.quality} bind:pc={sel.rootPc} {nameFor} />
 			<div class="control">
 				<span aria-hidden="true">{t().common.labels}</span>
 				<SegmentedControl
@@ -294,6 +277,19 @@
 					bind:value={sel.label}
 				/>
 			</div>
+		</div>
+		<div class="formula">
+			<h1>{chord.symbol}</h1>
+			<ol aria-label={t().common.chordTones}>
+				{#each chord.tones as tone (tone.label)}
+					<li
+						class:optional={!tone.required}
+						title={tone.required ? undefined : t().chords.optional}
+					>
+						{tone.label}<small>{tone.name}</small>
+					</li>
+				{/each}
+			</ol>
 		</div>
 
 		<Fretboard
@@ -368,36 +364,26 @@
 		</div>
 	</Card>
 
-	<div class="grid">
-		<Card title={t().common.root}>
-			<KeyWheel bind:value={sel.rootPc} name={nameFor} />
-		</Card>
-
-		<Card title={t().common.chord}>
-			<div class="chord-controls">
-				<Select label={t().common.chordType} groups={qualityGroups} bind:value={sel.quality} />
-				<div class="field">
-					<span class="field-label" id="added-label">{t().chords.addedTones}</span>
-					{#if close}
-						<p class="hint">
-							{t().chords.closeHint(chord.tones.map((tone) => tone.label).join('–'))}
-						</p>
-						<button type="button" class="primary" onclick={() => (sel.mode = 'full')}>
-							{t().chords.full}
-						</button>
-					{:else}
-						<ToneChips
-							label={t().chords.addedTones}
-							{chips}
-							bind:value={sel.added}
-							order={ADDED_TONES.map((tone) => tone.id)}
-						/>
-						<p class="hint">{t().chords.chipsHint(byString)}</p>
-					{/if}
-				</div>
-			</div>
-		</Card>
-	</div>
+	<Card title={t().chords.addedTones}>
+		<div class="field">
+			{#if close}
+				<p class="hint">
+					{t().chords.closeHint(chord.tones.map((tone) => tone.label).join('–'))}
+				</p>
+				<button type="button" class="primary" onclick={() => (sel.mode = 'full')}>
+					{t().chords.full}
+				</button>
+			{:else}
+				<ToneChips
+					label={t().chords.addedTones}
+					{chips}
+					bind:value={sel.added}
+					order={ADDED_TONES.map((tone) => tone.id)}
+				/>
+				<p class="hint">{t().chords.chipsHint(byString)}</p>
+			{/if}
+		</div>
+	</Card>
 
 	<Card
 		title={byString
@@ -450,29 +436,36 @@
 	.hero {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: flex-end;
+		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-4);
-		margin-bottom: var(--space-5);
+		margin-bottom: var(--space-3);
 	}
 
-	.eyebrow {
-		font-size: 12px;
-		font-weight: 500;
-		color: var(--color-text-muted);
-	}
-
-	.formula {
+	.formula,
+	.formula ol {
 		display: flex;
+		align-items: baseline;
 		flex-wrap: wrap;
 		gap: var(--space-3);
-		margin-top: var(--space-1);
+	}
+	.formula {
+		margin-bottom: var(--space-4);
 		font-family: var(--font-mono);
 		font-size: 14px;
 		color: var(--color-text-secondary);
 	}
-
-	.formula span {
+	.formula h1 {
+		font-size: 16px;
+		color: var(--color-primary);
+		overflow-wrap: anywhere;
+	}
+	.formula ol {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+	}
+	.formula li {
 		display: inline-flex;
 		align-items: baseline;
 		gap: 4px;
@@ -562,26 +555,9 @@
 		border-top: 1px solid var(--color-border);
 	}
 
-	.grid {
-		display: grid;
-		grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr);
-		gap: var(--space-4);
-	}
-
-	.chord-controls {
-		display: grid;
-		gap: var(--space-5);
-	}
-
 	.field {
 		display: grid;
 		gap: var(--space-2);
-	}
-
-	.field-label {
-		font-size: 13px;
-		font-weight: 500;
-		color: var(--color-text-muted);
 	}
 
 	.field .primary {
@@ -649,11 +625,5 @@
 
 	.primary:active {
 		background: var(--color-primary-active);
-	}
-
-	@media (max-width: 900px) {
-		.grid {
-			grid-template-columns: minmax(0, 1fr);
-		}
 	}
 </style>

@@ -10,7 +10,6 @@
 	import Volume2 from '@lucide/svelte/icons/volume-2';
 	import VolumeX from '@lucide/svelte/icons/volume-x';
 	import { play, preload, stopAll } from '#lib/audio/guitar.ts';
-	import { arpeggioQualityOptions } from '#lib/catalog.ts';
 	import { t } from '#lib/i18n/locale.svelte.ts';
 	import Fretboard from '#lib/fretboard/Fretboard.svelte';
 	import {
@@ -37,10 +36,9 @@
 	import { stringNames } from '#lib/i18n/strings.ts';
 	import { restoreTuning, tuning, withTuning } from '#lib/state/tuning.svelte.ts';
 	import Card from '#lib/ui/Card.svelte';
-	import KeyWheel from '#lib/ui/KeyWheel.svelte';
+	import QualityFinder from '#lib/ui/QualityFinder.svelte';
 	import PositionPicker from '#lib/ui/PositionPicker.svelte';
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
-	import Select from '#lib/ui/Select.svelte';
 
 	const FRETS = 24;
 
@@ -314,8 +312,6 @@
 		{ family: 'seventh', text: t().common.seventh },
 		{ family: 'other', text: t().common.otherChordTones }
 	]);
-
-	const qualityGroups = $derived(arpeggioQualityOptions(t()));
 </script>
 
 <svelte:head><title>{chord.symbol} arpeggio · FretNoesis</title></svelte:head>
@@ -323,15 +319,7 @@
 <div class="page">
 	<Card variant="panel">
 		<div class="hero">
-			<div>
-				<p class="eyebrow">Arpeggio</p>
-				<h1>{chord.symbol}</h1>
-				<p class="formula">
-					{#each chord.tones as tone (tone.label)}
-						<span>{tone.label}<small>{tone.name}</small></span>
-					{/each}
-				</p>
-			</div>
+			<QualityFinder arpeggio bind:value={sel.quality} bind:pc={sel.rootPc} {nameFor} />
 			<div class="control">
 				<span aria-hidden="true">{t().common.labels}</span>
 				<SegmentedControl
@@ -340,6 +328,14 @@
 					bind:value={sel.label}
 				/>
 			</div>
+		</div>
+		<div class="formula">
+			<h1>{chord.symbol}</h1>
+			<ol aria-label={t().common.chordTones}>
+				{#each chord.tones as tone (tone.label)}
+					<li>{tone.label}<small>{tone.name}</small></li>
+				{/each}
+			</ol>
 		</div>
 
 		<div class="pager">
@@ -551,26 +547,6 @@
 			<p class="empty">{t().arpeggios.empty}</p>
 		{/if}
 	</Card>
-
-	<div class="grid">
-		<Card title={t().common.root}>
-			<KeyWheel bind:value={sel.rootPc} name={nameFor} />
-		</Card>
-
-		<Card title={t().common.chord}>
-			<div class="chord">
-				<Select label={t().common.chordType} groups={qualityGroups} bind:value={sel.quality} />
-				<ol class="tones" aria-label={t().common.chordTones}>
-					{#each chord.tones as tone (tone.label)}
-						<li class:root={tone.role === 'root'}>
-							<span class="interval">{tone.label}</span>
-							<span class="note">{tone.name}</span>
-						</li>
-					{/each}
-				</ol>
-			</div>
-		</Card>
-	</div>
 </div>
 
 <style>
@@ -583,29 +559,36 @@
 	.hero {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: flex-end;
+		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-4);
-		margin-bottom: var(--space-5);
+		margin-bottom: var(--space-3);
 	}
 
-	.eyebrow {
-		font-size: 12px;
-		font-weight: 500;
-		color: var(--color-text-muted);
-	}
-
-	.formula {
+	.formula,
+	.formula ol {
 		display: flex;
+		align-items: baseline;
 		flex-wrap: wrap;
 		gap: var(--space-3);
-		margin-top: var(--space-1);
+	}
+	.formula {
+		margin-bottom: var(--space-4);
 		font-family: var(--font-mono);
 		font-size: 14px;
 		color: var(--color-text-secondary);
 	}
-
-	.formula span {
+	.formula h1 {
+		font-size: 16px;
+		color: var(--color-primary);
+		overflow-wrap: anywhere;
+	}
+	.formula ol {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+	}
+	.formula li {
 		display: inline-flex;
 		align-items: baseline;
 		gap: 4px;
@@ -861,57 +844,6 @@
 		outline-offset: 2px;
 	}
 
-	.grid {
-		display: grid;
-		grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr);
-		gap: var(--space-4);
-	}
-
-	.chord {
-		display: grid;
-		gap: var(--space-4);
-	}
-
-	.tones {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
-		gap: var(--space-3);
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-
-	.tones li {
-		display: grid;
-		gap: 2px;
-		padding: var(--space-3);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		background: var(--color-surface-raised);
-	}
-
-	.tones .interval {
-		font-family: var(--font-mono);
-		font-size: 13px;
-		font-weight: 600;
-		color: var(--color-text-secondary);
-	}
-
-	.tones .note {
-		font-size: 22px;
-		font-weight: 700;
-	}
-
-	.tones li.root {
-		border-color: var(--color-primary);
-		background: var(--color-primary-soft);
-	}
-
-	.tones .root .note,
-	.tones .root .interval {
-		color: var(--color-primary);
-	}
-
 	.family-hint {
 		max-width: 60ch;
 		font-size: 13px;
@@ -922,11 +854,5 @@
 		font-family: var(--font-mono);
 		font-size: 11px;
 		color: var(--color-text-secondary);
-	}
-
-	@media (max-width: 900px) {
-		.grid {
-			grid-template-columns: minmax(0, 1fr);
-		}
 	}
 </style>

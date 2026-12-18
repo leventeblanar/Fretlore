@@ -281,6 +281,26 @@ const en = {
 		} as Record<string, { label: string; title: string }>
 	},
 	qualities: {
+		search: 'Find a chord',
+		empty: 'No matching chord types.',
+		families: {
+			three: 'Three-note chords',
+			sevenths: 'Seventh chords',
+			colors: 'Sixths and other colors'
+		},
+		branches: {
+			basic: 'Major and minor',
+			fifths: 'Altered fifth',
+			suspended: 'Suspended',
+			shell: 'Omitted fifth',
+			major: 'Major seventh · 7',
+			minor: 'Minor seventh · b7',
+			diminished: 'Diminished seventh · bb7',
+			sixths: 'Sixth chords',
+			fourths: 'Fourth-based',
+			ninths: 'Added ninths',
+			dominant: 'Extended dominants'
+		},
 		groups: { triads: 'Triads', fourNote: 'Four-note chords', more: 'More' },
 		names: {
 			maj: 'Major',
@@ -693,6 +713,26 @@ const hu: Messages = {
 		}
 	},
 	qualities: {
+		search: 'Akkordkeresés',
+		empty: 'Nincs megfelelő akkordtípus.',
+		families: {
+			three: 'Háromhangú akkordok',
+			sevenths: 'Szeptimakkordok',
+			colors: 'Szextek és más színezések'
+		},
+		branches: {
+			basic: 'Dúr és moll',
+			fifths: 'Módosított kvint',
+			suspended: 'Felfüggesztett',
+			shell: 'Kihagyott kvint',
+			major: 'Nagy szeptim · 7',
+			minor: 'Kis szeptim · b7',
+			diminished: 'Szűkített szeptim · bb7',
+			sixths: 'Szextakkordok',
+			fourths: 'Kvartot tartalmazó',
+			ninths: 'Hozzáadott nóna',
+			dominant: 'Bővített dominánsok'
+		},
 		groups: { triads: 'Hármashangzatok', fourNote: 'Négyeshangzatok', more: 'Továbbiak' },
 		names: {
 			maj: 'Dúr',

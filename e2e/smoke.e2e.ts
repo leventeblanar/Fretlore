@@ -237,10 +237,48 @@ test('the pager above the neck steps through the positions along the neck', asyn
 	);
 });
 
-test('the arpeggio chord picker offers every Tonal three- and four-note type', async ({ page }) => {
+test('the chord picker changes root and quality and preserves added tones', async ({ page }) => {
+	await page.goto('/chords?add=9');
+	await page.getByRole('button', { name: 'Root · C' }).click();
+	await page
+		.getByRole('group', { name: 'Key (circle of fifths)' })
+		.getByText('D', { exact: true })
+		.click();
+	const trigger = page.getByRole('button', { name: /^Chord type ·/ });
+	await trigger.click();
+	const panel = page.getByRole('dialog', { name: 'Chord type' });
+	await panel.getByRole('button', { name: /Seventh chords/ }).click();
+	await panel.getByRole('button', { name: /Minor seventh · b7/ }).click();
+	await expect(page.locator('h1')).toHaveText('D(9)');
+	await panel.getByRole('button', { name: /Half-diminished/ }).click();
+	await expect(page).toHaveURL(/root=D&q=m7b5&add=9/);
+	await page.reload();
+	await expect(page.locator('h1')).toHaveText('Dm7b5(9)');
+	await trigger.click();
+	await panel.getByRole('searchbox').fill('7#5sus4');
+	await expect(panel.getByRole('status')).toContainText('No matching chord types');
+	await page.keyboard.press('Escape');
+});
+
+test('the mobile arpeggio picker restores extra types and searches by name', async ({ page }) => {
+	await page.setViewportSize({ width: 375, height: 812 });
 	await page.goto('/arpeggios?q=7%235sus4');
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('C7#5sus4');
-	await expect(page.locator('optgroup[label="More"] option')).toHaveCount(28);
+	const trigger = page.getByRole('button', { name: /^Chord type ·/ });
+	await trigger.click();
+	const panel = page.getByRole('dialog', { name: 'Chord type' });
+	await panel.getByRole('button', { name: /Seventh chords/, pressed: true }).click();
+	await panel.getByRole('button', { name: /Suspended/, pressed: true }).click();
+	await expect(panel.getByRole('button', { name: /^7#5sus4/, pressed: true })).toBeVisible();
+	await panel.getByRole('button', { name: /^M7sus4/ }).click();
+	await expect(page.locator('h1')).toHaveText('CM7sus4');
+	await trigger.click();
+	const search = panel.getByRole('searchbox');
+	await search.fill('felszukitett');
+	await search.press('Enter');
+	await expect(page.locator('h1')).toHaveText('Cm7b5');
+	await expect(page).toHaveURL(/q=m7b5/);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 
 test('a progression is built from degree blocks, reordered by dragging, and played', async ({
