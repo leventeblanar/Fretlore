@@ -5,7 +5,8 @@
 	import '#lib/styles/tokens.css';
 	import '#lib/styles/global.css';
 
-	import favicon from '#lib/assets/favicon.svg';
+	import favicon from '#lib/assets/favicon.png';
+	import appleTouchIcon from '#lib/assets/apple-touch-icon.png';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
@@ -51,7 +52,8 @@
 </script>
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
+	<link rel="icon" type="image/png" href={favicon} />
+	<link rel="apple-touch-icon" href={appleTouchIcon} />
 </svelte:head>
 
 <svelte:window {onkeydown} />
