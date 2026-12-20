@@ -338,7 +338,7 @@
 				<button
 					type="button"
 					class="icon"
-					aria-label={t().arpeggios.previousPosition}
+					aria-label={t().common.previousPosition}
 					disabled={!stops.length}
 					onclick={() => turn(-1)}
 				>
@@ -347,7 +347,7 @@
 				<button
 					type="button"
 					class="icon"
-					aria-label={t().arpeggios.nextPosition}
+					aria-label={t().common.nextPosition}
 					disabled={!stops.length}
 					onclick={() => turn(1)}
 				>

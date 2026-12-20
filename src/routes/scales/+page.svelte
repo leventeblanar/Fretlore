@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import ScaleFinder from '#lib/ui/ScaleFinder.svelte';
@@ -17,7 +19,7 @@
 	import { cagedFits, cagedPositions, supportsCaged } from '#lib/theory/caged.ts';
 	import { windowChoices, windowLayout, scaleWindow } from '#lib/theory/scale/windows.ts';
 	import { sameTuning, STANDARD, openMidi } from '#lib/theory/tuning.ts';
-	import { scalePositions, shiftPosition } from '#lib/theory/positions.ts';
+	import { scalePositions, shiftPosition, type Position } from '#lib/theory/positions.ts';
 	import { scaleDegrees, scaleOnBoard, tonicName } from '#lib/theory/scales.ts';
 	import { restoreTuning, tuning, withTuning } from '#lib/state/tuning.svelte.ts';
 	import ScalePractice from '#lib/ui/ScalePractice.svelte';
@@ -205,16 +207,54 @@
 					: '')
 		}))
 	);
-	function moveWindow(delta: number) {
-		const count = layout.lastStart + 1;
-		sel.position = String(
-			sel.position === ''
-				? delta > 0
-					? 0
-					: count - 1
-				: (Number(sel.position) + delta + count) % count
-		);
+	// The pager above the neck: every window start, or every position of the system in
+	// both octaves where it fits, from the nut up.
+	const stops = $derived.by(() => {
+		if (inWindow)
+			return Array.from({ length: layout.lastStart + 1 }, (_, i) => ({
+				id: String(i),
+				octave: false,
+				minFret: i,
+				maxFret: i + 4 + Number(layout.shift)
+			}));
+		return positions
+			.flatMap((p) => [
+				{ id: p.id, octave: false, minFret: p.minFret, maxFret: p.maxFret },
+				...(p.maxFret + 12 <= sel.frets
+					? [{ id: p.id, octave: true, minFret: p.minFret + 12, maxFret: p.maxFret + 12 }]
+					: [])
+			])
+			.sort((a, b) => a.minFret - b.minFret || a.maxFret - b.maxFret);
+	});
+	const stopIndex = $derived(
+		sel.position === ''
+			? -1
+			: inWindow
+				? start
+				: stops.findIndex((x) => x.id === sel.position && x.octave === Boolean(sel.octave && upper))
+	);
+	/** The previous (-1) or next (1) stop along the neck, round from the end to the start. */
+	function turn(delta: 1 | -1) {
+		const n = stops.length;
+		if (!n) return;
+		const i = stopIndex < 0 ? (delta > 0 ? 0 : n - 1) : (stopIndex + delta + n) % n;
+		const next = stops[i];
+		if (!next) return;
+		sel.position = next.id;
+		sel.octave = next.octave;
 	}
+	const positionName = (p: Position) => {
+		const name = p.name ? t().positions.name(p.name) : p.id;
+		return p.variant ? `${name} · ${p.variant}` : name;
+	};
+	const shownName = $derived(
+		inWindow ? t().scales.window : base ? positionName(base) : t().positions.wholeNeck
+	);
+	const shownRange = $derived(
+		stopIndex < 0
+			? null
+			: `${range(active ?? stops[stopIndex] ?? { minFret: 0, maxFret: 0 })} · ${stopIndex + 1} / ${stops.length}`
+	);
 
 	const octaveOptions = $derived(
 		base && upper
@@ -306,6 +346,33 @@
 				</details>
 			{/if}
 		</div>
+		<div class="pager">
+			<div class="pager-buttons">
+				<button
+					type="button"
+					class="icon"
+					aria-label={t().common.previousPosition}
+					disabled={!stops.length}
+					onclick={() => turn(-1)}
+				>
+					<ChevronLeft size={20} />
+				</button>
+				<button
+					type="button"
+					class="icon"
+					aria-label={t().common.nextPosition}
+					disabled={!stops.length}
+					onclick={() => turn(1)}
+				>
+					<ChevronRight size={20} />
+				</button>
+			</div>
+			<p class="pager-now" aria-live="polite">
+				<strong>{stopIndex < 0 ? t().positions.wholeNeck : shownName}</strong>
+				{#if shownRange}<span>{shownRange}</span>{/if}
+			</p>
+		</div>
+
 		<Fretboard
 			{chordPitches}
 			frets={sel.frets}
@@ -349,20 +416,6 @@
 							groups={[{ label: t().scales.window, options: windowOptions }]}
 							bind:value={sel.position}
 						/>
-						<button
-							type="button"
-							aria-label={t().arpeggios.previousPosition}
-							onclick={() => moveWindow(-1)}
-						>
-							←
-						</button>
-						<button
-							type="button"
-							aria-label={t().arpeggios.nextPosition}
-							onclick={() => moveWindow(1)}
-						>
-							→
-						</button>
 					</div>
 					{#if windowPosition}
 						<div class="finger-choice">
@@ -470,8 +523,7 @@
 		font-size: 13px;
 		color: var(--color-text-muted);
 	}
-	.practice button,
-	.positions button {
+	.practice button {
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-sm);
 		background: var(--color-surface-raised);
@@ -480,6 +532,36 @@
 		min-height: 40px;
 		cursor: pointer;
 	}
+	.pager {
+		display: grid;
+		justify-items: start;
+		gap: var(--space-2);
+		margin-bottom: var(--space-3);
+	}
+
+	.pager-buttons {
+		display: flex;
+		gap: var(--space-2);
+	}
+
+	.pager-now {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--space-2);
+		margin: 0;
+	}
+
+	.pager-now span {
+		color: var(--color-text-muted);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.icon:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
+
 	.positions .control {
 		align-items: end;
 		flex-direction: row;

@@ -89,6 +89,25 @@ test('a position near the nut can be shown an octave higher', async ({ page }) =
 	await expect(page.locator('g.note:not(.out)[aria-label*="open string"]')).toHaveCount(0);
 });
 
+test('the scales pager steps through the positions along the neck', async ({ page }) => {
+	await page.goto('/scales');
+	const now = page.locator('.pager-now');
+	await expect(now).toContainText('Whole neck');
+	await page.getByRole('button', { name: 'Next position' }).click();
+	await expect(now).toContainText('1 /');
+	await expect(page).toHaveURL(/[?&]pos=/);
+	await page.getByRole('button', { name: 'Previous position' }).click();
+	await page.getByRole('button', { name: 'Previous position' }).click();
+	await expect(page).toHaveURL(/oct=1/);
+
+	await page
+		.getByRole('group', { name: /system/i })
+		.getByText('CAGED')
+		.click();
+	await page.getByRole('button', { name: 'Next position' }).click();
+	await expect(now).toContainText('shape');
+});
+
 test('the chords page offers the open C chord first', async ({ page }) => {
 	await page.goto('/chords');
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('C');

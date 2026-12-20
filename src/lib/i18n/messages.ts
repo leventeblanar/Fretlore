@@ -92,6 +92,8 @@ const en = {
 		degree: (n: number) => `degree ${n}`
 	},
 	common: {
+		previousPosition: 'Previous position',
+		nextPosition: 'Next position',
 		labels: 'Labels',
 		labelsName: 'Note labels',
 		note: 'Note',
@@ -411,8 +413,6 @@ const en = {
 			`Guitar fretboard, ${symbol} arpeggio${position ? `, ${position}` : ''}`,
 		route: 'Route',
 		previousNote: 'Previous note',
-		previousPosition: 'Previous position',
-		nextPosition: 'Next position',
 		nextNote: 'Next note',
 		restart: 'Back to the start',
 		steps: 'Notes of the route in order',
@@ -568,6 +568,8 @@ const hu: Messages = {
 		degree: (n) => `${n}. fok`
 	},
 	common: {
+		previousPosition: 'Előző fekvés',
+		nextPosition: 'Következő fekvés',
 		labels: 'Felirat',
 		labelsName: 'Hangpontok felirata',
 		note: 'Hang',
@@ -880,8 +882,6 @@ const hu: Messages = {
 			`Gitár fogólap, ${symbol} arpeggio${position ? `, ${position}` : ''}`,
 		route: 'Bejárás',
 		previousNote: 'Előző hang',
-		previousPosition: 'Előző fekvés',
-		nextPosition: 'Következő fekvés',
 		nextNote: 'Következő hang',
 		restart: 'Vissza az elejére',
 		steps: 'A bejárás hangjai sorrendben',
