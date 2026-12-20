@@ -42,6 +42,8 @@
 	import BoardToolbar from '#lib/ui/BoardToolbar.svelte';
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
 	import ToneStrip from '#lib/ui/ToneStrip.svelte';
+	import Tab from '#lib/ui/Tab.svelte';
+	import type { TabColumn } from '#lib/ui/tab.ts';
 
 	let sel = $state<ArpeggioSelection>({ ...DEFAULT_ARPEGGIO_SELECTION });
 
@@ -109,6 +111,24 @@
 	onDestroy(stopAll);
 
 	const current = $derived(walk[step] ?? null);
+	// The route as tab: a bar line where the run turns back down.
+	const walkColumns = $derived<TabColumn[]>(
+		walk.map((n, i) => {
+			const note = noteAt(n);
+			return {
+				index: i,
+				string: n.string,
+				fret: n.fret,
+				label: (sel.label === 'name' ? note?.name : note?.interval) ?? '',
+				...(tapping ? {} : { sub: n.finger === 0 ? '○' : String(n.finger) }),
+				groupStart: !!shown && i === shown.up.notes.length,
+				ariaLabel: t().arpeggios.step(
+					i + 1,
+					`${note?.name} (${note?.interval}), ${where(n)}${tapping ? '' : `, ${t().arpeggios.fingerN(n.finger)}`}`
+				)
+			};
+		})
+	);
 	const noteAt = (n: { string: number; fret: number }) =>
 		notes.find((x) => x.string === n.string && x.fret === n.fret);
 
@@ -487,34 +507,17 @@
 					<span>{where(current)}{tapping ? '' : `, ${t().arpeggios.fingerN(current.finger)}`}</span>
 				</p>
 
-				<ol class="steps" aria-label={t().arpeggios.steps}>
-					{#each walk as n, i (i)}
-						{@const note = noteAt(n)}
-						<li>
-							<button
-								type="button"
-								class="step"
-								class:current={i === step}
-								aria-current={i === step ? 'step' : undefined}
-								aria-label={t().arpeggios.step(
-									i + 1,
-									`${note?.name} (${note?.interval}), ${where(n)}${tapping ? '' : `, ${t().arpeggios.fingerN(n.finger)}`}`
-								)}
-								onclick={() => {
-									playing = false;
-									step = i;
-									sing(i);
-								}}
-							>
-								<span class="tone">{sel.label === 'name' ? note?.name : note?.interval}</span>
-								<span class="pos">{n.fret}</span>
-								{#if !tapping}
-									<span class="finger">{n.finger === 0 ? '○' : n.finger}</span>
-								{/if}
-							</button>
-						</li>
-					{/each}
-				</ol>
+				<Tab
+					columns={walkColumns}
+					current={step}
+					strings={names}
+					name={t().arpeggios.steps}
+					onselect={(i: number) => {
+						playing = false;
+						step = i;
+						sing(i);
+					}}
+				/>
 				<p class="hint">{t().arpeggios.walkHint}</p>
 			</div>
 		{:else}
@@ -693,50 +696,6 @@
 		color: var(--color-text-muted);
 	}
 
-	.steps {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-
-	.step {
-		display: grid;
-		justify-items: center;
-		min-width: 44px;
-		padding: var(--space-1) var(--space-2);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		background: var(--color-surface-raised);
-		color: var(--color-text);
-		transition:
-			background-color var(--duration),
-			border-color var(--duration);
-	}
-
-	.step:hover {
-		background: var(--color-surface-hover);
-	}
-
-	.step.current {
-		border-color: var(--color-focus);
-		background: var(--color-primary-soft);
-	}
-
-	.tone {
-		font-family: var(--font-mono);
-		font-size: 14px;
-		font-weight: 600;
-	}
-
-	.pos {
-		font-family: var(--font-mono);
-		font-size: 11px;
-		color: var(--color-text-muted);
-	}
-
 	.hint,
 	.empty {
 		font-size: 13px;
@@ -752,11 +711,5 @@
 		max-width: 60ch;
 		font-size: 13px;
 		color: var(--color-text-muted);
-	}
-
-	.finger {
-		font-family: var(--font-mono);
-		font-size: 11px;
-		color: var(--color-text-secondary);
 	}
 </style>

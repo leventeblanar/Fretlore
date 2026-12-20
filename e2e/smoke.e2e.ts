@@ -586,10 +586,10 @@ test('scale practice follows the board, shares tempo and cancels on position cha
 	await page.goto('/scales?key=A&scale=minor-blues&sys=window&start=5&exercise=octave');
 	const current = page.locator('button[aria-current="step"]');
 	const control = (name: string) => page.getByRole('button', { name, exact: true });
-	await expect(current).toHaveText('A');
+	await expect(current).toHaveAccessibleName(/^1\. A, /);
 	await expect(page.locator('circle.marker')).toHaveCount(1);
 	await control('Next note').click();
-	await expect(current).toHaveText('C');
+	await expect(current).toHaveAccessibleName(/^2\. C, /);
 	await control('Back to the start').click();
 	await page.getByLabel('Practice tempo').press('End');
 	await expect(page.getByLabel('Tempo (BPM)')).toHaveValue('300');
@@ -602,7 +602,7 @@ test('scale practice follows the board, shares tempo and cancels on position cha
 	await expect(page.locator('html')).toHaveAttribute('data-last-guitar-beat', /^[0-9]/);
 	await page.waitForFunction(() =>
 		document
-			.querySelector('.practice .notes button[aria-current=step]')
+			.querySelector('.practice ol button[aria-current=step]')
 			?.getAttribute('aria-label')
 			?.startsWith('27.')
 	);
@@ -616,7 +616,9 @@ test('scale practice follows the board, shares tempo and cancels on position cha
 	await page.getByLabel('Exercise', { exact: true }).selectOption('quads');
 	await expect(page.getByLabel('Sound', { exact: true })).not.toBeChecked();
 	await expect(page.getByLabel('Loop', { exact: true })).toBeChecked();
-	await expect(page.locator('.practice .notes .group')).toHaveCount(22);
+	const tab = page.getByRole('list', { name: 'Notes of the exercise in order' });
+	await expect(tab.locator('li')).toHaveCount(87);
+	await expect(tab.locator('li.group-start')).toHaveCount(21);
 	await expect(page).toHaveURL(/exercise=quads/);
 	await page.reload();
 	await expect(page.getByLabel('Exercise', { exact: true })).toHaveValue('quads');
@@ -673,12 +675,16 @@ test('full position goes up then changes to the next position going down', async
 	await page.reload();
 	await expect(alternate).toBeChecked();
 	await expect(status).toContainText('Ascending · Position 1');
-	await page.locator('.practice .notes button').last().click();
+	await page
+		.getByRole('list', { name: 'Notes of the exercise in order' })
+		.getByRole('button')
+		.last()
+		.click();
 	await page.getByLabel('Practice tempo').press('End');
 	await page.getByRole('button', { name: 'Play', exact: true }).click();
 	await expect(status).toContainText('Descending · Position 2');
 	await page.getByRole('button', { name: 'Pause', exact: true }).click();
-	await expect(page.locator('.practice .notes button[aria-current="step"]')).toHaveCount(1);
+	await expect(page.locator('.practice ol button[aria-current="step"]')).toHaveCount(1);
 	await page.getByRole('button', { name: 'Back to the start' }).click();
 	await expect(status).toContainText('Ascending · Position 1');
 });

@@ -11,6 +11,10 @@
 	import { audioContext } from '#lib/audio/context.ts';
 	import { LOWEST, HIGHEST, play, preload, prepare, stopAll } from '#lib/audio/guitar.ts';
 	import type { ExerciseStep } from '#lib/theory/scale/exercises.ts';
+	import { stringNames } from '#lib/i18n/strings.ts';
+	import { tuning } from '#lib/state/tuning.svelte.ts';
+	import Tab from './Tab.svelte';
+	import type { TabColumn } from './tab.ts';
 
 	let {
 		steps,
@@ -30,15 +34,22 @@
 	let unavailable = $state(false);
 	const current = $derived(steps[index]);
 	const visiblePosition = $derived(current?.position);
-	const groups = $derived.by(() => {
-		const rows: { first: number; notes: ExerciseStep[] }[] = [];
-		steps.forEach((note, i) => {
-			if (note.position !== visiblePosition) return;
-			const row = rows.at(-1);
-			if (row && row.notes[0]?.group === note.group) row.notes.push(note);
-			else rows.push({ first: i, notes: [note] });
+	const names = $derived(stringNames(tuning.current));
+	const columns = $derived.by(() => {
+		const out: TabColumn[] = [];
+		steps.forEach((n, i) => {
+			if (n.position !== visiblePosition) return;
+			out.push({
+				index: i,
+				string: n.string,
+				fret: n.fret,
+				label: n.name,
+				...(n.finger === undefined ? {} : { sub: String(n.finger) }),
+				groupStart: out.length > 0 && steps[i - 1]?.group !== n.group,
+				ariaLabel: `${i + 1}. ${n.name}, ${t().board.string(strings - n.string)}, ${t().board.fret(n.fret)}`
+			});
 		});
-		return rows;
+		return out;
 	});
 	const midis = $derived(steps.map((n) => n.midi));
 	const silent = $derived(unavailable || midis.some((m) => m < LOWEST || m > HIGHEST));
@@ -164,22 +175,7 @@
 				: ''}
 		</p>
 	{/if}
-	<div class="row notes">
-		{#each groups as group (group.first)}
-			<div class="group">
-				{#each group.notes as n, j (j)}
-					{@const i = group.first + j}
-					<button
-						aria-current={index === i ? 'step' : undefined}
-						aria-label={`${i + 1}. ${n.name}, ${t().board.string(strings - n.string)}, ${t().board.fret(n.fret)}`}
-						onclick={() => seek(i)}
-					>
-						{n.name}
-					</button>
-				{/each}
-			</div>
-		{/each}
-	</div>
+	<Tab {columns} current={index} strings={names} name={t().practice.steps} onselect={seek} />
 </div>
 
 <style>
@@ -213,7 +209,6 @@
 	button:hover {
 		border-color: var(--color-text);
 	}
-	button[aria-current],
 	.play {
 		background: var(--color-primary-soft);
 		color: var(--color-primary);
@@ -227,19 +222,6 @@
 	}
 	label {
 		cursor: pointer;
-	}
-	.notes {
-		gap: var(--space-3);
-	}
-	.group {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-1);
-	}
-	.notes button {
-		min-height: 34px;
-		min-width: 34px;
-		font-family: var(--font-mono);
 	}
 	p {
 		font-variant-numeric: tabular-nums;

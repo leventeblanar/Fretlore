@@ -195,6 +195,7 @@ const en = {
 		loop: 'Loop',
 		silent: 'Visual practice only · audio unavailable',
 		tempo: 'Practice tempo',
+		steps: 'Notes of the exercise in order',
 		missing: 'Too few notes in this position.',
 		use: 'Try',
 		hint: 'One note per beat. Turn on the metronome in the header to hear the pulse.'
@@ -714,6 +715,7 @@ const hu: Messages = {
 		loop: 'Ismétlés',
 		silent: 'Néma gyakorlás · a hang nem érhető el',
 		tempo: 'Gyakorlási tempó',
+		steps: 'A gyakorlat hangjai sorrendben',
 		missing: 'Kevés a hang ebben a fekvésben.',
 		use: 'Kipróbálom',
 		hint: 'Ütésenként egy hang szól. A lüktetéshez kapcsold be a metronómot a fejlécben.'
