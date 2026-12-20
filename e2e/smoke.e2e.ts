@@ -381,21 +381,67 @@ test('the metronome starts with space and remembers its settings', async ({ page
 	await page.locator('body').press(' ');
 	await expect(play).toBeVisible();
 
-	await page.getByLabel('Tempo (BPM)').fill('90');
-	await page.getByLabel('Tempo (BPM)').press('Enter');
-	await page.getByLabel('Time signature').selectOption('3');
+	const settings = page.getByRole('button', { name: /Metronome settings/ });
+	await settings.click();
+	const window = page.getByRole('dialog', { name: 'Metronome' });
+	await expect(window).toBeVisible();
+	await window.getByLabel('Tempo (BPM)').fill('90');
+	await window.getByLabel('Tempo (BPM)').press('Enter');
+	await window.getByText('3/4').click();
+	await page.keyboard.press('Escape');
+	await expect(window).toBeHidden();
+	await expect(settings).toContainText('90');
+
 	await page.reload();
-	await expect(page.getByLabel('Tempo (BPM)')).toHaveValue('90');
-	await expect(page.getByLabel('Time signature')).toHaveValue('3');
+	await page.getByRole('button', { name: /Metronome settings/ }).click();
+	await expect(window.getByLabel('Tempo (BPM)')).toHaveValue('90');
+	await expect(window.getByRole('radio', { name: '3/4' })).toBeChecked();
+});
+
+test('the metronome window steps the tempo by one, or by ten when held', async ({ page }) => {
+	await page.goto('/scales');
+	await page.getByRole('button', { name: /Metronome settings/ }).click();
+	const window = page.getByRole('dialog', { name: 'Metronome' });
+	const field = window.getByLabel('Tempo (BPM)');
+	await expect(field).toHaveValue('120');
+	await window.getByRole('button', { name: /Faster/ }).click();
+	await expect(field).toHaveValue('121');
+
+	// Held down, it jumps to the next ten.
+	const slower = window.getByRole('button', { name: /Slower/ });
+	await slower.hover();
+	await page.mouse.down();
+	await expect(field).not.toHaveValue('121');
+	await page.mouse.up();
+	const held = Number(await field.inputValue());
+	expect(held % 10).toBe(0);
+	expect(held).toBeLessThanOrEqual(120);
+	await field.fill('120');
+	await field.press('Enter');
+
+	// Dragging the number up raises the tempo.
+	const box = (await field.boundingBox())!;
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 40, { steps: 5 });
+	await page.mouse.up();
+	await expect(field).toHaveValue('130');
+	await page.getByRole('button', { name: 'Close metronome' }).click();
+	await expect(window).toBeHidden();
 });
 
 test('changing the tempo while the metronome runs changes the beat', async ({ page }) => {
 	await page.goto('/scales');
-	await page.getByLabel('Tempo (BPM)').fill('60');
-	await page.getByLabel('Tempo (BPM)').press('Enter');
-	await page.getByRole('button', { name: /Start metronome/ }).click();
-	await page.getByLabel('Tempo (BPM)').fill('240');
-	await page.getByLabel('Tempo (BPM)').press('Enter');
+	await page.getByRole('button', { name: /Metronome settings/ }).click();
+	const field = page.getByRole('dialog').getByLabel('Tempo (BPM)');
+	await field.fill('60');
+	await field.press('Enter');
+	await page
+		.getByRole('dialog')
+		.getByRole('button', { name: /^Start/ })
+		.click();
+	await field.fill('240');
+	await field.press('Enter');
 	// Clicks booked before the change may still land: wait them out, then time three beats.
 	await page.waitForTimeout(1200);
 	const interval = await page.evaluate(

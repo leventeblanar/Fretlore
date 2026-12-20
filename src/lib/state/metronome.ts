@@ -32,6 +32,17 @@ export function clampBpm(value: unknown, fallback = DEFAULT_SETTINGS.bpm): numbe
 	return Number.isFinite(n) ? clamp(n, MIN_BPM, MAX_BPM) : fallback;
 }
 
+/**
+ * One step of the tempo buttons: ±1, or with `coarse` to the next multiple of ten in that
+ * direction (123 → 130 up, 120 down), kept within MIN_BPM–MAX_BPM.
+ */
+export function stepBpm(bpm: number, direction: 1 | -1, coarse = false): number {
+	const next = coarse
+		? (direction > 0 ? Math.floor(bpm / 10) + 1 : Math.ceil(bpm / 10) - 1) * 10
+		: bpm + direction;
+	return clamp(next, MIN_BPM, MAX_BPM);
+}
+
 export function isMeter(value: unknown): value is Meter {
 	return METERS.includes(value as Meter);
 }

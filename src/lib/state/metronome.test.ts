@@ -3,6 +3,7 @@ import {
 	DEFAULT_SETTINGS,
 	clampBpm,
 	isAccent,
+	stepBpm,
 	parseSettings,
 	serializeSettings
 } from './metronome.ts';
@@ -48,5 +49,26 @@ describe('settings storage', () => {
 			beats: 4,
 			volume: 100
 		});
+	});
+});
+
+describe('stepBpm', () => {
+	it('steps by one', () => {
+		expect(stepBpm(120, 1)).toBe(121);
+		expect(stepBpm(120, -1)).toBe(119);
+	});
+
+	it('jumps to the next multiple of ten when coarse', () => {
+		expect(stepBpm(123, 1, true)).toBe(130);
+		expect(stepBpm(123, -1, true)).toBe(120);
+		expect(stepBpm(120, 1, true)).toBe(130);
+		expect(stepBpm(120, -1, true)).toBe(110);
+	});
+
+	it('stays within the limits', () => {
+		expect(stepBpm(300, 1)).toBe(300);
+		expect(stepBpm(295, 1, true)).toBe(300);
+		expect(stepBpm(34, -1, true)).toBe(30);
+		expect(stepBpm(30, -1)).toBe(30);
 	});
 });
