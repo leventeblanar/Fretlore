@@ -1,5 +1,7 @@
 <script lang="ts">
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import CopyCheck from '@lucide/svelte/icons/copy-check';
 	import Minus from '@lucide/svelte/icons/minus';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -59,6 +61,16 @@
 	function setStrings(h: number, l: number) {
 		const range = { high: Math.min(h, l), low: Math.max(h, l) };
 		onchange({ strings: range.high === 1 && range.low >= strings.length ? null : range });
+	}
+
+	const positionIndex = $derived(positions.findIndex((p) => p.minFret === position?.minFret));
+	/** The previous (-1) or next (1) position along the neck, round from the end to the start. */
+	function turn(delta: 1 | -1) {
+		const n = positions.length;
+		if (!n) return;
+		const from = positionIndex < 0 ? (delta > 0 ? -1 : 0) : positionIndex;
+		const next = positions[(from + delta + n) % n];
+		if (next) onchange({ fret: next.minFret });
 	}
 
 	const positionLabel = (p: Position) =>
@@ -165,10 +177,20 @@
 		</div>
 
 		<div class="field">
-			<label class="select">
-				<span class="label">{m.position}</span>
-				<span class="control">
+			<span class="label" id="{id}-position">{m.position}</span>
+			<div class="row nowrap" role="group" aria-labelledby="{id}-position">
+				<button
+					type="button"
+					class="step"
+					aria-label={t().common.previousPosition}
+					disabled={positions.length < 2}
+					onclick={() => turn(-1)}
+				>
+					<ChevronLeft size={18} />
+				</button>
+				<span class="control grow">
 					<select
+						aria-labelledby="{id}-position"
 						value={position?.minFret ?? ''}
 						onchange={(e) => onchange({ fret: Number(e.currentTarget.value) })}
 					>
@@ -178,7 +200,19 @@
 					</select>
 					<ChevronDown size={16} aria-hidden="true" />
 				</span>
-			</label>
+				<button
+					type="button"
+					class="step"
+					aria-label={t().common.nextPosition}
+					disabled={positions.length < 2}
+					onclick={() => turn(1)}
+				>
+					<ChevronRight size={18} />
+				</button>
+			</div>
+			{#if positionIndex >= 0}
+				<p class="note" aria-live="polite">{positionIndex + 1} / {positions.length}</p>
+			{/if}
 		</div>
 
 		<div class="field">
@@ -239,6 +273,32 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
+	}
+
+	.nowrap {
+		flex-wrap: nowrap;
+	}
+
+	.grow {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+
+	.step {
+		display: grid;
+		flex: none;
+		place-items: center;
+		width: 36px;
+		height: 36px;
+		border: 1px solid var(--color-border-strong);
+		border-radius: var(--radius-md);
+		background: var(--color-header);
+		color: var(--color-text);
+		cursor: pointer;
+	}
+
+	.step:hover:not(:disabled) {
+		background: var(--color-surface-hover);
 	}
 
 	.note {

@@ -375,6 +375,18 @@ test('a progression is built from degree blocks, reordered by dragging, and play
 	await editor.getByRole('button', { name: 'Apply to all chords' }).click();
 	await expect(items.nth(2)).toContainText('4 × 1/4 · strings 1–3');
 
+	// The arrows next to the position step along the neck, round from the end to the start.
+	const select = editor.getByRole('combobox', { name: 'Position' });
+	const options = await select
+		.locator('option')
+		.evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value));
+	const at = options.indexOf(await select.inputValue());
+	await editor.getByRole('button', { name: 'Next position' }).click();
+	await expect(select).toHaveValue(options[(at + 1) % options.length]!);
+	await editor.getByRole('button', { name: 'Previous position' }).click();
+	await editor.getByRole('button', { name: 'Previous position' }).click();
+	await expect(select).toHaveValue(options[(at - 1 + options.length) % options.length]!);
+
 	// Playing goes through the arpeggios and on to the next chord.
 	await page.getByRole('button', { name: 'Play' }).click();
 	await expect(heading).toContainText('E7', { timeout: 10_000 });
