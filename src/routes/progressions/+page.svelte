@@ -10,9 +10,11 @@
 	import Volume2 from '@lucide/svelte/icons/volume-2';
 	import VolumeX from '@lucide/svelte/icons/volume-x';
 	import X from '@lucide/svelte/icons/x';
-	import { play, preload, stopAll, strum } from '#lib/audio/guitar.ts';
+	import { audioContext } from '#lib/audio/context.ts';
+	import { play, prepare, preload, stopAll, strum } from '#lib/audio/guitar.ts';
 	import { scaleOptions } from '#lib/catalog.ts';
 	import { t } from '#lib/i18n/locale.svelte.ts';
+	import { stringNames } from '#lib/i18n/strings.ts';
 	import Fretboard from '#lib/fretboard/Fretboard.svelte';
 	import {
 		DEFAULT_PROGRESSION_SELECTION,
@@ -20,6 +22,7 @@
 		PROGRESSION_SCALES,
 		insertItem,
 		moveItem,
+		newItem,
 		parseProgressionSelection,
 		serializeProgressionSelection,
 		type ProgressionItem,
@@ -29,16 +32,30 @@
 	import { chordOnBoard } from '#lib/theory/chords.ts';
 	import { diatonicChords, type DiatonicChord } from '#lib/theory/diatonic.ts';
 	import { midiAt, type FretPos } from '#lib/theory/notes.ts';
-	import { nearestPosition } from '#lib/theory/progressions.ts';
+	import type { Position } from '#lib/theory/positions.ts';
+	import {
+		NOTE_TICKS,
+		TICKS_PER_BEAT,
+		eventsBetween,
+		nearestPosition,
+		positionsOnNeck,
+		routeOnStrings,
+		runNotes,
+		runTimeline
+	} from '#lib/theory/progressions.ts';
 	import { scaleDegrees, scaleOnBoard, tonicName } from '#lib/theory/scales.ts';
+	import { MAX_BPM, MIN_BPM } from '#lib/state/metronome.ts';
+	import { tempo } from '#lib/state/tempo.svelte.ts';
 	import { restoreTuning, tuning, withTuning } from '#lib/state/tuning.svelte.ts';
-	import { REGIONS } from '#lib/theory/voicings.ts';
 	import Card from '#lib/ui/Card.svelte';
 	import KeyWheel from '#lib/ui/KeyWheel.svelte';
+	import ProgressionItemEditor from '#lib/ui/ProgressionItemEditor.svelte';
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
 	import Select from '#lib/ui/Select.svelte';
 
 	const FRETS = 24;
+	/** Where the first chord of a progression goes by default: around the 5th fret. */
+	const ANCHOR = 5;
 
 	let sel = $state<ProgressionSelection>({ ...DEFAULT_PROGRESSION_SELECTION, items: [] });
 
@@ -47,96 +64,174 @@
 	const degrees = $derived(scaleDegrees(tonic, sel.scale));
 	const triads = $derived(diatonicChords(tonic, sel.scale, false));
 	const sevenths = $derived(diatonicChords(tonic, sel.scale, true));
-	const chordOf = (item: ProgressionItem): DiatonicChord | undefined =>
+	const chordOf = (item: Pick<ProgressionItem, 'degree' | 'seventh'>): DiatonicChord | undefined =>
 		(item.seventh ? sevenths : triads)[item.degree - 1];
+	const strings = $derived(stringNames(tuning.current));
 
-	// The progression the user built, and the chord in focus (shown on the board).
-	const lane = $derived(sel.items.flatMap((item) => chordOf(item) ?? []));
+	// The arpeggio positions of a chord, worked out once per chord and tuning.
+	const basePositions = $derived.by(() => {
+		const current = tuning.current;
+		// A plain cache, rebuilt with the tuning: nothing reads it reactively.
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
+		const cache = new Map<string, Position[]>();
+		return (c: DiatonicChord): Position[] => {
+			let found = cache.get(c.chord.symbol);
+			if (!found) {
+				found = arpeggioPositions(c.chord, current);
+				cache.set(c.chord.symbol, found);
+			}
+			return found;
+		};
+	});
+
+	/**
+	 * Each chord of the progression as it is played: its position (the one set on it, or the
+	 * one nearest the previous chord's, so the hand stays put), the notes of that position on
+	 * the chosen strings, and the run through them.
+	 */
+	const lane = $derived.by(() => {
+		let anchor = ANCHOR;
+		return sel.items.flatMap((item) => {
+			const chord = chordOf(item);
+			if (!chord) return [];
+			const base = basePositions(chord);
+			const position = nearestPosition(base, item.fret ?? anchor, FRETS);
+			if (position) anchor = position.minFret;
+			const route = routeOnStrings(position?.notes ?? [], strings.length, item.strings);
+			return [
+				{
+					item,
+					chord,
+					positions: positionsOnNeck(base, FRETS),
+					position,
+					route,
+					run: runNotes(route, item.count, item.direction)
+				}
+			];
+		});
+	});
 	const current = $derived(lane[sel.step] ?? null);
-	const region = $derived(REGIONS[sel.region] ?? { minFret: 5, maxFret: 9 });
-
-	// Each chord as an arpeggio, in the position nearest the chosen region: the hand stays put.
-	const positionOf = (c: DiatonicChord) =>
-		nearestPosition(arpeggioPositions(c.chord, tuning.current), region.minFret, FRETS);
-	const active = $derived(current ? positionOf(current) : null);
-	const route = $derived(active?.notes ?? []);
+	const active = $derived(current?.position ? { ...current.position, notes: current.route } : null);
 	// No chord in focus: the whole scale.
 	const notes = $derived(
 		current
-			? chordOnBoard(current.chord, tuning.current, FRETS)
+			? chordOnBoard(current.chord.chord, tuning.current, FRETS)
 			: scaleOnBoard(tonic, sel.scale, tuning.current, FRETS)
 	);
 
-	// Playback: up through each chord's arpeggio, then on to the next chord.
-	let note = $state(0);
+	// Playback: each chord's run in time with the metronome clock, then on to the next chord.
 	let playing = $state(false);
 	let sound = $state(true);
-	let tempo = $state<'slow' | 'medium' | 'fast'>('medium');
-	const MS = { slow: 700, medium: 450, fast: 280 } as const;
-	const routeKey = $derived(route.map((n) => `${n.string}-${n.fret}`).join(','));
-
-	$effect(() => {
-		void routeKey;
-		note = 0;
-	});
+	let sounding = $state<FretPos | null>(null);
+	const timeline = $derived(
+		runTimeline(lane.map((c) => ({ notes: c.run, ticks: NOTE_TICKS[c.item.value] })))
+	);
+	const midis = $derived([
+		...new Set(lane.flatMap((c) => c.route.map((n) => midiAt(tuning.current, n))))
+	]);
 
 	// Fetch every note of the progression ahead, so playback does not stall at a chord change.
-	$effect(() =>
-		preload(lane.flatMap((c) => positionOf(c)?.notes.map((n) => midiAt(tuning.current, n)) ?? []))
-	);
+	$effect(() => preload(midis));
 
-	const sing = (n: FretPos | undefined) => {
-		if (sound && n) {
-			void play(midiAt(tuning.current, n), { length: Math.max(1, (MS[tempo] / 1000) * 2.5) });
+	let unsubscribe: (() => void) | undefined;
+	// Pending UI updates of the playback, cleared on pause: not state.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	const timers = new Set<ReturnType<typeof setTimeout>>();
+	let run = 0;
+
+	function pause() {
+		run++;
+		playing = false;
+		unsubscribe?.();
+		unsubscribe = undefined;
+		for (const id of timers) clearTimeout(id);
+		timers.clear();
+		sounding = null;
+		stopAll();
+	}
+
+	async function start() {
+		const clock = tempo.clock;
+		if (!clock || !lane.length) return;
+		const token = ++run;
+		playing = true;
+		if (sound) {
+			await prepare(midis);
+			if (token !== run) return;
 		}
-	};
-
-	$effect(() => {
-		if (!playing) return;
-		const timer = setInterval(() => {
-			if (note + 1 < route.length) {
-				note += 1;
-			} else {
-				sel.step = (sel.step + 1) % Math.max(1, lane.length);
-				note = 0;
+		const ctx = audioContext();
+		// Start from the beginning of the chord in focus.
+		let tick = timeline.starts[sel.step] ?? 0;
+		unsubscribe = clock.follow((time, seconds) => {
+			const from = tick;
+			tick += TICKS_PER_BEAT;
+			for (const e of eventsBetween(timeline, from, tick)) {
+				const at = time + ((e.at - from) / TICKS_PER_BEAT) * seconds;
+				const length = (e.length / TICKS_PER_BEAT) * seconds;
+				if (sound)
+					void play(midiAt(tuning.current, e.note), { at, length: Math.max(0.5, length * 2) });
+				const id = setTimeout(
+					() => {
+						timers.delete(id);
+						if (token !== run) return;
+						sel.step = e.chord;
+						sounding = e.note;
+					},
+					Math.max(0, (at - ctx.currentTime) * 1000)
+				);
+				timers.add(id);
 			}
-			sing(route[note]);
-		}, MS[tempo]);
-		return () => clearInterval(timer);
-	});
+		});
+	}
 
 	// Nothing left to play: stop.
 	$effect(() => {
-		if (!lane.length) playing = false;
+		if (!lane.length && playing) pause();
 	});
 
 	function toggle() {
-		if (!lane.length) return;
-		playing = !playing;
-		if (playing) sing(route[note]);
-		else stopAll();
+		if (playing) pause();
+		else void start();
 	}
 
-	const strumChord = (c: DiatonicChord | undefined) => {
-		const shape = c ? positionOf(c) : null;
-		if (sound && shape) strum(shape.notes.map((n) => midiAt(tuning.current, n)));
+	const strumChord = (i: number) => {
+		const c = lane[i];
+		if (sound && c) strum(c.route.map((n) => midiAt(tuning.current, n)));
 	};
 
 	/** Focus a chord of the progression and strum it. */
 	function focus(i: number) {
 		if (!lane.length) return;
-		playing = false;
-		stopAll();
+		pause();
 		sel.step = (i + lane.length) % lane.length;
-		note = 0;
-		strumChord(lane[sel.step]);
+		strumChord(sel.step);
 	}
 
-	// Building the progression.
-	function add(item: ProgressionItem, at = sel.items.length) {
+	// Building the progression. A new chord gets the default run, in the position nearest
+	// the chord before it (or after it, at the front): from then on that is set on it.
+	function add(degree: number, seventh: boolean, at = sel.items.length) {
 		if (sel.items.length >= MAX_ITEMS) return;
+		const item = newItem(degree, seventh);
+		const chord = chordOf(item);
+		const anchor = (lane[at - 1] ?? lane[at])?.position?.minFret ?? ANCHOR;
+		item.fret = chord
+			? (nearestPosition(basePositions(chord), anchor, FRETS)?.minFret ?? null)
+			: null;
 		sel.items = insertItem(sel.items, item, at);
 		focus(at);
+	}
+
+	/** Change how the chord in focus is played. */
+	function update(patch: Partial<ProgressionItem>) {
+		sel.items = sel.items.map((item, k) => (k === sel.step ? { ...item, ...patch } : item));
+	}
+
+	/** Copy the focused chord's length, strings and direction to every chord. */
+	function applyToAll() {
+		const from = sel.items[sel.step];
+		if (!from) return;
+		const { count, value, strings, direction } = from;
+		sel.items = sel.items.map((item) => ({ ...item, count, value, strings, direction }));
 	}
 
 	function remove(i: number) {
@@ -152,15 +247,15 @@
 	}
 
 	function clear() {
-		playing = false;
-		stopAll();
+		pause();
 		sel.items = [];
 		sel.step = 0;
 	}
 
 	// Drag and drop: blocks from the palette are copied into the lane, lane items are moved.
 	const DRAG_TYPE = 'application/x-fretnoesis-chord';
-	type Dragged = { from: 'palette'; item: ProgressionItem } | { from: 'lane'; index: number };
+	type Dragged =
+		{ from: 'palette'; degree: number; seventh: boolean } | { from: 'lane'; index: number };
 	let laneEl = $state<HTMLOListElement>();
 	let dropAt = $state<number | null>(null);
 
@@ -195,7 +290,7 @@
 		if (!raw) return;
 		e.preventDefault();
 		const data = JSON.parse(raw) as Dragged;
-		if (data.from === 'palette') add(data.item, at);
+		if (data.from === 'palette') add(data.degree, data.seventh, at);
 		else move(data.index, at);
 	}
 
@@ -212,7 +307,7 @@
 		}
 	}
 
-	onDestroy(stopAll);
+	onDestroy(pause);
 
 	// URL state: read once in the browser (the page is prerendered), then keep the URL in step.
 	let ready = false;
@@ -234,13 +329,6 @@
 
 	const nameFor = (pc: number) => tonicName(pc, sel.scale);
 
-	const regionOptions = $derived(
-		REGIONS.map((r, i) => ({
-			value: i,
-			label: r.minFret === 0 ? t().common.open : `${r.minFret}–${r.maxFret}`
-		}))
-	);
-
 	const scaleGroups = $derived(scaleOptions(t(), (s) => PROGRESSION_SCALES.includes(s)));
 
 	const labelOptions = $derived([
@@ -248,11 +336,17 @@
 		{ value: 'interval', label: t().common.interval }
 	] as const);
 
-	const tempoOptions = $derived([
-		{ value: 'slow', label: t().common.slow },
-		{ value: 'medium', label: t().common.medium },
-		{ value: 'fast', label: t().common.fast }
-	] as const);
+	const runSummary = (item: ProgressionItem) =>
+		t().progressions.summary(
+			item.count,
+			t().progressions.run.values[item.value],
+			item.strings
+				? t().progressions.stringRange(
+						item.strings.high,
+						Math.min(item.strings.low, strings.length)
+					)
+				: null
+		);
 
 	const legend = $derived([
 		{ family: 'root', text: t().common.root },
@@ -284,15 +378,15 @@
 				<p class="eyebrow">{t().progressions.eyebrow} · {tonic} {scaleTitle}</p>
 				<h1>
 					{#if current}
-						<span class="numeral">{current.numeral}</span>
-						{current.chord.symbol}
+						<span class="numeral">{current.chord.numeral}</span>
+						{current.chord.chord.symbol}
 					{:else}
 						{tonic} {scaleTitle}
 					{/if}
 				</h1>
 				<p class="formula">
 					{#if current}
-						{#each current.chord.tones as tone (tone.label)}
+						{#each current.chord.chord.tones as tone (tone.label)}
 							<span>{tone.label}<small>{tone.name}</small></span>
 						{/each}
 					{:else}
@@ -318,11 +412,11 @@
 			{notes}
 			label={sel.label}
 			{active}
-			{route}
-			step={current ? (route[note] ?? null) : null}
+			route={current?.route ?? []}
+			step={current ? sounding : null}
 			describeAs={current ? 'chord' : 'scale'}
 			name={current
-				? t().arpeggios.boardName(current.chord.symbol, null)
+				? t().arpeggios.boardName(current.chord.chord.symbol, null)
 				: `${t().board.name}, ${tonic} ${scaleTitle}`}
 		/>
 
@@ -379,18 +473,17 @@
 			>
 				{#if sound}<Volume2 size={18} />{:else}<VolumeX size={18} />{/if}
 			</button>
-			<div class="control">
-				<span aria-hidden="true">{t().common.tempo}</span>
-				<SegmentedControl label={t().common.tempo} options={tempoOptions} bind:value={tempo} />
-			</div>
-			<div class="control">
-				<span aria-hidden="true">{t().common.whereOnNeck}</span>
-				<SegmentedControl
-					label={t().common.regionOnNeck}
-					options={regionOptions}
-					bind:value={sel.region}
+			<label class="control">
+				<span>{tempo.bpm} BPM</span>
+				<input
+					type="range"
+					aria-label={t().common.tempo}
+					min={MIN_BPM}
+					max={MAX_BPM}
+					bind:value={tempo.bpm}
 				/>
-			</div>
+			</label>
+			<p class="hint transport-hint">{t().progressions.tempoHint}</p>
 		</div>
 		<section class="lane-section" aria-labelledby="lane-title">
 			<div class="lane-head">
@@ -414,7 +507,7 @@
 				}}
 				ondrop={drop}
 			>
-				{#each lane as c, i (i)}
+				{#each lane as { chord: c, item, position }, i (i)}
 					<li
 						class="lane-item"
 						class:drop-before={dropAt === i}
@@ -434,6 +527,9 @@
 							onkeydown={(e) => laneKey(e, i)}
 						>
 							{@render block(c)}
+							<span class="block-run">
+								{runSummary(item)}{position ? ` · ${position.minFret}–${position.maxFret}` : ''}
+							</span>
 						</button>
 						<button
 							type="button"
@@ -450,6 +546,21 @@
 					</li>
 				{/each}
 			</ol>
+			{#if current}
+				<ProgressionItemEditor
+					title={t().progressions.run.title(
+						sel.step + 1,
+						current.chord.numeral,
+						current.chord.chord.symbol
+					)}
+					item={current.item}
+					positions={current.positions}
+					position={current.position}
+					{strings}
+					onchange={update}
+					onapplyall={applyToAll}
+				/>
+			{/if}
 		</section>
 
 		<section class="palette-section" aria-labelledby="palette-title">
@@ -463,16 +574,13 @@
 								<li
 									draggable="true"
 									ondragstart={(e) =>
-										dragStart(e, {
-											from: 'palette',
-											item: { degree: c.degree, seventh: row.seventh }
-										})}
+										dragStart(e, { from: 'palette', degree: c.degree, seventh: row.seventh })}
 								>
 									<button
 										type="button"
 										class="block"
 										aria-label={t().progressions.add(c.numeral, c.chord.symbol)}
-										onclick={() => add({ degree: c.degree, seventh: row.seventh })}
+										onclick={() => add(c.degree, row.seventh)}
 									>
 										<span class="degree">{t().common.degreeN(c.degree)}</span>
 										{@render block(c)}
@@ -679,7 +787,7 @@
 
 	.lane-item {
 		position: relative;
-		width: 120px;
+		width: 148px;
 		cursor: grab;
 	}
 
@@ -770,6 +878,17 @@
 	.block-notes {
 		font-size: 12px;
 		color: var(--color-text-muted);
+	}
+
+	.block-run {
+		margin-top: var(--space-1);
+		font-family: var(--font-mono);
+		font-size: 11px;
+		color: var(--color-text-secondary);
+	}
+
+	.transport-hint {
+		flex-basis: 100%;
 	}
 
 	.palette-section {

@@ -6,6 +6,7 @@ import {
 	encodeItems,
 	insertItem,
 	moveItem,
+	newItem,
 	parseProgressionSelection,
 	serializeProgressionSelection
 } from './progression-selection';
@@ -19,15 +20,23 @@ describe('progression selection in the URL', () => {
 	});
 
 	it('reads and writes every field', () => {
-		const query = 'key=Fs&scale=melodic-minor&prog=2.7-5.7-1&step=3&region=9&label=name';
+		const query = 'key=Fs&scale=melodic-minor&prog=2.7-5.7n4qs13p7du-1p12&step=3&label=name';
 		const sel = parse(query);
 		expect(sel).toMatchObject({
 			tonicPc: 6,
 			scale: 'melodic minor',
 			items: [
-				{ degree: 2, seventh: true },
-				{ degree: 5, seventh: true },
-				{ degree: 1, seventh: false }
+				newItem(2, true),
+				{
+					degree: 5,
+					seventh: true,
+					count: 4,
+					value: 'quarter',
+					strings: { high: 1, low: 3 },
+					fret: 7,
+					direction: 'up'
+				},
+				{ ...newItem(1, false), fret: 12 }
 			],
 			step: 2,
 			label: 'name'
@@ -36,9 +45,12 @@ describe('progression selection in the URL', () => {
 	});
 
 	it('skips bad items, and falls back to the defaults on nonsense', () => {
-		expect(decodeItems('1-8-4.5-x-5.7')).toEqual([
-			{ degree: 1, seventh: false },
-			{ degree: 5, seventh: true }
+		expect(decodeItems('1-8-4.5-x-5.7')).toEqual([newItem(1, false), newItem(5, true)]);
+		// A bad part drops the token; out-of-range counts and string ranges fall back to the default.
+		expect(decodeItems('1n8x-2n0e-3n40s-4s31-5s19-6dz')).toEqual([
+			newItem(2, false),
+			newItem(3, false),
+			newItem(4, false)
 		]);
 		expect(parse('key=H&scale=minor-pentatonic&prog=9&step=4&region=2&label=degree')).toEqual(
 			DEFAULT_PROGRESSION_SELECTION
@@ -50,6 +62,10 @@ describe('progression selection in the URL', () => {
 	it('round-trips items', () => {
 		const items = decodeItems('1-6.7-4-5.7');
 		expect(encodeItems(items)).toBe('1-6.7-4-5.7');
+		const runs = '1n16ss46p3-2.7n3tdd-7s11';
+		expect(encodeItems(decodeItems(runs))).toBe(runs);
+		// The default run is left out.
+		expect(encodeItems(decodeItems('3n8e'))).toBe('3');
 	});
 });
 

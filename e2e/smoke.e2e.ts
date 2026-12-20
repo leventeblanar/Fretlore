@@ -305,7 +305,7 @@ test('a progression is built from degree blocks, reordered by dragging, and play
 	page
 }) => {
 	// Tall enough to see the lane and the palette at once: a drag cannot scroll the page here.
-	await page.setViewportSize({ width: 1280, height: 1100 });
+	await page.setViewportSize({ width: 1280, height: 1500 });
 	await page.goto('/progressions');
 	const heading = page.getByRole('heading', { level: 1 });
 	await expect(heading).toHaveText('C major');
@@ -349,10 +349,11 @@ test('a progression is built from degree blocks, reordered by dragging, and play
 	await sevenths.nth(1).click();
 	await sevenths.nth(4).click();
 	await triads.nth(0).click();
-	await expect(page).toHaveURL(/prog=2\.7-5\.7-1&step=3/);
+	// Each chord is set in the position nearest the one before it.
+	await expect(page).toHaveURL(/prog=2\.7p\d+-5\.7p\d+-1p\d+&step=3/);
 	await items.nth(2).dragTo(items.nth(0), { targetPosition: { x: 5, y: 40 } });
 	await expect(items.locator('.block-symbol')).toHaveText(['Am', 'Bm7b5', 'E7']);
-	await expect(page).toHaveURL(/prog=1-2\.7-5\.7/);
+	await expect(page).toHaveURL(/prog=1p\d+-2\.7p\d+-5\.7p\d+/);
 
 	// A palette block dragged between two chords lands there.
 	await sevenths.nth(3).dragTo(items.nth(2), { targetPosition: { x: 5, y: 40 } });
@@ -361,9 +362,20 @@ test('a progression is built from degree blocks, reordered by dragging, and play
 	await page.getByRole('button', { name: 'Remove chord 2 (Bm7b5)' }).click();
 	await expect(items.locator('.block-symbol')).toHaveText(['Am', 'Dm7', 'E7']);
 
-	// Playing goes through the arpeggios and on to the next chord.
+	// A chord in focus sets how it is played: four quarters on the three thinnest strings.
 	await items.nth(1).click();
 	await expect(heading).toContainText('Dm7');
+	const editor = page.getByRole('region', { name: /^Chord 2:/ });
+	await editor.getByRole('button', { name: 'Top 3' }).click();
+	await editor.getByText('1/4', { exact: true }).click();
+	for (let i = 0; i < 4; i++) await editor.getByRole('button', { name: 'One note fewer' }).click();
+	await expect(editor.getByLabel('Number of notes')).toHaveValue('4');
+	await expect(page).toHaveURL(/prog=1p\d+-4\.7n4qs13p\d+-5\.7p\d+/);
+	await expect(items.nth(1)).toContainText('4 × 1/4 · strings 1–3');
+	await editor.getByRole('button', { name: 'Apply to all chords' }).click();
+	await expect(items.nth(2)).toContainText('4 × 1/4 · strings 1–3');
+
+	// Playing goes through the arpeggios and on to the next chord.
 	await page.getByRole('button', { name: 'Play' }).click();
 	await expect(heading).toContainText('E7', { timeout: 10_000 });
 	await page.getByRole('button', { name: 'Pause' }).click();

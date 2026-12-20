@@ -468,7 +468,36 @@ const en = {
 		palette: 'Chords built on the scale degrees',
 		add: (numeral: string, symbol: string) => `${numeral}, ${symbol}: add to the progression`,
 		paletteHint:
-			'Drag the blocks into the progression lane (wherever you want them), or click them to add them at the end. Drag to reorder in the lane; on the keyboard, Shift + arrows move a chord and Delete removes it.'
+			'Drag the blocks into the progression lane (wherever you want them), or click them to add them at the end. Drag to reorder in the lane; on the keyboard, Shift + arrows move a chord and Delete removes it. Click a chord in the lane to set how it is played.',
+		/** Under a lane block: '8 × 1/8 · strings 1–3'. */
+		summary: (count: number, value: string, strings: string | null) =>
+			`${count} × ${value}${strings ? ` · ${strings}` : ''}`,
+		stringRange: (high: number, low: number) =>
+			high === low ? `string ${high}` : `strings ${high}–${low}`,
+		tempoHint:
+			'Plays to the metronome tempo; turn on the metronome in the header to hear the beat.',
+		run: {
+			/** Editor title: 'Chord 2: V7, E7'. */
+			title: (n: number, numeral: string, symbol: string) => `Chord ${n}: ${numeral}, ${symbol}`,
+			length: 'Length',
+			notes: 'Number of notes',
+			fewer: 'One note fewer',
+			more: 'One note more',
+			value: 'Note value',
+			values: { quarter: '1/4', eighth: '1/8', triplet: '1/8 triplet', sixteenth: '1/16' },
+			lasts: (beats: number) =>
+				`Lasts ${Number.isInteger(beats) ? beats : beats.toFixed(2).replace(/0$/, '')} ${beats === 1 ? 'beat' : 'beats'}.`,
+			strings: 'Strings',
+			allStrings: 'All strings',
+			topStrings: (n: number) => `Top ${n}`,
+			highest: 'Highest string',
+			lowest: 'Lowest string',
+			position: 'Position',
+			direction: 'Direction',
+			directions: { updown: 'Up and down', up: 'Up', down: 'Down' },
+			applyAll: 'Apply to all chords',
+			applyAllHint: 'Copy the length, strings and direction to every chord (positions stay).'
+		}
 	}
 };
 
@@ -940,7 +969,31 @@ const hu: Messages = {
 		palette: 'A skála fokaira épülő akkordok',
 		add: (numeral, symbol) => `${numeral}, ${symbol}: hozzáadás a progresszióhoz`,
 		paletteHint:
-			'Húzd a blokkokat a progresszió sávba (oda, ahová szeretnéd), vagy kattints rájuk, és a végére kerülnek. A sávban húzással átrendezhetők; billentyűzettel Shift + nyilak mozgatnak, a Delete töröl.'
+			'Húzd a blokkokat a progresszió sávba (oda, ahová szeretnéd), vagy kattints rájuk, és a végére kerülnek. A sávban húzással átrendezhetők; billentyűzettel Shift + nyilak mozgatnak, a Delete töröl. A sávban egy akkordra kattintva beállíthatod, hogyan szóljon.',
+		summary: (count, value, strings) => `${count} × ${value}${strings ? ` · ${strings}` : ''}`,
+		stringRange: (high, low) => (high === low ? `${high}. húr` : `${high}–${low}. húr`),
+		tempoHint: 'A metronóm tempójára szól; a fejlécben bekapcsolt metronómmal az ütés is hallható.',
+		run: {
+			title: (n, numeral, symbol) => `${n}. akkord: ${numeral}, ${symbol}`,
+			length: 'Hossz',
+			notes: 'Hangok száma',
+			fewer: 'Eggyel kevesebb hang',
+			more: 'Eggyel több hang',
+			value: 'Ritmusérték',
+			values: { quarter: '1/4', eighth: '1/8', triplet: '1/8 triola', sixteenth: '1/16' },
+			lasts: (beats) =>
+				`Hossza: ${Number.isInteger(beats) ? beats : beats.toFixed(2).replace(/0$/, '').replace('.', ',')} negyed.`,
+			strings: 'Húrok',
+			allStrings: 'Minden húr',
+			topStrings: (n) => `Felső ${n}`,
+			highest: 'Legmagasabb húr',
+			lowest: 'Legmélyebb húr',
+			position: 'Fekvés',
+			direction: 'Irány',
+			directions: { updown: 'Fel és le', up: 'Fel', down: 'Le' },
+			applyAll: 'Mindegyik akkordra',
+			applyAllHint: 'A hossz, a húrok és az irány átmásolása minden akkordra (a fekvések maradnak).'
+		}
 	}
 };
 
