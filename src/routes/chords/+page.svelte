@@ -6,6 +6,7 @@
 	import { goto } from '$app/navigation';
 	import { t } from '#lib/i18n/locale.svelte.ts';
 	import Fretboard from '#lib/fretboard/Fretboard.svelte';
+	import PositionPager from '#lib/ui/PositionPager.svelte';
 	import {
 		bassStrings,
 		DEFAULT_CHORD_SELECTION,
@@ -200,6 +201,36 @@
 		}
 	};
 
+	// The pager above the neck: every listed voicing (in the string view also an octave up,
+	// where it fits), from the nut up.
+	const stops = $derived(
+		shown
+			.flatMap((v) => [
+				{ id: v.id, octave: false, range: voicingRange(v) },
+				...(byString && fitsHigher(v)
+					? [{ id: v.id, octave: true, range: voicingRange(shiftVoicing(v, 12)) }]
+					: [])
+			])
+			.sort((a, b) => a.range.minFret - b.range.minFret || a.range.maxFret - b.range.maxFret)
+	);
+	const stopIndex = $derived(
+		chosen
+			? stops.findIndex(
+					(x) => x.id === chosen.id && x.octave === (byString && sel.octave && fitsHigher(chosen))
+				)
+			: -1
+	);
+	/** The previous (-1) or next (1) voicing along the neck, round from the end to the start. */
+	const turn = (delta: 1 | -1) => {
+		const n = stops.length;
+		if (!n) return;
+		const i = stopIndex < 0 ? (delta > 0 ? 0 : n - 1) : (stopIndex + delta + n) % n;
+		const next = stops[i];
+		if (!next) return;
+		sel.voicing = next.id;
+		sel.octave = next.octave;
+	};
+
 	const fretText = (v: Voicing) => {
 		const { minFret, maxFret } = voicingRange(v);
 		return t().common.frets(minFret, maxFret);
@@ -292,6 +323,17 @@
 				}))}
 			/>
 		</div>
+
+		<PositionPager count={stops.length} {turn}>
+			{#if played}
+				<strong>{played.id}</strong>
+				<span>
+					{fretText(played)}{stopIndex >= 0 ? ` · ${stopIndex + 1} / ${stops.length}` : ''}
+				</span>
+			{:else}
+				<strong>{t().positions.wholeNeck}</strong>
+			{/if}
+		</PositionPager>
 
 		<Fretboard
 			tuning={tuning.current}

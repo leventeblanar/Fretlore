@@ -23,7 +23,7 @@ CI (`.github/workflows/ci.yml`) runs lint, check, test, build and test:e2e on ev
 - `src/lib/catalog.ts`: what the pickers offer (scale groups, chord quality groups) and their option lists.
 - `src/lib/state/`: one `*-selection.ts` per page (URL parse/serialize, with tests), `metronome.ts` and `tuning.svelte.ts` (the shared tuning).
 - `src/lib/fretboard/`: `geometry.ts` (real fret spacing), `Fretboard.svelte` and its SVG layers in `layers/`.
-- `src/lib/ui/`: shared components (pickers, chord diagram, key wheel, metronome, tuning picker, language switch, logo).
+- `src/lib/ui/`: shared components (pickers, chord diagram, the position pager above the neck on Scales, Chords and Arpeggios (`PositionPager.svelte`; on Chords it steps through the listed voicings), key wheel, metronome, tuning picker, language switch, logo).
 - `src/lib/audio/`: shared `AudioContext`, guitar samples, metronome scheduler.
 - `src/lib/i18n/`, `src/lib/intro/`, `src/lib/styles/`: see the rules below.
 

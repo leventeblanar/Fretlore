@@ -1,13 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import ScaleFinder from '#lib/ui/ScaleFinder.svelte';
 	import { buildChord } from '#lib/theory/chords.ts';
 	import { t } from '#lib/i18n/locale.svelte.ts';
 	import Fretboard from '#lib/fretboard/Fretboard.svelte';
+	import PositionPager from '#lib/ui/PositionPager.svelte';
 	import type { LabelMode } from '#lib/fretboard/types.ts';
 	import {
 		DEFAULT_SELECTION,
@@ -346,32 +345,10 @@
 				</details>
 			{/if}
 		</div>
-		<div class="pager">
-			<div class="pager-buttons">
-				<button
-					type="button"
-					class="icon"
-					aria-label={t().common.previousPosition}
-					disabled={!stops.length}
-					onclick={() => turn(-1)}
-				>
-					<ChevronLeft size={20} />
-				</button>
-				<button
-					type="button"
-					class="icon"
-					aria-label={t().common.nextPosition}
-					disabled={!stops.length}
-					onclick={() => turn(1)}
-				>
-					<ChevronRight size={20} />
-				</button>
-			</div>
-			<p class="pager-now" aria-live="polite">
-				<strong>{stopIndex < 0 ? t().positions.wholeNeck : shownName}</strong>
-				{#if shownRange}<span>{shownRange}</span>{/if}
-			</p>
-		</div>
+		<PositionPager count={stops.length} {turn}>
+			<strong>{stopIndex < 0 ? t().positions.wholeNeck : shownName}</strong>
+			{#if shownRange}<span>{shownRange}</span>{/if}
+		</PositionPager>
 
 		<Fretboard
 			{chordPitches}
@@ -532,36 +509,6 @@
 		min-height: 40px;
 		cursor: pointer;
 	}
-	.pager {
-		display: grid;
-		justify-items: start;
-		gap: var(--space-2);
-		margin-bottom: var(--space-3);
-	}
-
-	.pager-buttons {
-		display: flex;
-		gap: var(--space-2);
-	}
-
-	.pager-now {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: var(--space-2);
-		margin: 0;
-	}
-
-	.pager-now span {
-		color: var(--color-text-muted);
-		font-variant-numeric: tabular-nums;
-	}
-
-	.icon:disabled {
-		opacity: 0.4;
-		cursor: default;
-	}
-
 	.positions .control {
 		align-items: end;
 		flex-direction: row;

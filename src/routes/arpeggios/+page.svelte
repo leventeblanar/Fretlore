@@ -12,6 +12,7 @@
 	import { play, preload, stopAll } from '#lib/audio/guitar.ts';
 	import { t } from '#lib/i18n/locale.svelte.ts';
 	import Fretboard from '#lib/fretboard/Fretboard.svelte';
+	import PositionPager from '#lib/ui/PositionPager.svelte';
 	import {
 		DEFAULT_ARPEGGIO_SELECTION,
 		parseArpeggioSelection,
@@ -333,38 +334,16 @@
 			/>
 		</div>
 
-		<div class="pager">
-			<div class="pager-buttons">
-				<button
-					type="button"
-					class="icon"
-					aria-label={t().common.previousPosition}
-					disabled={!stops.length}
-					onclick={() => turn(-1)}
-				>
-					<ChevronLeft size={20} />
-				</button>
-				<button
-					type="button"
-					class="icon"
-					aria-label={t().common.nextPosition}
-					disabled={!stops.length}
-					onclick={() => turn(1)}
-				>
-					<ChevronRight size={20} />
-				</button>
-			</div>
-			<p class="pager-now" aria-live="polite">
-				{#if shown && active}
-					<strong>{shownName}</strong>
-					<span>
-						{range(active)}{stopIndex >= 0 ? ` · ${stopIndex + 1} / ${stops.length}` : ''}
-					</span>
-				{:else}
-					<strong>{t().positions.wholeNeck}</strong>
-				{/if}
-			</p>
-		</div>
+		<PositionPager count={stops.length} {turn}>
+			{#if shown && active}
+				<strong>{shownName}</strong>
+				<span>
+					{range(active)}{stopIndex >= 0 ? ` · ${stopIndex + 1} / ${stops.length}` : ''}
+				</span>
+			{:else}
+				<strong>{t().positions.wholeNeck}</strong>
+			{/if}
+		</PositionPager>
 
 		<Fretboard
 			tuning={tuning.current}
@@ -638,36 +617,6 @@
 	.walk {
 		display: grid;
 		gap: var(--space-4);
-	}
-
-	.pager {
-		display: grid;
-		justify-items: start;
-		gap: var(--space-2);
-		margin-bottom: var(--space-3);
-	}
-
-	.pager-buttons {
-		display: flex;
-		gap: var(--space-2);
-	}
-
-	.pager-now {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: var(--space-2);
-		margin: 0;
-	}
-
-	.pager-now span {
-		color: var(--color-text-muted);
-		font-variant-numeric: tabular-nums;
-	}
-
-	.icon:disabled {
-		opacity: 0.4;
-		cursor: default;
 	}
 
 	.transport {
