@@ -32,6 +32,18 @@ const EN_TUNINGS: Record<string, string> = {
 };
 
 const en = {
+	/** Link preview (Open Graph) descriptions, one per page. */
+	meta: {
+		home: 'Scales, chords, arpeggios and chord progressions on a true-to-scale guitar fretboard, for 6, 7 and 8-string guitars in any tuning.',
+		scales:
+			'Every scale on a true-to-scale guitar fretboard: positions, CAGED shapes and the notes of any key, in any tuning.',
+		chords: 'Chord voicings across the whole guitar neck, with diagrams and sound, in any tuning.',
+		arpeggios:
+			'Arpeggio patterns for every three- and four-note chord: positions, CAGED, two-string and tapping runs, with fingerings.',
+		progressions:
+			'Build a chord progression from the diatonic chords of a key and hear it played as arpeggios with the metronome.',
+		contact: 'Send feedback, bug reports or ideas about FretNoesis.'
+	},
 	nav: {
 		label: 'Main navigation',
 		home: 'Home',
@@ -543,6 +555,17 @@ const HU_FROM: Readonly<Record<number, string>> = {
 };
 
 const hu: Messages = {
+	meta: {
+		home: 'Skálák, akkordok, arpeggiók és akkordmenetek valódi arányú gitárfogólapon, 6, 7 és 8 húros gitárra, bármilyen hangolásban.',
+		scales:
+			'Minden skála valódi arányú gitárfogólapon: pozíciók, CAGED-formák és bármely hangnem hangjai, bármilyen hangolásban.',
+		chords: 'Akkordfogások a teljes gitárnyakon, diagrammal és hanggal, bármilyen hangolásban.',
+		arpeggios:
+			'Arpeggiominták minden három- és négyhangú akkordhoz: pozíciók, CAGED, két húron és tappinggel, ujjrenddel.',
+		progressions:
+			'Rakj össze akkordmenetet egy hangnem diatonikus akkordjaiból, és hallgasd meg arpeggióként, metronómmal.',
+		contact: 'Küldj visszajelzést, hibajelentést vagy ötletet a FretNoesisről.'
+	},
 	nav: {
 		label: 'Fő navigáció',
 		home: 'Kezdőlap',

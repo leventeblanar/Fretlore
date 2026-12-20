@@ -25,6 +25,7 @@
 	import Intro from '#lib/intro/Intro.svelte';
 	import LanguageSwitch from '#lib/ui/LanguageSwitch.svelte';
 	import { restoreLocale, t } from '#lib/i18n/locale.svelte.ts';
+	import { SITE_URL } from '#lib/site.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -42,6 +43,14 @@
 
 	const current = $derived(nav.find((item) => page.url.pathname === item.href));
 
+	/** Link preview (Open Graph) tags; pages are prerendered in English, so previews are English. */
+	const preview = $derived.by(() => {
+		const key = current ? (current.href === '/' ? 'home' : current.href.slice(1)) : 'home';
+		const description = t().meta[key as keyof ReturnType<typeof t>['meta']];
+		const title = current && current.href !== '/' ? `${current.label} · FretNoesis` : 'FretNoesis';
+		return { title, description, url: `${SITE_URL}${current?.href ?? '/'}` };
+	});
+
 	/** Mobile navigation drawer; on wide screens the sidebar is always shown. */
 	let menuOpen = $state(false);
 	afterNavigate(() => (menuOpen = false));
@@ -54,6 +63,20 @@
 <svelte:head>
 	<link rel="icon" type="image/png" href={favicon} />
 	<link rel="apple-touch-icon" href={appleTouchIcon} />
+	<meta name="description" content={preview.description} />
+	<meta property="og:type" content="website" />
+	<meta property="og:site_name" content="FretNoesis" />
+	<meta property="og:title" content={preview.title} />
+	<meta property="og:description" content={preview.description} />
+	<meta property="og:url" content={preview.url} />
+	<meta property="og:image" content="{SITE_URL}/og-image.png" />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta
+		property="og:image:alt"
+		content="FretNoesis logo: the letters FN fretted on a guitar neck"
+	/>
+	<meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 
 <svelte:window {onkeydown} />
