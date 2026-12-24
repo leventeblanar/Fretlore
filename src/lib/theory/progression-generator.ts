@@ -1,15 +1,15 @@
 /**
  * A random diatonic progression that can be played straight away: chords that follow the
  * usual functional moves, each one lasting whole bars of the metronome's meter, played as
- * arpeggio runs that stay near the chord before.
+ * arpeggio runs that pick up on the string where the chord before left off.
  */
+import type { FretPos } from './notes.ts';
 import type { Position } from './positions.ts';
 import {
 	NOTE_TICKS,
 	TICKS_PER_BEAT,
 	inStringRange,
 	positionsOnNeck,
-	routeOnStrings,
 	runNotes,
 	type NoteValue,
 	type RunDirection,
@@ -72,12 +72,10 @@ function pick<T>(random: Random, options: Weighted<T>): T {
 	return options[options.length - 1]![0];
 }
 
-const pickOne = <T>(random: Random, list: readonly T[]): T =>
-	list[Math.floor(random() * list.length)]!;
-
 /**
  * Where each degree tends to go next, by harmonic function: tonic (I, vi, iii) to
- * subdominant (IV, ii) to dominant (V, vii°) and back. No chord follows itself.
+ * subdominant (IV, ii) to dominant (V, vii°) and back. A chord may also stay for another
+ * block (REPEAT), played in another position.
  */
 const NEXT: Readonly<Record<number, Weighted<number>>> = {
 	1: [
@@ -120,18 +118,25 @@ const NEXT: Readonly<Record<number, Weighted<number>>> = {
 	]
 };
 
+/** Weight of a chord staying for the next block; never three blocks in a row. */
+const REPEAT = 1.5;
+
 /** Chords a looping progression may end on: they lead back to the I it starts on. */
 const LAST = [4, 5];
 
 /**
- * The degrees of a progression of `n` chords: it starts on I, moves along NEXT and ends
- * on IV or V, so it turns round to the I again when it loops.
+ * The degrees of a progression of `n` chords: it starts on I, moves along NEXT (or stays
+ * for one more block) and ends on IV or V, so it turns round to the I again when it loops.
  */
 export function generateDegrees(n: number, random: Random): number[] {
 	if (n <= 1) return [1];
 	for (let attempt = 0; attempt < 500; attempt++) {
 		const degrees = [1];
-		while (degrees.length < n) degrees.push(pick(random, NEXT[degrees.at(-1)!]!));
+		while (degrees.length < n) {
+			const last = degrees.at(-1)!;
+			const stayed = degrees.length >= 2 && degrees.at(-2) === last;
+			degrees.push(pick(random, [...NEXT[last]!, ...(stayed ? [] : [[last, REPEAT] as const])]));
+		}
 		if (LAST.includes(degrees.at(-1)!)) return degrees;
 	}
 	// Practically unreachable: I, then IV–V pairs.
@@ -171,20 +176,38 @@ export function stringRanges(stringCount: number): (StringRange | null)[] {
 const sameRange = (a: StringRange | null, b: StringRange | null) =>
 	a === b || (!!a && !!b && a.high === b.high && a.low === b.low);
 
-/** How likely the next chord keeps the strings of the one before. */
-const KEEP_STRINGS: Record<Exclude<Variation, 'none'>, number> = { some: 0.6, lots: 0.25 };
+/** How much more likely, with some variation, the next chord keeps the strings. */
+const KEEP_STRINGS = 4;
 
 /** Fewest notes a run's route should have: a full triad. */
 const MIN_ROUTE = 3;
 
-/** Frets the hand may move from one chord's position to the next. */
-const REACH = 3;
+/**
+ * Frets the hand may slide from one chord's position to the next: a real shift, but not
+ * across the neck. Closer positions are still more likely.
+ */
+const MAX_SHIFT = 7;
+
+const DIRECTIONS: readonly RunDirection[] = ['updown', 'up', 'downup', 'down'];
+
+/** The note a run starts on: the lowest of its route going up, the highest going down. */
+const firstNote = (route: readonly FretPos[], direction: RunDirection) =>
+	direction === 'up' || direction === 'updown' ? route[0]! : route.at(-1)!;
+
+interface Run {
+	position: Position;
+	strings: StringRange | null;
+	direction: RunDirection;
+	route: FretPos[];
+}
 
 /**
  * A random progression: degrees and sevenths, a whole number of bars per chord, and a
- * run on each chord whose position stays within reach of the one before. With variation,
- * the strings, the position and the direction change from chord to chord, and a run starts
- * where the one before ended: after a run that ends high, the next one goes down.
+ * run on each chord. A chord that stays for another block moves to another position.
+ * Without variation every chord runs up and down on every string in the position nearest
+ * the one before. With variation the strings, the position (up to MAX_SHIFT frets away) and
+ * the direction change, and each run starts on the string where the one before ended,
+ * near the fret it ended on.
  */
 export function generateProgression(options: GeneratorOptions, random: Random): GeneratedChord[] {
 	const { variation, stringCount, maxFret } = options;
@@ -193,8 +216,8 @@ export function generateProgression(options: GeneratorOptions, random: Random): 
 	const ranges = stringRanges(stringCount);
 
 	let anchor = options.anchor;
-	let strings: StringRange | null = null;
-	let endsHigh: boolean | null = null;
+	let previous: { degree: number; fret: number | null; strings: StringRange | null } | null = null;
+	let end: FretPos | null = null;
 
 	return generateDegrees(Math.max(1, options.chords), random).map((degree) => {
 		const seventh =
@@ -204,57 +227,57 @@ export function generateProgression(options: GeneratorOptions, random: Random): 
 		const count = notesIn(span, value);
 
 		const onNeck = positionsOnNeck(options.positions(degree, seventh), maxFret);
-		const byDistance = [...onNeck].sort(
-			(a, b) => Math.abs(a.minFret - anchor) - Math.abs(b.minFret - anchor)
-		);
-		const nearest = byDistance[0];
-		const near = byDistance.filter((p) => Math.abs(p.minFret - anchor) <= REACH);
-		const position = variation === 'none' || !near.length ? nearest : pickOne(random, near);
+		// The same chord again: somewhere else on the neck, if it has anywhere else.
+		const repeated = previous?.degree === degree;
+		const others = onNeck.filter((p) => !repeated || p.minFret !== previous?.fret);
+		const candidates = others.length ? others : onNeck;
+		const distance = (p: Position) => Math.abs(p.minFret - anchor);
+		const nearest = [...candidates].sort((a, b) => distance(a) - distance(b))[0];
 
-		let direction: RunDirection = 'updown';
-		if (position && variation !== 'none') {
-			const fits = (r: StringRange | null) =>
-				position.notes.filter((n) => inStringRange(n.string, stringCount, r)).length >= MIN_ROUTE;
-			const keep = random() < KEEP_STRINGS[variation] && fits(strings);
-			if (!keep) {
-				const others = ranges.filter((r) => !sameRange(r, strings) && fits(r));
-				strings = others.length ? pickOne(random, others) : null;
+		let run: Run | null = null;
+		if (variation === 'none') {
+			if (nearest) run = { position: nearest, strings: null, direction: 'updown', route: [] };
+		} else {
+			const reach = Math.max(MAX_SHIFT, nearest ? distance(nearest) : 0);
+			const runs: Run[] = [];
+			for (const position of candidates.filter((p) => distance(p) <= reach)) {
+				for (const strings of ranges) {
+					const route = position.notes.filter((n) => inStringRange(n.string, stringCount, strings));
+					if (route.length < MIN_ROUTE) continue;
+					for (const direction of DIRECTIONS) runs.push({ position, strings, direction, route });
+				}
 			}
-			direction =
-				endsHigh === null
-					? pick(random, [
-							['updown', 2],
-							['up', 1],
-							['downup', 1],
-							['down', 1]
-						])
-					: endsHigh
-						? pick(random, [
-								['downup', 2],
-								['down', 1]
-							])
-						: pick(random, [
-								['updown', 2],
-								['up', 1]
-							]);
-			const route = routeOnStrings(position.notes, stringCount, strings);
-			const last = runNotes(
-				route.map((_, i) => i),
-				count,
-				direction
-			).at(-1)!;
-			endsHigh = last >= (route.length - 1) / 2;
+			// Pick up on the string where the last run ended, or as near to it as the chord allows.
+			const gap = (r: Run) =>
+				end ? Math.abs(firstNote(r.route, r.direction).string - end.string) : 0;
+			const best = Math.min(...runs.map(gap));
+			const fitting = runs.filter((r) => gap(r) === best);
+			if (fitting.length) {
+				run = pick(
+					random,
+					fitting.map((r) => {
+						const slide = end ? Math.abs(firstNote(r.route, r.direction).fret - end.fret) : 0;
+						const kept = variation === 'some' && sameRange(r.strings, previous?.strings ?? null);
+						return [
+							r,
+							(1 / (1 + slide)) * (1 / (1 + distance(r.position) / 3)) * (kept ? KEEP_STRINGS : 1)
+						] as const;
+					})
+				);
+				end = runNotes(run.route, count, run.direction).at(-1)!;
+			}
 		}
-		if (position) anchor = position.minFret;
+		if (run) anchor = run.position.minFret;
+		previous = { degree, fret: run?.position.minFret ?? null, strings: run?.strings ?? null };
 
 		return {
 			degree,
 			seventh,
 			count,
 			value,
-			strings: variation === 'none' ? null : strings,
-			fret: position?.minFret ?? null,
-			direction
+			strings: run?.strings ?? null,
+			fret: run?.position.minFret ?? null,
+			direction: run?.direction ?? 'updown'
 		};
 	});
 }

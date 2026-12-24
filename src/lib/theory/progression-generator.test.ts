@@ -11,7 +11,13 @@ import {
 	type SeventhsMode,
 	type Variation
 } from './progression-generator';
-import { NOTE_TICKS, TICKS_PER_BEAT, inStringRange, positionsOnNeck } from './progressions';
+import {
+	NOTE_TICKS,
+	TICKS_PER_BEAT,
+	inStringRange,
+	positionsOnNeck,
+	runNotes
+} from './progressions';
 import { STANDARD, TUNING_PRESETS, type Tuning } from './tuning';
 
 /** A small seeded generator (mulberry32), so every run of the tests is the same. */
@@ -44,15 +50,20 @@ function optionsFor(tuning: Tuning, overrides: Partial<GeneratorOptions> = {}): 
 }
 
 describe('generateDegrees', () => {
-	it('starts on I and ends on IV or V, never repeating a chord', () => {
+	it('starts on I and ends on IV or V, a chord staying for two blocks at most', () => {
+		let repeats = 0;
 		for (let seed = 0; seed < 200; seed++) {
 			const n = 2 + (seed % 15);
 			const degrees = generateDegrees(n, seeded(seed));
 			expect(degrees).toHaveLength(n);
 			expect(degrees[0]).toBe(1);
 			expect([4, 5]).toContain(degrees.at(-1));
-			degrees.slice(1).forEach((d, i) => expect(d).not.toBe(degrees[i]));
+			degrees.slice(2).forEach((d, i) => {
+				if (d === degrees[i + 1]) expect(d).not.toBe(degrees[i]);
+			});
+			repeats += degrees.slice(1).filter((d, i) => d === degrees[i]).length;
 		}
+		expect(repeats).toBeGreaterThan(0);
 		expect(generateDegrees(1, seeded(1))).toEqual([1]);
 	});
 });
@@ -75,29 +86,58 @@ describe('generateProgression', () => {
 		}
 	});
 
-	it('keeps the hand within reach and every run on at least three notes', () => {
-		const tunings = TUNING_PRESETS;
-		for (const tuning of tunings) {
+	it('slides at most 7 frets, moves a repeated chord and keeps three notes per run', () => {
+		for (const tuning of TUNING_PRESETS) {
 			for (const variation of ['none', 'some', 'lots'] as Variation[]) {
 				for (let seed = 0; seed < 20; seed++) {
 					const options = optionsFor(tuning, { variation, chords: 8 });
 					const chords = generateProgression(options, seeded(seed));
 					let anchor = options.anchor;
-					for (const c of chords) {
+					chords.forEach((c, i) => {
+						const before = chords[i - 1];
 						const onNeck = positionsOnNeck(options.positions(c.degree, c.seventh), 24);
 						const position = onNeck.find((p) => p.minFret === c.fret);
 						expect(position).toBeDefined();
-						const nearest = Math.min(...onNeck.map((p) => Math.abs(p.minFret - anchor)));
-						expect(Math.abs(c.fret! - anchor)).toBeLessThanOrEqual(Math.max(3, nearest));
+						if (before?.degree === c.degree && onNeck.length > 1) {
+							expect(c.fret).not.toBe(before.fret);
+						}
+						const nearest = Math.min(
+							...onNeck
+								.filter((p) => before?.degree !== c.degree || p.minFret !== before.fret)
+								.map((p) => Math.abs(p.minFret - anchor))
+						);
+						expect(Math.abs(c.fret! - anchor)).toBeLessThanOrEqual(Math.max(7, nearest));
 						const kept = position!.notes.filter((n) =>
 							inStringRange(n.string, tuning.strings.length, c.strings)
 						);
 						expect(kept.length).toBeGreaterThanOrEqual(3);
 						anchor = c.fret!;
-					}
+					});
 				}
 			}
 		}
+	});
+
+	it('starts each run on the string where the run before ended', () => {
+		let matched = 0;
+		let changes = 0;
+		for (const variation of ['some', 'lots'] as Variation[]) {
+			for (let seed = 0; seed < 40; seed++) {
+				const options = optionsFor(STANDARD, { variation, chords: 8 });
+				const runs = generateProgression(options, seeded(seed)).map((c) => {
+					const position = positionsOnNeck(options.positions(c.degree, c.seventh), 24).find(
+						(p) => p.minFret === c.fret
+					)!;
+					const route = position.notes.filter((n) => inStringRange(n.string, 6, c.strings));
+					return runNotes(route, c.count, c.direction);
+				});
+				runs.slice(1).forEach((run, i) => {
+					changes++;
+					if (run[0]!.string === runs[i]!.at(-1)!.string) matched++;
+				});
+			}
+		}
+		expect(matched).toBe(changes);
 	});
 
 	it('plays every chord the same way without variation', () => {
