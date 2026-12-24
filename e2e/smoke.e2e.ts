@@ -397,6 +397,39 @@ test('a progression is built from degree blocks, reordered by dragging, and play
 	await expect(items.locator('.block-symbol')).toHaveText(['Am', 'Dm7', 'E7']);
 });
 
+test('a random progression fills bars of the metronome meter and can be undone', async ({
+	page
+}) => {
+	await page.goto('/progressions');
+	await page.getByRole('button', { name: /Metronome settings/ }).click();
+	const window = page.getByRole('dialog', { name: 'Metronome' });
+	await window.getByText('3/4').click();
+	await page.keyboard.press('Escape');
+
+	const triads = page.getByRole('list', { name: 'Triads' }).getByRole('button');
+	await triads.nth(5).click();
+	const items = page
+		.getByRole('list', { name: 'Chords of the progression' })
+		.locator('[data-lane-item] .block');
+	await expect(items).toHaveCount(1);
+
+	const generator = page.getByRole('region', { name: 'Random progression' });
+	await expect(generator).toContainText('3/4 from the metronome');
+	for (let i = 0; i < 2; i++)
+		await generator.getByRole('button', { name: 'One chord more' }).click();
+	await generator.getByRole('button', { name: 'Generate' }).click();
+	await expect(items).toHaveCount(6);
+	await expect(items.first().locator('.block-numeral')).toHaveText(/^I/);
+	// Every chord lasts one 3/4 bar: 3 quarters, 6 eighths, 9 triplets or 12 sixteenths.
+	for (const text of await items.locator('.block-run').allTextContents()) {
+		expect(text).toMatch(/^(3 × 1\/4|6 × 1\/8|9 × 1\/8 triplet|12 × 1\/16)\b/);
+	}
+
+	await generator.getByRole('button', { name: 'Undo' }).click();
+	await expect(items).toHaveCount(1);
+	await expect(items.first().locator('.block-numeral')).toHaveText('vi');
+});
+
 test('the metronome starts with space and remembers its settings', async ({ page }) => {
 	await page.goto('/scales');
 	const play = page.getByRole('button', { name: /Start metronome/ });

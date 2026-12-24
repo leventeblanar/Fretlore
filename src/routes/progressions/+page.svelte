@@ -19,6 +19,7 @@
 	import {
 		DEFAULT_PROGRESSION_SELECTION,
 		MAX_ITEMS,
+		encodeItems,
 		PROGRESSION_SCALES,
 		insertItem,
 		moveItem,
@@ -29,6 +30,7 @@
 		type ProgressionSelection
 	} from '#lib/state/progression-selection.ts';
 	import { arpeggioPositions } from '#lib/theory/arpeggios.ts';
+	import { generateProgression, type GenerateRequest } from '#lib/theory/progression-generator.ts';
 	import { chordOnBoard } from '#lib/theory/chords.ts';
 	import { diatonicChords, type DiatonicChord } from '#lib/theory/diatonic.ts';
 	import { midiAt, type FretPos } from '#lib/theory/notes.ts';
@@ -49,6 +51,7 @@
 	import { restoreTuning, tuning, withTuning } from '#lib/state/tuning.svelte.ts';
 	import Card from '#lib/ui/Card.svelte';
 	import KeyWheel from '#lib/ui/KeyWheel.svelte';
+	import ProgressionGenerator from '#lib/ui/ProgressionGenerator.svelte';
 	import ProgressionItemEditor from '#lib/ui/ProgressionItemEditor.svelte';
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
 	import Select from '#lib/ui/Select.svelte';
@@ -244,6 +247,40 @@
 		const focused = sel.items[sel.step];
 		sel.items = moveItem(sel.items, from, to);
 		if (focused) sel.step = sel.items.indexOf(focused);
+	}
+
+	// A random progression replaces the lane; until the lane changes it can be taken back.
+	let undo = $state<{ before: ProgressionItem[]; after: string } | null>(null);
+	const canUndo = $derived(undo !== null && encodeItems(sel.items) === undo.after);
+
+	function generate({ chords, sevenths, variation }: GenerateRequest) {
+		const items: ProgressionItem[] = generateProgression(
+			{
+				chords,
+				beats: tempo.beats,
+				sevenths,
+				variation,
+				stringCount: strings.length,
+				maxFret: FRETS,
+				anchor: ANCHOR,
+				positions: (degree, seventh) => {
+					const chord = chordOf({ degree, seventh });
+					return chord ? basePositions(chord) : [];
+				}
+			},
+			Math.random
+		);
+		undo = { before: $state.snapshot(sel.items), after: encodeItems(items) };
+		sel.items = items;
+		focus(0);
+	}
+
+	function undoGenerate() {
+		if (!undo) return;
+		sel.items = undo.before;
+		undo = null;
+		pause();
+		sel.step = 0;
 	}
 
 	function clear() {
@@ -495,6 +532,12 @@
 					</button>
 				{/if}
 			</div>
+			<ProgressionGenerator
+				beats={tempo.beats}
+				{canUndo}
+				ongenerate={generate}
+				onundo={undoGenerate}
+			/>
 			<ol
 				class="lane"
 				class:drop-end={dropAt !== null && dropAt >= lane.length}

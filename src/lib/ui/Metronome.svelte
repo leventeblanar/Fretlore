@@ -21,12 +21,11 @@
 		isAccent,
 		parseSettings,
 		serializeSettings,
-		stepBpm,
-		type Meter
+		stepBpm
 	} from '#lib/state/metronome.ts';
 
 	const bpm = $derived(tempo.bpm);
-	let beats = $state<Meter>(DEFAULT_SETTINGS.beats);
+	const beats = $derived(tempo.beats);
 	let volume = $state(DEFAULT_SETTINGS.volume);
 	let running = $state(false);
 	/** The beat that is sounding now, -1 when stopped. */
@@ -42,7 +41,11 @@
 	let loaded = $state(false);
 	onMount(() => {
 		try {
-			({ bpm: tempo.bpm, beats, volume } = parseSettings(localStorage.getItem(STORAGE_KEY)));
+			({
+				bpm: tempo.bpm,
+				beats: tempo.beats,
+				volume
+			} = parseSettings(localStorage.getItem(STORAGE_KEY)));
 		} catch {
 			// Storage blocked: keep the defaults.
 		}
@@ -300,7 +303,11 @@
 
 		<div class="row">
 			<span class="label">{t().metronome.meter}</span>
-			<SegmentedControl label={t().metronome.meter} options={meterOptions} bind:value={beats} />
+			<SegmentedControl
+				label={t().metronome.meter}
+				options={meterOptions}
+				bind:value={tempo.beats}
+			/>
 		</div>
 
 		<label class="row volume">

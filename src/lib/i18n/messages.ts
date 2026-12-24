@@ -510,6 +510,23 @@ const en = {
 			directions: { updown: 'Up and down', downup: 'Down and up', up: 'Up', down: 'Down' },
 			applyAll: 'Apply to all chords',
 			applyAllHint: 'Copy the length, strings and direction to every chord (positions stay).'
+		},
+		generator: {
+			title: 'Random progression',
+			chords: 'Chords',
+			fewer: 'One chord fewer',
+			more: 'One chord more',
+			sevenths: 'Seventh chords',
+			seventhModes: { none: 'None', some: 'Some', all: 'All' },
+			variation: 'Arpeggio variation',
+			variations: { none: 'Same', some: 'Some', lots: 'Lots' },
+			generate: 'Generate',
+			undo: 'Undo',
+			/** The metronome's meter: how long each generated chord lasts. */
+			meter: (beats: number) =>
+				beats >= 3
+					? `${beats}/4 from the metronome: one bar per chord. Replaces the progression; every chord stays editable.`
+					: `${beats}/4 from the metronome: four beats per chord. Replaces the progression; every chord stays editable.`
 		}
 	}
 };
@@ -1018,6 +1035,22 @@ const hu: Messages = {
 			directions: { updown: 'Fel és le', downup: 'Le és fel', up: 'Fel', down: 'Le' },
 			applyAll: 'Mindegyik akkordra',
 			applyAllHint: 'A hossz, a húrok és az irány átmásolása minden akkordra (a fekvések maradnak).'
+		},
+		generator: {
+			title: 'Véletlen progresszió',
+			chords: 'Akkordok',
+			fewer: 'Eggyel kevesebb akkord',
+			more: 'Eggyel több akkord',
+			sevenths: 'Szeptimakkordok',
+			seventhModes: { none: 'Nincs', some: 'Néhány', all: 'Mind' },
+			variation: 'Arpeggio-változatosság',
+			variations: { none: 'Egyforma', some: 'Kevés', lots: 'Sok' },
+			generate: 'Generálás',
+			undo: 'Visszavonás',
+			meter: (beats: number) =>
+				beats >= 3
+					? `${beats}/4 a metronómból: akkordonként egy ütem. Lecseréli a progressziót; minden akkord szerkeszthető marad.`
+					: `${beats}/4 a metronómból: akkordonként négy negyed. Lecseréli a progressziót; minden akkord szerkeszthető marad.`
 		}
 	}
 };
