@@ -62,7 +62,7 @@ describe('progression selection in the URL', () => {
 	it('round-trips items', () => {
 		const items = decodeItems('1-6.7-4-5.7');
 		expect(encodeItems(items)).toBe('1-6.7-4-5.7');
-		const runs = '1n16ss46p3-2.7n3tdd-7s11';
+		const runs = '1n16ss46p3-2.7n3tdd-7s11-4db';
 		expect(encodeItems(decodeItems(runs))).toBe(runs);
 		// The default run is left out.
 		expect(encodeItems(decodeItems('3n8e'))).toBe('3');

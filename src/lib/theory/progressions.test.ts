@@ -70,6 +70,7 @@ describe('runNotes', () => {
 	});
 
 	it('goes up or down only, round again', () => {
+		expect(runNotes(route, 8, 'downup')).toEqual(['8', '5', '3', '1', '3', '5', '8', '5']);
 		expect(runNotes(route, 6, 'up')).toEqual(['1', '3', '5', '8', '1', '3']);
 		expect(runNotes(route, 5, 'down')).toEqual(['8', '5', '3', '1', '8']);
 		expect(runNotes(['1'], 3, 'updown')).toEqual(['1', '1', '1']);

@@ -507,7 +507,7 @@ const en = {
 			lowest: 'Lowest string',
 			position: 'Position',
 			direction: 'Direction',
-			directions: { updown: 'Up and down', up: 'Up', down: 'Down' },
+			directions: { updown: 'Up and down', downup: 'Down and up', up: 'Up', down: 'Down' },
 			applyAll: 'Apply to all chords',
 			applyAllHint: 'Copy the length, strings and direction to every chord (positions stay).'
 		}
@@ -1015,7 +1015,7 @@ const hu: Messages = {
 			lowest: 'Legmélyebb húr',
 			position: 'Fekvés',
 			direction: 'Irány',
-			directions: { updown: 'Fel és le', up: 'Fel', down: 'Le' },
+			directions: { updown: 'Fel és le', downup: 'Le és fel', up: 'Fel', down: 'Le' },
 			applyAll: 'Mindegyik akkordra',
 			applyAllHint: 'A hossz, a húrok és az irány átmásolása minden akkordra (a fekvések maradnak).'
 		}

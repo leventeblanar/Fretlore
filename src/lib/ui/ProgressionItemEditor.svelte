@@ -44,7 +44,7 @@
 
 	const valueOptions = $derived(NOTE_VALUES.map((v) => ({ value: v, label: m.values[v] })));
 	const directionOptions = $derived(
-		(['updown', 'up', 'down'] as const).map((d) => ({ value: d, label: m.directions[d] }))
+		(['updown', 'downup', 'up', 'down'] as const).map((d) => ({ value: d, label: m.directions[d] }))
 	);
 	const presets = $derived(
 		[3, 4]

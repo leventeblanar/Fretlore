@@ -94,6 +94,15 @@ export const DEFAULT_PROGRESSION_SELECTION: Readonly<ProgressionSelection> = {
 	label: 'interval'
 };
 
+/** URL code of each run direction ('b': down and back up); `updown` is the default. */
+const DIRECTION_CODE: Readonly<Record<RunDirection, string>> = {
+	updown: '',
+	up: 'u',
+	down: 'd',
+	downup: 'b'
+};
+const DIRECTIONS = Object.keys(DIRECTION_CODE) as RunDirection[];
+
 function encodeItem(i: ProgressionItem): string {
 	let token = `${i.degree}${i.seventh ? '.7' : ''}`;
 	if (i.count !== DEFAULT_RUN.count || i.value !== DEFAULT_RUN.value) {
@@ -101,12 +110,12 @@ function encodeItem(i: ProgressionItem): string {
 	}
 	if (i.strings) token += `s${i.strings.high}${i.strings.low}`;
 	if (i.fret !== null) token += `p${i.fret}`;
-	if (i.direction !== DEFAULT_RUN.direction) token += `d${i.direction === 'up' ? 'u' : 'd'}`;
+	if (i.direction !== DEFAULT_RUN.direction) token += `d${DIRECTION_CODE[i.direction]}`;
 	return token;
 }
 
 const ITEM =
-	/^([1-7])(\.7)?(?:n(\d{1,2})([qets]))?(?:s([1-8])([1-8]))?(?:p(\d{1,2}))?(?:d([ud]))?$/;
+	/^([1-7])(\.7)?(?:n(\d{1,2})([qets]))?(?:s([1-8])([1-8]))?(?:p(\d{1,2}))?(?:d([udb]))?$/;
 
 function decodeItem(token: string): ProgressionItem | null {
 	const m = token.match(ITEM);
@@ -122,7 +131,8 @@ function decodeItem(token: string): ProgressionItem | null {
 	const low = Number(m[6]);
 	if (high >= 1 && high <= low && low <= MAX_STRINGS) item.strings = { high, low };
 	if (m[7] !== undefined) item.fret = Number(m[7]);
-	if (m[8]) item.direction = m[8] === 'u' ? 'up' : 'down';
+	const direction = DIRECTIONS.find((d) => DIRECTION_CODE[d] === m[8]);
+	if (direction) item.direction = direction;
 	return item;
 }
 

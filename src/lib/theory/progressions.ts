@@ -63,22 +63,25 @@ export function routeOnStrings<T extends FretPos>(
 	return kept.length ? kept : [...route];
 }
 
-export type RunDirection = 'up' | 'down' | 'updown';
+export type RunDirection = 'up' | 'down' | 'updown' | 'downup';
 
 /**
- * `count` notes of a run through `route` (given low to high): up, down, or up and back
- * down, going round again as often as needed. Up and down never repeats the turning notes:
- * 1 3 5 3 1 3 5 3.
+ * `count` notes of a run through `route` (given low to high): up, down, up and back down,
+ * or down and back up, going round again as often as needed. The two-way runs never repeat
+ * the turning notes: 1 3 5 3 1 3 5 3.
  */
 export function runNotes<T>(route: readonly T[], count: number, direction: RunDirection): T[] {
 	if (!route.length || count <= 0) return [];
 	const up = [...route];
+	const down = [...route].reverse();
 	const cycle =
 		direction === 'up'
 			? up
 			: direction === 'down'
-				? up.reverse()
-				: [...route, ...route.slice(1, -1).reverse()];
+				? down
+				: direction === 'updown'
+					? [...up, ...down.slice(1, -1)]
+					: [...down, ...up.slice(1, -1)];
 	return Array.from({ length: count }, (_, i) => cycle[i % cycle.length] as T);
 }
 
