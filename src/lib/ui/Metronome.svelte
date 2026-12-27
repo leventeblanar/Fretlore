@@ -8,7 +8,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import Timer from '@lucide/svelte/icons/timer';
 	import Volume2 from '@lucide/svelte/icons/volume-2';
-	import X from '@lucide/svelte/icons/x';
+	import HeaderPanel from './HeaderPanel.svelte';
 	import SegmentedControl from './SegmentedControl.svelte';
 	import { createMetronome, type Metronome } from '#lib/audio/metronome.ts';
 	import {
@@ -31,8 +31,6 @@
 	/** The beat that is sounding now, -1 when stopped. */
 	let current = $state(-1);
 
-	let dialog: HTMLDialogElement;
-	const titleId = $props.id();
 	let metronome: Metronome | null = null;
 
 	const meterOptions = METERS.map((m) => ({ value: m, label: `${m}/4` }));
@@ -91,11 +89,6 @@
 			tempo.clock = null;
 		}
 	});
-
-	// The window: a modal dialog, closed with Escape, the close button or a click outside.
-	function onBackdrop(event: PointerEvent) {
-		if (event.target === dialog) dialog.close();
-	}
 
 	// Tempo buttons: a click steps by one; held down they jump by ten, repeating.
 	const HOLD_DELAY = 400;
@@ -214,127 +207,105 @@
 
 <svelte:window {onkeydown} {onkeyup} />
 
-<div class="metronome">
-	<button
-		class="open"
-		class:running
-		onclick={() => dialog.showModal()}
-		aria-haspopup="dialog"
-		aria-label="{t().metronome.settings}: {bpm} BPM"
-	>
-		<Timer size={18} strokeWidth={1.75} aria-hidden="true" />
+<HeaderPanel
+	title={t().metronome.title}
+	label="{t().metronome.settings}: {bpm} BPM"
+	closeLabel={t().metronome.close}
+	{running}
+>
+	{#snippet trigger()}
+		<span class="icon"><Timer size={18} strokeWidth={1.75} aria-hidden="true" /></span>
 		<span class="name">{t().metronome.title}</span>
 		<span class="tempo">{bpm}<small>BPM</small></span>
-	</button>
-</div>
+	{/snippet}
 
-<dialog bind:this={dialog} aria-labelledby={titleId} onpointerdown={onBackdrop}>
-	<div class="window">
-		<div class="titlebar">
-			<h2 id={titleId}>{t().metronome.title}</h2>
-			<button class="close" onclick={() => dialog.close()} aria-label={t().metronome.close}>
-				<X size={18} strokeWidth={1.75} aria-hidden="true" />
-			</button>
-		</div>
+	<div class="display">
+		<button
+			class="step"
+			onclick={() => step(-1)}
+			onpointerdown={(e) => startHold(e, -1)}
+			onpointerup={stopHold}
+			onpointerleave={stopHold}
+			onpointercancel={stopHold}
+			oncontextmenu={(e) => e.preventDefault()}
+			disabled={bpm <= MIN_BPM}
+			aria-label={t().metronome.slower}
+			title={t().metronome.slower}
+		>
+			<Minus size={22} strokeWidth={2} aria-hidden="true" />
+		</button>
 
-		<div class="display">
-			<button
-				class="step"
-				onclick={() => step(-1)}
-				onpointerdown={(e) => startHold(e, -1)}
-				onpointerup={stopHold}
-				onpointerleave={stopHold}
-				onpointercancel={stopHold}
-				oncontextmenu={(e) => e.preventDefault()}
-				disabled={bpm <= MIN_BPM}
-				aria-label={t().metronome.slower}
-				title={t().metronome.slower}
-			>
-				<Minus size={22} strokeWidth={2} aria-hidden="true" />
-			</button>
-
-			<label class="readout">
-				<input
-					bind:this={field}
-					type="text"
-					inputmode="numeric"
-					autocomplete="off"
-					value={bpm}
-					onchange={commitBpm}
-					onkeydown={onFieldKey}
-					onpointerdown={onFieldDown}
-					onpointermove={onFieldMove}
-					onpointerup={onFieldUp}
-					onpointercancel={onFieldUp}
-					aria-label={t().metronome.tempo}
-					title={t().metronome.tempoHint}
-				/>
-				<span aria-hidden="true">BPM</span>
-			</label>
-
-			<button
-				class="step"
-				onclick={() => step(1)}
-				onpointerdown={(e) => startHold(e, 1)}
-				onpointerup={stopHold}
-				onpointerleave={stopHold}
-				onpointercancel={stopHold}
-				oncontextmenu={(e) => e.preventDefault()}
-				disabled={bpm >= MAX_BPM}
-				aria-label={t().metronome.faster}
-				title={t().metronome.faster}
-			>
-				<Plus size={22} strokeWidth={2} aria-hidden="true" />
-			</button>
-		</div>
-
-		<p class="hint">{t().metronome.tempoHint}</p>
-
-		<div class="dots" aria-hidden="true">
-			{#each { length: beats }, i (i)}
-				<span class:on={current === i} class:accent={isAccent(i, beats)}></span>
-			{/each}
-		</div>
-
-		<div class="row">
-			<span class="label">{t().metronome.meter}</span>
-			<SegmentedControl
-				label={t().metronome.meter}
-				options={meterOptions}
-				bind:value={tempo.beats}
+		<label class="readout">
+			<input
+				bind:this={field}
+				type="text"
+				inputmode="numeric"
+				autocomplete="off"
+				value={bpm}
+				onchange={commitBpm}
+				onkeydown={onFieldKey}
+				onpointerdown={onFieldDown}
+				onpointermove={onFieldMove}
+				onpointerup={onFieldUp}
+				onpointercancel={onFieldUp}
+				aria-label={t().metronome.tempo}
+				title={t().metronome.tempoHint}
 			/>
-		</div>
-
-		<label class="row volume">
-			<span class="label">{t().metronome.volume}</span>
-			<Volume2 size={18} strokeWidth={1.75} aria-hidden="true" />
-			<input type="range" min="0" max="100" step="1" bind:value={volume} />
+			<span aria-hidden="true">BPM</span>
 		</label>
 
 		<button
-			class="start"
-			class:running
-			onclick={toggle}
-			aria-label={(running ? t().metronome.stop : t().metronome.start) + key}
+			class="step"
+			onclick={() => step(1)}
+			onpointerdown={(e) => startHold(e, 1)}
+			onpointerup={stopHold}
+			onpointerleave={stopHold}
+			onpointercancel={stopHold}
+			oncontextmenu={(e) => e.preventDefault()}
+			disabled={bpm >= MAX_BPM}
+			aria-label={t().metronome.faster}
+			title={t().metronome.faster}
 		>
-			{#if running}
-				<Pause size={18} strokeWidth={1.75} aria-hidden="true" />
-				{t().metronome.stopShort}{key}
-			{:else}
-				<Play size={18} strokeWidth={1.75} aria-hidden="true" />
-				{t().metronome.startShort}{key}
-			{/if}
+			<Plus size={22} strokeWidth={2} aria-hidden="true" />
 		</button>
 	</div>
-</dialog>
+
+	<p class="hint">{t().metronome.tempoHint}</p>
+
+	<div class="dots" aria-hidden="true">
+		{#each { length: beats }, i (i)}
+			<span class:on={current === i} class:accent={isAccent(i, beats)}></span>
+		{/each}
+	</div>
+
+	<div class="field">
+		<span class="label">{t().metronome.meter}</span>
+		<SegmentedControl label={t().metronome.meter} options={meterOptions} bind:value={tempo.beats} />
+	</div>
+
+	<label class="row volume">
+		<span class="label">{t().metronome.volume}</span>
+		<Volume2 size={18} strokeWidth={1.75} aria-hidden="true" />
+		<input type="range" min="0" max="100" step="1" bind:value={volume} />
+	</label>
+
+	<button
+		class="start"
+		class:running
+		onclick={toggle}
+		aria-label={(running ? t().metronome.stop : t().metronome.start) + key}
+	>
+		{#if running}
+			<Pause size={18} strokeWidth={1.75} aria-hidden="true" />
+			{t().metronome.stopShort}{key}
+		{:else}
+			<Play size={18} strokeWidth={1.75} aria-hidden="true" />
+			{t().metronome.startShort}{key}
+		{/if}
+	</button>
+</HeaderPanel>
 
 <style>
-	.metronome {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-	}
-
 	button {
 		display: inline-flex;
 		align-items: center;
@@ -368,73 +339,20 @@
 		outline-offset: 2px;
 	}
 
-	.open.running,
 	.start.running {
 		border-color: var(--color-primary);
 		background: var(--color-primary-soft);
 		color: var(--color-primary);
 	}
 
-	.open {
-		padding: 0 var(--space-3);
-		font-size: 13px;
-		font-weight: 500;
-	}
-
-	.open .tempo {
+	.tempo {
 		font-family: var(--font-mono);
 	}
 
-	.open small {
+	small {
 		margin-left: var(--space-1);
 		color: var(--color-text-muted);
 		font-size: 11px;
-	}
-
-	/* The window */
-	dialog {
-		width: min(360px, calc(100vw - 2 * var(--space-4)));
-		padding: 0;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
-		background: var(--gradient-panel);
-		color: var(--color-text);
-		box-shadow: var(--shadow-panel);
-	}
-
-	dialog::backdrop {
-		background: rgb(0 0 0 / 55%);
-	}
-
-	.window {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-		padding: var(--space-4) var(--space-5) var(--space-5);
-	}
-
-	.titlebar {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-	}
-
-	h2 {
-		margin: 0;
-		color: var(--color-text-muted);
-		font-size: 12px;
-		font-weight: 600;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-	}
-
-	.close {
-		width: 32px;
-		height: 32px;
-		margin-right: calc(-1 * var(--space-2));
-		border-color: transparent;
-		background: transparent;
-		color: var(--color-text-muted);
 	}
 
 	.display {
@@ -526,9 +444,15 @@
 		gap: var(--space-3);
 	}
 
+	.field {
+		display: grid;
+		justify-items: start;
+		gap: var(--space-2);
+	}
+
 	.label {
 		color: var(--color-text-muted);
-		font-size: 13px;
+		font-size: 12px;
 		font-weight: 500;
 	}
 
@@ -551,19 +475,19 @@
 		font-weight: 600;
 	}
 
+	.icon {
+		display: inline-flex;
+	}
+
 	/* Narrow screens: icon and tempo only in the header, then the tempo alone */
 	@media (max-width: 767px) {
-		.open .name {
+		.name {
 			display: none;
 		}
 	}
 
 	@media (max-width: 480px) {
-		.open {
-			padding: 0 var(--space-2);
-		}
-
-		.open > :global(svg) {
+		.icon {
 			display: none;
 		}
 	}

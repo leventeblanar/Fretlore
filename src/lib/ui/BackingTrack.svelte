@@ -6,7 +6,7 @@
 	import Drum from '@lucide/svelte/icons/drum';
 	import Pause from '@lucide/svelte/icons/pause';
 	import Play from '@lucide/svelte/icons/play';
-	import X from '@lucide/svelte/icons/x';
+	import HeaderPanel from './HeaderPanel.svelte';
 	import { preparePlan, startBacking, type Backing } from '#lib/audio/backing.ts';
 	import { t } from '#lib/i18n/locale.svelte.ts';
 	import { backing } from '#lib/state/backing.svelte.ts';
@@ -26,11 +26,9 @@
 	import { pitchClass } from '#lib/theory/notes.ts';
 
 	let settings = $state(defaultBackingSettings());
-	let open = $state(false);
 	let unavailable = $state(false);
 	/** The bar that is sounding, -1 when stopped or counting in. */
 	let bar = $state(-1);
-	let root = $state<HTMLDivElement>();
 	const id = $props.id();
 
 	const plans = $derived(backing.source ? backingPlans(backing.source) : []);
@@ -141,43 +139,22 @@
 	});
 
 	const key = $derived(tempo.space === 'backing' ? ` (${t().common.space})` : '');
-
-	// The panel stays open while the board is used; another control of the header closes it.
-	function onpointerdown(event: PointerEvent) {
-		const target = event.target as Element;
-		if (open && !root?.contains(target) && target.closest('header')) open = false;
-	}
-	function onkeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape') open = false;
-	}
 </script>
 
-<svelte:window {onpointerdown} {onkeydown} />
-
 {#if plan}
-	<div class="backing" bind:this={root}>
-		<button
-			class="open"
-			class:running={backing.playing}
-			onclick={() => (open = !open)}
-			aria-label="{t().backing.settings}: {names(plan)}"
-			aria-expanded={open}
-			aria-controls="{id}-panel"
-			title={t().backing.title}
-		>
+	<HeaderPanel
+		title={t().backing.title}
+		label="{t().backing.settings}: {names(plan)}"
+		closeLabel={t().backing.close}
+		running={backing.playing}
+	>
+		{#snippet trigger()}
 			<Drum size={18} strokeWidth={1.75} aria-hidden="true" />
 			<span class="name">{t().backing.short}</span>
 			<span class="chords">{names(plan)}</span>
-		</button>
+		{/snippet}
 
-		<section class="panel" id="{id}-panel" aria-labelledby="{id}-title" hidden={!open}>
-			<div class="titlebar">
-				<h2 id="{id}-title">{t().backing.title}</h2>
-				<button class="close" onclick={() => (open = false)} aria-label={t().backing.close}>
-					<X size={18} strokeWidth={1.75} aria-hidden="true" />
-				</button>
-			</div>
-
+		{#snippet children(close)}
 			<div class="field">
 				<label for="{id}-style">{t().backing.style}</label>
 				<div class="select">
@@ -251,22 +228,15 @@
 			<p class="hint">{t().backing.hint}</p>
 			{#if progression}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-				<a href="{resolve('/progressions')}?{progression}" onclick={() => (open = false)}>
+				<a href="{resolve('/progressions')}?{progression}" onclick={close}>
 					{t().backing.openProgression}
 				</a>
 			{/if}
-		</section>
-	</div>
+		{/snippet}
+	</HeaderPanel>
 {/if}
 
 <style>
-	.backing {
-		position: relative;
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-	}
-
 	button {
 		display: inline-flex;
 		align-items: center;
@@ -299,10 +269,6 @@
 		outline-offset: 2px;
 	}
 
-	.open {
-		padding: 0 var(--space-3);
-	}
-
 	.chords {
 		max-width: 130px;
 		overflow: hidden;
@@ -316,55 +282,10 @@
 		font-weight: 600;
 	}
 
-	.open.running,
 	.start.running {
 		border-color: var(--color-primary);
 		background: var(--color-primary-soft);
 		color: var(--color-primary);
-	}
-
-	.panel {
-		position: absolute;
-		top: calc(100% + var(--space-3));
-		right: 0;
-		z-index: 10;
-		display: grid;
-		gap: var(--space-4);
-		width: 320px;
-		padding: var(--space-4);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
-		background: var(--gradient-panel);
-		box-shadow: var(--shadow-panel);
-		font-size: 13px;
-	}
-
-	.panel[hidden] {
-		display: none;
-	}
-
-	.titlebar {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-	}
-
-	h2 {
-		margin: 0;
-		color: var(--color-text-muted);
-		font-size: 12px;
-		font-weight: 600;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-	}
-
-	.close {
-		width: 32px;
-		height: 32px;
-		margin-right: calc(-1 * var(--space-2));
-		border-color: transparent;
-		background: transparent;
-		color: var(--color-text-muted);
 	}
 
 	.field {
@@ -492,21 +413,6 @@
 	@media (max-width: 767px) {
 		.name {
 			display: none;
-		}
-
-		.panel {
-			position: fixed;
-			top: calc(var(--header-height) + var(--space-2));
-			right: var(--space-3);
-			width: min(320px, calc(100vw - 2 * var(--space-3)));
-			max-height: calc(100vh - var(--header-height) - var(--space-4));
-			overflow-y: auto;
-		}
-	}
-
-	@media (max-width: 480px) {
-		.open {
-			padding: 0 var(--space-2);
 		}
 	}
 </style>

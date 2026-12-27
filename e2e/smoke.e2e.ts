@@ -452,7 +452,7 @@ test('a random progression fills bars of the metronome meter and can be undone',
 }) => {
 	await page.goto('/progressions');
 	await page.getByRole('button', { name: /Metronome settings/ }).click();
-	const window = page.getByRole('dialog', { name: 'Metronome' });
+	const window = page.getByRole('region', { name: 'Metronome' });
 	await window.getByText('3/4').click();
 	await page.keyboard.press('Escape');
 
@@ -489,7 +489,7 @@ test('the metronome starts with space and remembers its settings', async ({ page
 	await page.getByRole('button', { name: /Stop metronome/ }).click();
 	await expect(page.getByRole('button', { name: /Start metronome/ })).toBeVisible();
 	await expect(settings).not.toHaveClass(/running/);
-	const window = page.getByRole('dialog', { name: 'Metronome' });
+	const window = page.getByRole('region', { name: 'Metronome' });
 	await expect(window).toBeVisible();
 	await window.getByLabel('Tempo (BPM)').fill('90');
 	await window.getByLabel('Tempo (BPM)').press('Enter');
@@ -507,7 +507,7 @@ test('the metronome starts with space and remembers its settings', async ({ page
 test('the metronome window steps the tempo by one, or by ten when held', async ({ page }) => {
 	await page.goto('/scales');
 	await page.getByRole('button', { name: /Metronome settings/ }).click();
-	const window = page.getByRole('dialog', { name: 'Metronome' });
+	const window = page.getByRole('region', { name: 'Metronome' });
 	const field = window.getByLabel('Tempo (BPM)');
 	await expect(field).toHaveValue('120');
 	await window.getByRole('button', { name: /Faster/ }).click();
@@ -539,11 +539,11 @@ test('the metronome window steps the tempo by one, or by ten when held', async (
 test('changing the tempo while the metronome runs changes the beat', async ({ page }) => {
 	await page.goto('/scales');
 	await page.getByRole('button', { name: /Metronome settings/ }).click();
-	const field = page.getByRole('dialog').getByLabel('Tempo (BPM)');
+	const field = page.getByRole('region', { name: 'Metronome' }).getByLabel('Tempo (BPM)');
 	await field.fill('60');
 	await field.press('Enter');
 	await page
-		.getByRole('dialog')
+		.getByRole('region', { name: 'Metronome' })
 		.getByRole('button', { name: /^Start/ })
 		.click();
 	await field.fill('240');
@@ -872,13 +872,18 @@ test('the backing track follows the scale and keeps playing across pages', async
 	const start = page.getByRole('button', { name: /Start backing track/ });
 	const stop = page.getByRole('button', { name: /Stop backing track/ });
 	await page.getByRole('button', { name: /Metronome settings/ }).click();
-	const tempo = page.getByRole('dialog').getByLabel('Tempo (BPM)');
+	const tempo = page.getByRole('region', { name: 'Metronome' }).getByLabel('Tempo (BPM)');
 	await tempo.fill('300');
 	await tempo.press('Enter');
-	await page.keyboard.press('Escape');
+	// The board is usable beside the panel; opening the other panel closes it.
+	const metronome = page.getByRole('region', { name: 'Metronome' });
+	await page.getByRole('heading', { name: 'Practice' }).click();
+	await expect(metronome).toBeVisible();
 
 	await page.getByRole('button', { name: /Backing track settings: Am7 – D7/ }).click();
 	const panel = page.getByRole('region', { name: 'Backing track' });
+	await expect(panel).toBeVisible();
+	await expect(metronome).toBeHidden();
 	const bars = panel.getByRole('list', { name: 'Bars of the backing track' });
 	await expect(bars.getByRole('listitem')).toHaveText(['Am7', 'Am7', 'D7', 'D7']);
 
