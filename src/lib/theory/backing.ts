@@ -1,11 +1,10 @@
 /**
- * Backing tracks: which chords to play under a scale or a chord (plans), and what the
- * drums, bass and guitar play in each bar (a plain rock/pop groove in eighths).
+ * Backing tracks: which chords to play under a scale or a chord (plans). What the band
+ * makes of them is in grooves.ts.
  */
 import { buildChord, type Chord } from './chords.ts';
 import { diatonicChords, hasSevenNotes, type DiatonicChord } from './diatonic.ts';
 import { pitchClass, type PitchClass } from './notes.ts';
-import { TICKS_PER_BEAT } from './progressions.ts';
 import { scaleDegrees, tonicName } from './scales.ts';
 
 /** What the user is practising: the scale or chord the backing goes under. */
@@ -186,131 +185,4 @@ export function backingPlans(source: BackingSource): BackingPlan[] {
 /** The plan's chords with the bars a chord is held for merged: i7 i7 IV7 IV7 → i7 IV7. */
 export function planChords(plan: BackingPlan): BackingChord[] {
 	return plan.bars.filter((c, i) => c.symbol !== plan.bars[i - 1]?.symbol);
-}
-
-export type BackingPart = 'guitar' | 'bass' | 'drums';
-export const BACKING_PARTS: readonly BackingPart[] = ['guitar', 'bass', 'drums'];
-export type Drum = 'kick' | 'snare' | 'hat' | 'stick';
-
-export interface BackingEvent {
-	/** Ticks from the start of the bar. */
-	start: number;
-	/** Ticks. */
-	length: number;
-	/** 0–1. */
-	volume: number;
-	play: { part: 'drums'; drum: Drum } | { part: 'guitar' | 'bass'; midis: readonly number[] };
-}
-
-/** Lowest and highest bass note the groove can ask for. */
-export const BASS_LOW = 28;
-export const BASS_HIGH = 47;
-/** The guitar comps in the middle of the neck, above the bass and under most solo lines. */
-const COMP_LOW = 52;
-const COMP_CENTER = 60;
-/** Most notes in a comping chord. */
-const COMP_NOTES = 4;
-
-const bassNote = (pc: PitchClass) => BASS_LOW + ((pc - BASS_LOW + 120) % 12);
-
-/** A close voicing around the middle of the neck, avoiding semitone clusters. */
-export function compVoicing(chord: BackingChord): number[] {
-	// Too many notes: the bass has the root, and the fifth adds the least.
-	let pcs = [...chord.pcs];
-	for (const spare of [chord.root, chord.fifth])
-		if (pcs.length > COMP_NOTES) pcs = pcs.filter((pc) => pc !== spare);
-	pcs = [...new Set(pcs)].slice(-COMP_NOTES).sort((a, b) => a - b);
-
-	const cost = (midis: number[]) =>
-		Math.abs(midis.reduce((a, b) => a + b, 0) / midis.length - COMP_CENTER) +
-		midis.filter((m, i) => i > 0 && m - midis[i - 1]! === 1).length * 4;
-	return pcs
-		.map((_, turn) => {
-			const midis: number[] = [];
-			for (const pc of [...pcs.slice(turn), ...pcs.slice(0, turn)]) {
-				const floor = midis.length ? midis.at(-1)! + 1 : COMP_LOW;
-				midis.push(floor + ((pc - floor + 120) % 12));
-			}
-			return midis;
-		})
-		.reduce((best, midis) => (cost(midis) < cost(best) ? midis : best));
-}
-
-const drum = (name: Drum, start: number, volume: number): BackingEvent => ({
-	start,
-	length: 1,
-	volume,
-	play: { part: 'drums', drum: name }
-});
-
-/** Bars after which the drummer plays a small fill. */
-const PHRASE = 4;
-
-/** What the band plays in bar `index` (counted from the start), a bar being 3 or 4 beats. */
-export function backingBar(plan: BackingPlan, index: number, beats: 3 | 4): BackingEvent[] {
-	const chord = plan.bars[index % plan.bars.length]!;
-	const next = plan.bars[(index + 1) % plan.bars.length]!;
-	const at = (beat: number) => beat * TICKS_PER_BEAT;
-	const fill = index % PHRASE === PHRASE - 1;
-
-	const drums = [
-		...Array.from({ length: beats * 2 }, (_, i) => drum('hat', at(i / 2), i % 2 ? 0.45 : 0.8)),
-		...(beats === 4
-			? [
-					drum('kick', at(0), 1),
-					drum('kick', at(2), 0.9),
-					drum('kick', at(2.5), 0.75),
-					drum('snare', at(1), 0.9),
-					drum('snare', at(3), 0.9)
-				]
-			: [drum('kick', at(0), 1), drum('snare', at(1), 0.6), drum('snare', at(2), 0.8)]),
-		...(fill ? [drum('snare', at(beats - 0.5), 0.7)] : [])
-	];
-
-	const root = bassNote(chord.root);
-	const fifth = chord.fifth === null ? root : root + ((chord.fifth - chord.root + 12) % 12);
-	const target = bassNote(next.root);
-	// Lead into a new chord from a semitone away; otherwise stay on the chord.
-	const last = next.root === chord.root ? fifth : target > BASS_LOW ? target - 1 : target + 1;
-	const bass = (midi: number, beat: number, length: number, volume = 0.9): BackingEvent => ({
-		start: at(beat),
-		length: at(length),
-		volume,
-		play: { part: 'bass', midis: [midi] }
-	});
-	const line =
-		beats === 4
-			? [bass(root, 0, 1.5), bass(root, 1.5, 0.5, 0.75), bass(root, 2, 1), bass(last, 3, 1, 0.8)]
-			: [bass(root, 0, 1.5), bass(root, 1.5, 0.5, 0.75), bass(last, 2, 1, 0.8)];
-
-	const midis = compVoicing(chord);
-	const stab = (beat: number, length: number, volume: number): BackingEvent => ({
-		start: at(beat),
-		length: at(length),
-		volume,
-		play: { part: 'guitar', midis }
-	});
-	const comp = [
-		stab(0, 1, 0.55),
-		stab(1.5, 0.5, 0.42),
-		...(beats === 4 ? [stab(2.5, 1, 0.48)] : [])
-	];
-
-	return [...drums, ...line, ...comp].sort((a, b) => a.start - b.start);
-}
-
-/** One bar of stick clicks before the band comes in. */
-export function countIn(beats: 3 | 4): BackingEvent[] {
-	return Array.from({ length: beats }, (_, i) => drum('stick', i * TICKS_PER_BEAT, i ? 0.7 : 1));
-}
-
-/** Every sampled note a plan needs, so it can be fetched before it is played. */
-export function planNotes(plan: BackingPlan): Record<'guitar' | 'bass', number[]> {
-	const out = { guitar: new Set<number>(), bass: new Set<number>() };
-	for (const beats of [3, 4] as const)
-		plan.bars.forEach((_, i) => {
-			for (const { play } of backingBar(plan, i, beats))
-				if (play.part !== 'drums') for (const m of play.midis) out[play.part].add(m);
-		});
-	return { guitar: [...out.guitar], bass: [...out.bass] };
 }

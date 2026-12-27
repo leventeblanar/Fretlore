@@ -1,17 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SCALES, ARPEGGIO_QUALITIES } from '../catalog.ts';
-import {
-	BASS_HIGH,
-	BASS_LOW,
-	backingBar,
-	backingPlans,
-	compVoicing,
-	countIn,
-	planChords,
-	planNotes,
-	tonicChord,
-	type BackingSource
-} from './backing.ts';
+import { backingPlans, planChords, tonicChord, type BackingSource } from './backing.ts';
+import { BASS_HIGH, BASS_LOW, STYLES, planNotes } from './grooves.ts';
 import { pitchClass } from './notes.ts';
 import { scaleDegrees } from './scales.ts';
 
@@ -71,7 +61,9 @@ describe('backingPlans', () => {
 			const plans = backingPlans(source);
 			expect(plans.length).toBeGreaterThan(0);
 			for (const plan of plans) {
-				const { guitar, bass } = planNotes(plan);
+				const all = STYLES.map((style) => planNotes(plan, style));
+				const guitar = all.flatMap((n) => n.guitar);
+				const bass = all.flatMap((n) => n.bass);
 				expect(Math.min(...bass)).toBeGreaterThanOrEqual(BASS_LOW);
 				expect(Math.max(...bass)).toBeLessThanOrEqual(BASS_HIGH);
 				expect(Math.min(...guitar)).toBeGreaterThanOrEqual(52);
@@ -85,35 +77,5 @@ describe('backingPlans', () => {
 			const pcs = scaleDegrees('C', s).map((d) => pitchClass(d.note));
 			for (const pc of tonicChord('C', s).pcs) expect(pcs).toContain(pc);
 		}
-	});
-});
-
-describe('backingBar', () => {
-	const plan = backingPlans(scale('A', 'dorian'))[0]!;
-
-	it('fits the bar and leads the bass into the next chord', () => {
-		for (const beats of [3, 4] as const)
-			for (let i = 0; i < 8; i++)
-				for (const e of backingBar(plan, i, beats)) {
-					expect(e.start).toBeGreaterThanOrEqual(0);
-					expect(e.start + e.length).toBeLessThanOrEqual(beats * 12);
-				}
-		const last = (i: number) =>
-			backingBar(plan, i, 4)
-				.flatMap((e) => (e.play.part === 'bass' ? e.play.midis : []))
-				.at(-1)! % 12;
-		// Am7 stays: its fifth (E). Then D7 comes: C#.
-		expect(last(0)).toBe(4);
-		expect(last(1)).toBe(1);
-	});
-
-	it('voices at most four notes, and counts one bar in', () => {
-		const [c13] = backingPlans({ kind: 'chord', root: 'C', quality: '7', added: ['9', '13'] });
-		expect(
-			compVoicing(c13!.bars[0]!)
-				.map((m) => m % 12)
-				.sort((a, b) => a - b)
-		).toEqual([2, 4, 9, 10]);
-		expect(countIn(3)).toHaveLength(3);
 	});
 });

@@ -1,83 +1,36 @@
-/** A small drum kit synthesized with Web Audio: nothing to download. */
-import type { Drum } from '../theory/backing.ts';
+/**
+ * The drum kit: recorded hits from Virtuosity Drums (CC0) in static/sounds/drums, each drum
+ * soft and hard with two takes, already balanced against each other.
+ */
+import { DRUMS, type Drum } from '../theory/grooves.ts';
+import { createBank } from './samples.ts';
 
-let noise: AudioBuffer | null = null;
+const TAKES = 2;
+const LAYERS = ['soft', 'hard'] as const;
+/** From this volume up the hard hit is played. */
+const HARD = 0.6;
 
-function noiseBuffer(ctx: AudioContext): AudioBuffer {
-	if (!noise) {
-		noise = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate);
-		const data = noise.getChannelData(0);
-		for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-	}
-	return noise;
-}
+const ALL = DRUMS.flatMap((drum) =>
+	LAYERS.flatMap((layer) => Array.from({ length: TAKES }, (_, i) => `${drum}-${layer}-${i + 1}`))
+);
+const bank = createBank<string>('drums', (name) => ALL.includes(name));
 
-/** A gain that jumps to `peak` at `time` and dies away in `decay` seconds. */
-function envelope(ctx: AudioContext, out: AudioNode, time: number, peak: number, decay: number) {
-	const env = ctx.createGain();
-	env.gain.setValueAtTime(peak, time);
-	env.gain.exponentialRampToValueAtTime(0.001, time + decay);
-	env.connect(out);
-	return env;
-}
+export const prepareDrums = () => bank.prepare(ALL);
 
-function tone(
-	ctx: AudioContext,
+let turn = 0;
+
+/** Play one hit at audio time `at`; the takes alternate and vary a little, like a drummer. */
+export function hit(
 	out: AudioNode,
-	time: number,
-	o: { type: OscillatorType; from: number; to: number; sweep: number; peak: number; decay: number }
+	drum: Drum,
+	{ at, volume, cancelled }: { at: number; volume: number; cancelled: () => boolean }
 ) {
-	const osc = ctx.createOscillator();
-	osc.type = o.type;
-	osc.frequency.setValueAtTime(o.from, time);
-	osc.frequency.exponentialRampToValueAtTime(o.to, time + o.sweep);
-	osc.connect(envelope(ctx, out, time, o.peak, o.decay));
-	osc.start(time);
-	osc.stop(time + o.decay);
-}
-
-function hiss(
-	ctx: AudioContext,
-	out: AudioNode,
-	time: number,
-	o: { type: BiquadFilterType; frequency: number; peak: number; decay: number }
-) {
-	const source = ctx.createBufferSource();
-	source.buffer = noiseBuffer(ctx);
-	const filter = ctx.createBiquadFilter();
-	filter.type = o.type;
-	filter.frequency.value = o.frequency;
-	source.connect(filter).connect(envelope(ctx, out, time, o.peak, o.decay));
-	source.start(time);
-	source.stop(time + o.decay);
-}
-
-/** Play one hit at audio time `time`. */
-export function hit(ctx: AudioContext, out: AudioNode, drum: Drum, time: number, volume: number) {
-	const v = volume;
-	if (drum === 'kick') {
-		tone(ctx, out, time, { type: 'sine', from: 150, to: 48, sweep: 0.09, peak: v, decay: 0.28 });
-		hiss(ctx, out, time, { type: 'lowpass', frequency: 1200, peak: v * 0.25, decay: 0.02 });
-	} else if (drum === 'snare') {
-		tone(ctx, out, time, {
-			type: 'triangle',
-			from: 230,
-			to: 160,
-			sweep: 0.05,
-			peak: v * 0.45,
-			decay: 0.12
-		});
-		hiss(ctx, out, time, { type: 'highpass', frequency: 1500, peak: v * 0.45, decay: 0.18 });
-	} else if (drum === 'hat') {
-		hiss(ctx, out, time, { type: 'highpass', frequency: 7500, peak: v * 0.25, decay: 0.05 });
-	} else {
-		tone(ctx, out, time, {
-			type: 'triangle',
-			from: 2100,
-			to: 1700,
-			sweep: 0.03,
-			peak: v * 0.5,
-			decay: 0.05
-		});
-	}
+	const hard = volume >= HARD;
+	const level = (hard ? volume : volume / HARD) * (0.92 + Math.random() * 0.16);
+	const take = (turn++ % TAKES) + 1;
+	void bank.play(`${drum}-${hard ? 'hard' : 'soft'}-${take}`, out, {
+		at,
+		volume: level,
+		cancelled
+	});
 }

@@ -86,6 +86,15 @@ const en = {
 		close: 'Close backing track',
 		start: 'Start backing track',
 		stop: 'Stop backing track',
+		style: 'Style',
+		styles: {
+			rock: 'Rock/pop',
+			shuffle: 'Blues shuffle',
+			ballad: 'Slow ballad',
+			bossa: 'Bossa nova',
+			swing: 'Swing'
+		} as Record<string, string>,
+		tempo: (from: number, to: number) => `Feels best at ${from}–${to} BPM.`,
 		plan: 'Chords',
 		plans: {
 			vamp: 'Vamp',
@@ -649,6 +658,15 @@ const hu: Messages = {
 		close: 'Kísérősáv bezárása',
 		start: 'Kíséret indítása',
 		stop: 'Kíséret megállítása',
+		style: 'Stílus',
+		styles: {
+			rock: 'Rock/pop',
+			shuffle: 'Blues shuffle',
+			ballad: 'Lassú ballada',
+			bossa: 'Bossa nova',
+			swing: 'Swing'
+		},
+		tempo: (from, to) => `${from}–${to} BPM között szól a legjobban.`,
 		plan: 'Akkordok',
 		plans: {
 			vamp: 'Vamp',

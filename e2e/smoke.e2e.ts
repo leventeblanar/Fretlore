@@ -894,10 +894,12 @@ test('the backing track follows the scale and keeps playing across pages', async
 	await page.locator('body').press(' ');
 	await expect(start).toBeVisible();
 	await expect(page.getByRole('button', { name: /Start metronome/ })).toBeVisible();
+	await panel.getByLabel('Style').selectOption('Swing');
 	await panel.getByLabel('Drums').uncheck();
 	await page.reload();
 	await page.getByRole('button', { name: /Backing track settings/ }).click();
 	await expect(panel.getByLabel('Drums')).not.toBeChecked();
+	await expect(panel.getByLabel('Style')).toHaveValue('swing');
 });
 
 test('the backing chords open as a progression, and the header fits a phone', async ({ page }) => {

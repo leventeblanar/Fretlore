@@ -10,7 +10,7 @@ import { createBank } from './samples.ts';
 export const LOWEST = 28;
 export const HIGHEST = 88;
 
-export const guitarBank = createBank('guitar', LOWEST, HIGHEST);
+export const guitarBank = createBank<number>('guitar', (m) => m >= LOWEST && m <= HIGHEST);
 export const preload = (midis: readonly number[]) => guitarBank.preload(midis);
 export const prepare = (midis: readonly number[]) => guitarBank.prepare(midis);
 

@@ -1,8 +1,9 @@
 /**
  * The backing band: follows the metronome's clock and books each beat's notes at exact
- * audio times. It asks for the plan at the start of every bar, so a change of scale, chord
- * or plan comes in on the next one.
+ * audio times. It asks for the plan at the start of every bar, so a change of scale, chord,
+ * plan or style comes in on the next one.
  */
+import type { BackingPlan } from '../theory/backing.ts';
 import {
 	BACKING_PARTS,
 	BASS_HIGH,
@@ -12,17 +13,17 @@ import {
 	planNotes,
 	type BackingEvent,
 	type BackingPart,
-	type BackingPlan
-} from '../theory/backing.ts';
+	type Style
+} from '../theory/grooves.ts';
 import { chordBeats } from '../theory/progression-generator.ts';
 import { TICKS_PER_BEAT } from '../theory/progressions.ts';
 import { audioContext } from './context.ts';
-import { hit } from './drums.ts';
+import { hit, prepareDrums } from './drums.ts';
 import { guitarBank } from './guitar.ts';
 import type { Metronome } from './metronome.ts';
 import { createBank } from './samples.ts';
 
-const bassBank = createBank('bass', BASS_LOW, BASS_HIGH);
+const bassBank = createBank<number>('bass', (m) => m >= BASS_LOW && m <= BASS_HIGH);
 
 export interface Mix {
 	/** 0–100. */
@@ -31,7 +32,7 @@ export interface Mix {
 }
 
 /** Balance of the three parts at full volume. */
-const LEVEL: Readonly<Record<BackingPart, number>> = { guitar: 0.7, bass: 0.9, drums: 0.7 };
+const LEVEL: Readonly<Record<BackingPart, number>> = { guitar: 1.1, bass: 1.5, drums: 0.55 };
 /** A sample that loads later than this is dropped: better silent than off the beat. */
 const LATE_S = 0.05;
 
@@ -40,12 +41,13 @@ export interface Backing {
 	stop(): void;
 }
 
-/** Fetch and decode a plan's notes; false if some are missing. */
-export const preparePlan = async (plan: BackingPlan) => {
-	const notes = planNotes(plan);
+/** Fetch and decode a plan's notes and the drums; false if some are missing. */
+export const preparePlan = async (plan: BackingPlan, style: Style) => {
+	const notes = planNotes(plan, style);
 	const loaded = await Promise.all([
 		guitarBank.prepare(notes.guitar),
-		bassBank.prepare(notes.bass)
+		bassBank.prepare(notes.bass),
+		prepareDrums()
 	]);
 	return loaded.every(Boolean);
 };
@@ -58,6 +60,7 @@ export function startBacking(
 	clock: Metronome,
 	options: {
 		plan: () => BackingPlan | null;
+		style: () => Style;
 		beats: () => number;
 		mix: Mix;
 		onBar: (bar: number) => void;
@@ -65,8 +68,12 @@ export function startBacking(
 ): Backing {
 	const ctx = audioContext();
 	const master = ctx.createGain();
-	// Many voices at once: keep the sum from clipping.
+	// Many voices at once: catch the peaks only. (The node's defaults squash the whole band.)
 	const limiter = ctx.createDynamicsCompressor();
+	limiter.threshold.value = -4;
+	limiter.knee.value = 4;
+	limiter.ratio.value = 12;
+	limiter.release.value = 0.12;
 	master.connect(limiter).connect(ctx.destination);
 	const gains = {} as Record<BackingPart, GainNode>;
 	for (const part of BACKING_PARTS) {
@@ -87,7 +94,11 @@ export function startBacking(
 	function sound(event: BackingEvent, time: number, tick: number) {
 		const { play, volume } = event;
 		if (play.part === 'drums') {
-			hit(ctx, gains.drums, play.drum, time, volume);
+			hit(gains.drums, play.drum, {
+				at: time,
+				volume,
+				cancelled: () => stopped || ctx.currentTime > time + LATE_S
+			});
 			return;
 		}
 		const bank = play.part === 'bass' ? bassBank : guitarBank;
@@ -123,7 +134,7 @@ export function startBacking(
 						bar = 0;
 					}
 				}
-				events = bar < 0 ? countIn(span) : plan ? backingBar(plan, bar, span) : [];
+				events = bar < 0 ? countIn(span) : plan ? backingBar(plan, bar, span, options.style()) : [];
 				const shown = bar < 0 || !plan ? -1 : bar % plan.bars.length;
 				const id = setTimeout(
 					() => {

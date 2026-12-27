@@ -21,13 +21,8 @@
 		serializeProgressionSelection
 	} from '#lib/state/progression-selection.ts';
 	import { tempo } from '#lib/state/tempo.svelte.ts';
-	import {
-		BACKING_PARTS,
-		backingPlans,
-		planChords,
-		type BackingPlan,
-		type PlanId
-	} from '#lib/theory/backing.ts';
+	import { backingPlans, planChords, type BackingPlan, type PlanId } from '#lib/theory/backing.ts';
+	import { BACKING_PARTS, STYLES, STYLE_TEMPO, type Style } from '#lib/theory/grooves.ts';
 	import { pitchClass } from '#lib/theory/notes.ts';
 
 	let settings = $state(defaultBackingSettings());
@@ -108,11 +103,12 @@
 		if (!clock || !plan) return;
 		const token = ++run;
 		backing.playing = true;
-		const ready = await preparePlan(plan);
+		const ready = await preparePlan(plan, settings.style);
 		if (token !== run) return;
 		unavailable = !ready;
 		band = startBacking(clock, {
 			plan: () => plan,
+			style: () => settings.style,
 			beats: () => tempo.beats,
 			mix,
 			onBar: (b) => (bar = b)
@@ -125,10 +121,10 @@
 		else void start();
 	}
 
-	// Load a newly chosen plan while the old one plays: it comes in on the next bar.
+	// Load a newly chosen plan or style while the old one plays: it comes in on the next bar.
 	$effect(() => {
 		if (backing.playing && plan)
-			void preparePlan(plan).then((ready) => {
+			void preparePlan(plan, settings.style).then((ready) => {
 				unavailable = !ready;
 			});
 	});
@@ -193,6 +189,23 @@
 				<button class="close" onclick={() => (open = false)} aria-label={t().backing.close}>
 					<X size={18} strokeWidth={1.75} aria-hidden="true" />
 				</button>
+			</div>
+
+			<div class="field">
+				<label for="{id}-style">{t().backing.style}</label>
+				<div class="select">
+					<select
+						id="{id}-style"
+						value={settings.style}
+						onchange={(e) => (settings.style = e.currentTarget.value as Style)}
+					>
+						{#each STYLES as style (style)}
+							<option value={style}>{t().backing.styles[style]}</option>
+						{/each}
+					</select>
+					<ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />
+				</div>
+				<p class="hint">{t().backing.tempo(...STYLE_TEMPO[settings.style])}</p>
 			</div>
 
 			<div class="field">

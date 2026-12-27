@@ -1,12 +1,14 @@
 /**
- * Backing track settings: which plan the user picked, the volume and the parts that play.
+ * Backing track settings: which plan and style the user picked, the volume and the parts that play.
  * Kept in localStorage; anything invalid falls back to its default.
  */
-import { BACKING_PARTS, type BackingPart, type PlanId } from '../theory/backing.ts';
+import type { PlanId } from '../theory/backing.ts';
+import { BACKING_PARTS, STYLES, type BackingPart, type Style } from '../theory/grooves.ts';
 
 export interface BackingSettings {
 	/** '' = the default of whatever is being practised. */
 	plan: PlanId | '';
+	style: Style;
 	/** 0–100. */
 	volume: number;
 	parts: Record<BackingPart, boolean>;
@@ -18,6 +20,7 @@ const PLANS: readonly PlanId[] = ['vamp', 'static', 'oneFourFive', 'twoFiveOne',
 
 export const defaultBackingSettings = (): BackingSettings => ({
 	plan: '',
+	style: 'rock',
 	volume: 70,
 	parts: { guitar: true, bass: true, drums: true }
 });
@@ -32,6 +35,7 @@ export function parseBackingSettings(raw: string | null): BackingSettings {
 		// Not JSON: use the defaults.
 	}
 	if (PLANS.includes(data.plan as PlanId)) out.plan = data.plan as PlanId;
+	if (STYLES.includes(data.style as Style)) out.style = data.style as Style;
 	if (typeof data.volume === 'number' && Number.isFinite(data.volume))
 		out.volume = Math.min(100, Math.max(0, Math.round(data.volume)));
 	const parts = data.parts;
