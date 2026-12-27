@@ -10,7 +10,7 @@ import { SCALES } from '../catalog.ts';
 import type { LabelMode } from '../fretboard/types.ts';
 import { supportsCaged } from '../theory/caged.ts';
 import { pitchClass } from '../theory/notes.ts';
-import { tonicName } from '../theory/scales.ts';
+import { scaleDegrees, tonicName } from '../theory/scales.ts';
 
 export type PositionSystem = '3nps' | 'caged' | 'window';
 
@@ -23,7 +23,7 @@ export interface Selection {
 	hand: Hand;
 	alternate: boolean;
 	exercise: Exercise | '';
-	/** Position id within the system ('1'…'7', 'C'…'D'); '' = the whole neck. */
+	/** Position id within the system ('1'…'8', 'C'…'D'); '' = the whole neck. */
 	position: string;
 	/** Show the position an octave (12 frets) higher. */
 	octave: boolean;
@@ -65,12 +65,15 @@ export function parseSelection(params: Pick<URLSearchParams, 'get'>): Selection 
 
 	if (params.get('sys') === 'window') sel.system = 'window';
 	const pos = params.get('pos') ?? '';
-	const validPos = sel.system === 'caged' ? /^[CAGED]$/ : /^[1-7]$/;
+	const validPos =
+		sel.system === 'caged'
+			? /^[CAGED]$/.test(pos)
+			: /^[1-8]$/.test(pos) && Number(pos) <= scaleDegrees('C', sel.scale).length;
 	if (sel.system === 'window') {
 		const start = params.get('start') ?? '';
 		if (/^(?:[0-9]|1[0-9]|20)$/.test(start)) sel.position = start;
 		sel.hand = HANDS.find((h) => h === params.get('hand')) ?? 'index';
-	} else if (validPos.test(pos)) sel.position = pos;
+	} else if (validPos) sel.position = pos;
 
 	sel.octave = sel.system !== 'window' && sel.position !== '' && params.get('oct') === '1';
 

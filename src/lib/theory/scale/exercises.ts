@@ -4,7 +4,17 @@ import type { Tuning } from '../tuning.ts';
 import { scaleWindow } from './windows.ts';
 
 // Keep "octave" as the URL id of the original straight run.
-export const EXERCISES = ['octave', 'triples', 'quads', 'skips', 'fourths', 'nine'] as const;
+export const EXERCISES = [
+	'octave',
+	'turns',
+	'triples',
+	'quads',
+	'sixes',
+	'nine',
+	'skips',
+	'fourths',
+	'sixths'
+] as const;
 export type Exercise = (typeof EXERCISES)[number];
 export type PracticePosition = Position & { fingers?: ReadonlyMap<string, number> };
 export interface ExerciseStep extends BoardNote {
@@ -45,18 +55,29 @@ export function positionPath(board: readonly BoardNote[], position: Position | n
 
 function ascending(path: BoardNote[], exercise: Exercise) {
 	if (exercise === 'octave') return path.length > 1 ? [path] : [];
-	if (exercise === 'skips' || exercise === 'fourths') {
+	if (exercise === 'turns') {
+		// Neighbours swapped, two by two: 2-1, 4-3, 6-5 … An odd note left on top joins the one below.
+		const pairs: BoardNote[][] = [];
+		for (let i = 1; i < path.length; i += 2) pairs.push([path[i]!, path[i - 1]!]);
+		if (path.length > 1 && path.length % 2) pairs.push([path.at(-1)!, path.at(-2)!]);
+		return pairs;
+	}
+	if (exercise === 'skips' || exercise === 'fourths' || exercise === 'sixths') {
 		return path.flatMap((note, i) => {
-			const next = exercise === 'skips' ? path[i + 2] : path.find((n) => n.midi === note.midi + 5);
+			const next =
+				exercise === 'fourths'
+					? path.find((n) => n.midi === note.midi + 5)
+					: path[i + (exercise === 'skips' ? 2 : 5)];
 			return next ? [[note, next]] : [];
 		});
 	}
-	const width = exercise === 'nine' ? 9 : exercise === 'triples' ? 3 : 4;
+	const [width, advance] = (
+		{ triples: [3, 1], quads: [4, 1], sixes: [6, 2], nine: [9, 3] } as const
+	)[exercise];
 	const groups: BoardNote[][] = [];
-	// Advance a three-note row at a time for the nine-note drill. Anchor
-	// its last complete group to the top even on a non-3NPS fingering.
-	for (let i = 0; i + width <= path.length; i += width === 9 ? 3 : 1)
-		groups.push(path.slice(i, i + width));
+	// Longer groups move up two or three notes at a time. Anchor
+	// the last complete group to the top even on a non-3NPS fingering.
+	for (let i = 0; i + width <= path.length; i += advance) groups.push(path.slice(i, i + width));
 	if (groups.length && groups.at(-1)?.at(-1) !== path.at(-1)) groups.push(path.slice(-width));
 	return groups;
 }

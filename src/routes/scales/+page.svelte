@@ -17,9 +17,16 @@
 	} from '#lib/state/selection.ts';
 	import { cagedFits, cagedPositions, supportsCaged } from '#lib/theory/caged.ts';
 	import { windowChoices, windowLayout, scaleWindow } from '#lib/theory/scale/windows.ts';
+	import { pitchClass } from '#lib/theory/notes.ts';
 	import { sameTuning, STANDARD, openMidi } from '#lib/theory/tuning.ts';
-	import { scalePositions, shiftPosition, type Position } from '#lib/theory/positions.ts';
-	import { scaleDegrees, scaleOnBoard, tonicName } from '#lib/theory/scales.ts';
+	import {
+		hasStringPatterns,
+		notesPerString,
+		scalePositions,
+		shiftPosition,
+		type Position
+	} from '#lib/theory/positions.ts';
+	import { scaleDegrees, scaleOnBoard, scaleSymmetry, tonicName } from '#lib/theory/scales.ts';
 	import { restoreTuning, tuning, withTuning } from '#lib/state/tuning.svelte.ts';
 	import ScalePractice from '#lib/ui/ScalePractice.svelte';
 	import {
@@ -47,7 +54,16 @@
 	const guide = $derived(t().scales.usage);
 	const notes = $derived(scaleOnBoard(tonic, sel.scale, tuning.current, sel.frets));
 	const caged = $derived(supportsCaged(sel.scale) && cagedFits(tuning.current));
-	const nps = $derived(degrees.length === 5 || degrees.length === 7);
+	const nps = $derived(hasStringPatterns(tonic, sel.scale));
+	const symmetry = $derived(nps ? scaleSymmetry(tonic, sel.scale) : null);
+	/** The other roots of a symmetric scale: the degrees a whole number of repeats above the tonic. */
+	const otherRoots = $derived(
+		symmetry === null
+			? []
+			: degrees
+					.filter((d) => d.degree > 1 && (pitchClass(d.note) - sel.tonicPc + 12) % symmetry === 0)
+					.map((d) => d.note)
+	);
 	const inWindow = $derived(sel.system === 'window');
 	const standard = $derived(sameTuning(tuning.current, STANDARD));
 	const layout = $derived(windowLayout(tuning.current, sel.frets, sel.hand));
@@ -174,7 +190,7 @@
 		if (nps)
 			options.push({
 				value: '3nps',
-				label: degrees.length === 5 ? t().scales.box : t().scales.threeNps
+				label: notesPerString(degrees.length) === 2 ? t().scales.box : t().scales.threeNps
 			});
 		if (caged) options.push({ value: 'caged', label: 'CAGED' });
 		options.push({ value: 'window', label: t().scales.window });
@@ -322,6 +338,7 @@
 									)}
 								</p>
 							{/if}
+							{#if symmetry !== null}<p>{guide.symmetric(symmetry, otherRoots.join(', '))}</p>{/if}
 							{#if sel.scale === 'dorian'}<p>{guide.dorian(tonic)}</p>
 							{:else if sel.scale === 'lydian'}<p>{guide.lydian(tonic)}</p>
 							{:else if sel.scale === 'mixolydian'}<p>{guide.mixolydian(tonic)}</p>
@@ -448,7 +465,7 @@
 				{/key}
 			{:else if sel.exercise}
 				<p>
-					{sel.exercise === 'nine' || sel.exercise === 'fourths'
+					{['sixes', 'nine', 'fourths', 'sixths'].includes(sel.exercise)
 						? t().practice.missingRun
 						: t().practice.missing}
 				</p>

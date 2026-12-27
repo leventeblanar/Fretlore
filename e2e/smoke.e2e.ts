@@ -761,6 +761,17 @@ test('scale browser commits only a final choice, restores the branch and support
 		.click({ position: { x: 1, y: 1 } });
 	await expect(panel).toBeHidden();
 });
+test('a symmetric scale offers its repeating shapes and says what they share', async ({ page }) => {
+	await page.goto('/scales?key=G&scale=half-whole-diminished&pos=8&exercise=turns');
+	await expect(page.getByRole('radio', { name: /Shape 2 · b7/ })).toBeChecked();
+	await expect(page.getByRole('radio', { name: /Shape 1/ })).toHaveCount(4);
+	await expect(page).toHaveURL(/pos=8&exercise=turns$/);
+	await page.getByText('Scale details').click();
+	await expect(page.getByText(/every 3 frets.*A#, C#, E/)).toBeVisible();
+	await page.goto('/scales?key=A&scale=whole-tone');
+	await expect(page.getByRole('radio', { name: '2 notes/string' })).toBeChecked();
+	await expect(page.getByRole('radio', { name: /^Shape · / })).toHaveCount(6);
+});
 test('mobile scale browser drills in and back with one visible level', async ({ page }) => {
 	await page.setViewportSize({ width: 375, height: 812 });
 	await page.goto('/scales');

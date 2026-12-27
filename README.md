@@ -2,7 +2,7 @@
 
 Skálák, akkordok, fordítások és arpeggiók egy nagy, valósághűen arányos gitár-fretboardon. Böngészőben fut, backend nélkül.
 
-A teljes terv: [FRETNOESIS_PLAN.md](FRETNOESIS_PLAN.md).
+Ami még hátravan: [TODO.md](TODO.md).
 
 ## Fejlesztés
 

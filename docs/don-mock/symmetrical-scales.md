@@ -4,7 +4,7 @@ Don Mock, Warner Bros. · 65 oldalas PDF · [áttekintés](README.md)
 
 ## Miről szól
 
-A szűkített (egész-fél) és az egészhangú skála ismétli önmagát, ezért **egyetlen forma elég, a többi ennek az eltolása**. Az app ezt az elvet az arpeggióknál (dim7, aug) már használja, a skáláknál még nem.
+A szűkített (egész-fél) és az egészhangú skála ismétli önmagát, ezért **egyetlen forma elég, a többi ennek az eltolása**. Az app ezt az elvet az arpeggióknál (dim7, aug) és a skáláknál is használja.
 
 | Skála      | Ismétlődés   | Hány különböző skála | Név az appban                                    |
 | ---------- | ------------ | -------------------- | ------------------------------------------------ |
@@ -32,15 +32,15 @@ A szűkített (egész-fél) és az egészhangú skála ismétli önmagát, ezér
 
 ## Formák
 
-| Forma                         | Bundok a mély E-től a magas E-ig                           | Az appban                                                         |
-| ----------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------- |
-| Szűkített, 3 hang/húr (3A, C) | 8-10-11, 8-9-11, 7-9-10, 7-8-10, 7-9-10, 7-8-10            | A `scalePositions` pontosan ezt adja, de az oldal nem kínálja fel |
-| Szűkített, vízszintes (3C, G) | 3-4-6-7, 4-5-7-8, 5-6-8-9, 6-7-9-10, 8-9-11-12, 9-10-12-13 | Nincs                                                             |
-| Egészhangú alapforma (41A, A) | 5-7-9, 6-8, 5-7-9, 6-8, 6-8, 5-7-9                         | Az ablak az 5. bundtól pontosan ez                                |
-| Egészhangú, 2 hang/húr (41C)  | húronként kettő, felfelé játszva lefelé csúszik            | A `scalePositions` ezt számolja, de az oldal nem kínálja fel      |
-| Egészhangú, 3 hang/húr (41D)  | húronként két egész lépés, felfelé kúszik                  | Nincs                                                             |
+| Forma                         | Bundok a mély E-től a magas E-ig                           | Az appban                          |
+| ----------------------------- | ---------------------------------------------------------- | ---------------------------------- |
+| Szűkített, 3 hang/húr (3A, C) | 8-10-11, 8-9-11, 7-9-10, 7-8-10, 7-9-10, 7-8-10            | Megvan: 3 hang/húr, 1. forma       |
+| Szűkített, vízszintes (3C, G) | 3-4-6-7, 4-5-7-8, 5-6-8-9, 6-7-9-10, 8-9-11-12, 9-10-12-13 | Nincs                              |
+| Egészhangú alapforma (41A, A) | 5-7-9, 6-8, 5-7-9, 6-8, 6-8, 5-7-9                         | Az ablak az 5. bundtól pontosan ez |
+| Egészhangú, 2 hang/húr (41C)  | húronként kettő, felfelé játszva lefelé csúszik            | Megvan: 2 hang/húr                 |
+| Egészhangú, 3 hang/húr (41D)  | húronként két egész lépés, felfelé kúszik                  | Nincs                              |
 
-A Skálák oldalon a `nps` feltétel csak az öt- és a héthangú skálákat engedi (`src/routes/scales/+page.svelte`). A számítás a nyolchangúra is jó, de 8 fekvést ad, amelyből csak 2 különböző alakú; az egészhangúnál 6-ból csak 1.
+A Skálák oldal 2026-12-27 óta kínálja ezeket a fekvéseket. A szűkítettnek nyolc fekvése van, de csak két különböző alakja; az egészhangúnak hat fekvése egyetlen alakkal. A felirat ezért a formát és a kezdő fokot adja meg.
 
 ## Alakzatok
 
@@ -70,8 +70,8 @@ A hangközös elvhez szabály is tartozik: a dim7 négy hangja fölé nagy terce
 
 ## Beépítés
 
-1. **Fekvések a szimmetrikus skálákon** (első lépésnek ezt javaslom): az `nps` engedje a 6 és a 8 hangot, de csak a szimmetrikus skáláknál. A fekvésekből formánként egy maradjon, a lapozó pedig 2, illetve 3 bundonként léptesse. Az arpeggiomotor `distinctShapes` és `placements` függvénye mutatja a mintát. A felirat egészhangúnál „2 hang/húr” legyen.
-2. **„Négy alaphang” jelzés**: a skála részleteinél írjuk ki, hogy G7, Bb7, Db7 és E7 fölött ugyanaz.
+1. **Fekvések a szimmetrikus skálákon**: kész (2026-12-27), a felcserélt szomszédok (2-1-4-3), a hatos csoport és a szext gyakorlattal együtt.
+2. **„Négy alaphang” jelzés**: kész, a skála részleteinél látszik.
 3. **Alakzat-ismétlő gyakorlat** (`exercise=shape`): a hathangos alakzaton választható sorrend, amelyet a program a három húrpáron megismétel. Szabály alapján generál, kész licket nem másol.
 4. **Négy hármashangzat** gyakorlat a szűkített skálán: a négy dúr arpeggio egy fekvésben, váltakozva.
 5. **Vízszintes forma**: négy hang/húr, felfelé 1-2-4-4, lefelé 4-3-1-1 ujjrenddel. Az ujjrend irányfüggő; az arpeggiomotor `up` és `down` mezője ezt már ismeri, a skálagyakorló még nem.

@@ -173,6 +173,8 @@ const en = {
 		everyNote: 'every note',
 		name: (p: PositionName): string => {
 			if (p.kind === 'pattern') return `Position ${p.n}`;
+			if (p.kind === 'symmetric')
+				return `Shape${p.of > 1 ? ` ${p.n}` : ''} · ${p.from === '1' ? 'root' : p.from}`;
 			if (p.kind === 'shape') return `${p.shape} shape`;
 			if (p.kind === 'grid') return `From the ${p.label} fret`;
 			return p.interval === 1 ? 'From the root' : `From the ${ordinal(p.interval)}`;
@@ -188,7 +190,10 @@ const en = {
 		down: 'Descending',
 		triples: 'Groups of three',
 		quads: 'Groups of four',
+		turns: 'Neighbours swapped (2-1-4-3)',
+		sixes: 'Groups of six',
 		skips: 'Skip one degree',
+		sixths: 'Skip four degrees (sixths)',
 		fourths: 'Perfect fourth pairs',
 		nine: 'Rolling groups of nine',
 		missingRun: 'No complete pattern here. Try a different position or scale.',
@@ -297,6 +302,8 @@ const en = {
 			practice: 'Practice chords from the scale',
 			line: 'Try this over the first chord',
 			passing: 'Connect two scale or arpeggio notes with a chromatic passing tone.',
+			symmetric: (frets: number, roots: string) =>
+				`Symmetric scale · the same shape returns every ${frets} frets. The same notes make this scale from ${roots}.`,
 			mode: (name: string, degree: number) => `Mode ${degree} of ${name}`,
 			dorian: (root: string) =>
 				`For a blues sound, try this over ${root}7 too. The minor third rubs against the chord’s major third.`,
@@ -713,6 +720,8 @@ const hu: Messages = {
 		everyNote: 'minden hang',
 		name: (p) => {
 			if (p.kind === 'pattern') return `${p.n}. fekvés`;
+			if (p.kind === 'symmetric')
+				return `${p.of > 1 ? `${p.n}. forma` : 'Forma'} · ${p.from === '1' ? 'alaphang' : p.from}`;
 			if (p.kind === 'shape') return `${p.shape} forma`;
 			if (p.kind === 'grid') return `A ${p.label} helyéről`;
 			return HU_FROM[p.interval] ?? `${p.interval}. hangról`;
@@ -728,7 +737,10 @@ const hu: Messages = {
 		down: 'Lefelé',
 		triples: 'Hármas hangcsoportok',
 		quads: 'Négyes hangcsoportok',
+		turns: 'Felcserélt szomszédok (2-1-4-3)',
+		sixes: 'Hatos hangcsoportok',
 		skips: 'Fokpárok egy fok kihagyásával',
+		sixths: 'Fokpárok négy fok kihagyásával (szextek)',
 		fourths: 'Tiszta kvartok párban',
 		nine: 'Gördülő kilences hangcsoportok',
 		missingRun: 'Itt nincs teljes minta. Próbálj másik fekvést vagy skálát.',
@@ -836,6 +848,8 @@ const hu: Messages = {
 			practice: 'Gyakorlóakkordok a skála hangjaiból',
 			line: 'Próbáld ki az első akkord fölött',
 			passing: 'Köss össze két skála- vagy arpeggióhangot egy kromatikus átmenőhanggal.',
+			symmetric: (frets, roots) =>
+				`Szimmetrikus skála · ugyanaz a forma ${frets} bundonként ismétlődik. Ugyanezek a hangok adják a skálát innen is: ${roots}.`,
 			mode: (name, degree) => `Anyaskála és fok · ${name}, ${degree}. fok`,
 			dorian: (root) =>
 				`Bluesban próbáld ki ${root}7 fölött is. A skála kis terce feszültséget teremt az akkord nagy tercével.`,

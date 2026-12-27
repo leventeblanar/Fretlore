@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { scalePositions, shiftPosition } from './positions';
+import { SCALES } from '../catalog';
+import { hasStringPatterns, scalePositions, shiftPosition } from './positions';
+import { scaleOnBoard, scaleSymmetry } from './scales';
 import { STANDARD } from './tuning';
 
 const fretsOnString = (notes: { string: number; fret: number }[], s: number) =>
@@ -54,6 +56,67 @@ describe('scalePositions', () => {
 					expect(p.maxFret - p.minFret).toBeLessThanOrEqual(7);
 				}
 			}
+		}
+	});
+});
+
+describe('symmetric scales', () => {
+	const frets = (scale: string, tonic: string, i: number) => {
+		const notes = scalePositions(tonic, scale, STANDARD)[i]?.notes ?? [];
+		return [0, 1, 2, 3, 4, 5].map((s) => fretsOnString(notes, s));
+	};
+
+	it('finds how far a scale moves onto itself', () => {
+		expect(scaleSymmetry('C', 'whole tone')).toBe(2);
+		expect(scaleSymmetry('G', 'half whole diminished')).toBe(3);
+		expect(scaleSymmetry('C', 'whole half diminished')).toBe(3);
+		expect(scaleSymmetry('C', 'augmented')).toBe(4);
+		expect(scaleSymmetry('C', 'major')).toBeNull();
+	});
+
+	it('offers string patterns for them, but not for other six-note scales or the chromatic', () => {
+		for (const scale of ['whole tone', 'half whole diminished', 'whole half diminished'])
+			expect(hasStringPatterns('C', scale)).toBe(true);
+		for (const scale of ['minor blues', 'chromatic'])
+			expect(hasStringPatterns('C', scale)).toBe(false);
+	});
+
+	it('plays C diminished three notes per string from the 8th fret', () => {
+		expect(frets('whole half diminished', 'C', 0)).toEqual([
+			[8, 10, 11],
+			[8, 9, 11],
+			[7, 9, 10],
+			[7, 8, 10],
+			[7, 9, 10],
+			[7, 8, 10]
+		]);
+	});
+
+	it('names two diminished shapes and one whole tone shape, by the degree they start on', () => {
+		const names = (scale: string) => scalePositions('G', scale, STANDARD).map((p) => p.name);
+		expect(names('half whole diminished').slice(0, 3)).toEqual([
+			{ kind: 'symmetric', n: 1, of: 2, from: '1' },
+			{ kind: 'symmetric', n: 2, of: 2, from: 'b2' },
+			{ kind: 'symmetric', n: 1, of: 2, from: '#2' }
+		]);
+		expect(names('whole tone').every((n) => n?.kind === 'symmetric' && n.of === 1)).toBe(true);
+	});
+
+	it('gives positions with the same shape name the same shape, all in the scale', () => {
+		for (const scale of SCALES) {
+			if (!hasStringPatterns('A', scale) || scaleSymmetry('A', scale) === null) continue;
+			const board = new Set(
+				scaleOnBoard('A', scale, STANDARD, 24).map((n) => `${n.string}-${n.fret}`)
+			);
+			const shapes = new Map<number, string>();
+			for (const p of scalePositions('A', scale, STANDARD)) {
+				if (p.name?.kind !== 'symmetric') throw new Error(`${scale}: not named as symmetric`);
+				expect(p.notes.every((n) => board.has(`${n.string}-${n.fret}`))).toBe(true);
+				const shape = p.notes.map((n) => `${n.string}:${n.fret - p.minFret}`).join(' ');
+				expect(shapes.get(p.name.n) ?? shape).toBe(shape);
+				shapes.set(p.name.n, shape);
+			}
+			expect(new Set(shapes.values()).size).toBe(shapes.size);
 		}
 	});
 });

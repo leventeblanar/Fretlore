@@ -47,6 +47,11 @@ it('reverses every pattern with one shared peak and keeps complete groups going 
 			expect(up.slice(0, 8).map((n) => n.degree)).toEqual([1, 2, 3, 4, 2, 3, 4, 5]);
 		if (exercise === 'skips') expect(up.slice(0, 4).map((n) => n.degree)).toEqual([1, 3, 2, 4]);
 		if (exercise === 'nine') expect(up).toHaveLength(36);
+		if (exercise === 'turns')
+			expect(up.slice(0, 6).map((n) => n.degree)).toEqual([2, 1, 4, 3, 6, 5]);
+		if (exercise === 'sixths') expect(up.slice(0, 4).map((n) => n.degree)).toEqual([1, 6, 2, 7]);
+		if (exercise === 'sixes')
+			expect(up.slice(0, 12).map((n) => n.degree)).toEqual([1, 2, 3, 4, 5, 6, 3, 4, 5, 6, 7, 1]);
 		const chain = exerciseSteps(notes, exercise, positions.slice(0, 3));
 		expect([...new Set(chain.map((n) => n.position?.id + '-' + n.descending))]).toEqual([
 			'1-false',
@@ -55,6 +60,12 @@ it('reverses every pattern with one shared peak and keeps complete groups going 
 			'3-true'
 		]);
 	}
+});
+it('swaps neighbours without losing the top note of an odd run', () => {
+	if (!first) throw new Error('missing window');
+	const odd = { ...first, notes: first.notes.slice(0, 5) };
+	const up = exerciseSteps(board, 'turns', [odd]).filter((n) => !n.descending);
+	expect(up.map((n) => n.midi)).toEqual([48, 45, 51, 50, 52, 51]);
 });
 it('does not borrow notes from other positions and suggests a suitable window', () => {
 	if (!first) throw new Error('missing window');

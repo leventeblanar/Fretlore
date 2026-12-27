@@ -40,6 +40,8 @@ Fontossági sorrendben. A méret becslés: S = egy-két fájl, M = új elméleti
 | 9   | **Skála a progresszió akkordjaihoz**         | Akkordonként ajánlott skála, a fogólap akkordváltáskor vált                                                           | mind                           | L     |
 | 10  | **Kísérősáv**                                | Egyszerű vamp vagy ii–V–I a gyakorláshoz; Mock minden skálát akkord fölött gyakoroltat                                | mind                           | M     |
 
+**Állapot (2026-12-27):** az 1-es kész, a 4-esből csak a hangsúlyeltolás hiányzik. A többi nyitott pont a [TODO.md](../../TODO.md)-ben van.
+
 ### Javasolt sorrend
 
 1. **Első kör: 1 és 4.** Kicsi, a mostani gyakorlóba illik, új oldalt nem igényel.

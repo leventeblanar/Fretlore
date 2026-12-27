@@ -35,6 +35,12 @@ describe('parseSelection', () => {
 		expect(parse('key=H&scale=klezmer&pos=99&label=x&frets=7&oct=yes')).toEqual(DEFAULT_SELECTION);
 	});
 
+	it('knows eight positions for the diminished scale and seven for major', () => {
+		expect(parse('scale=whole-half-diminished&pos=8').position).toBe('8');
+		expect(parse('scale=major&pos=8').position).toBe('');
+		expect(parse('scale=whole-tone&pos=7').position).toBe('');
+	});
+
 	it('only shifts an octave when a position is chosen', () => {
 		expect(parse('oct=1').octave).toBe(false);
 		expect(parse('pos=5&oct=1').octave).toBe(true);

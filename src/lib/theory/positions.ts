@@ -1,6 +1,6 @@
 import { Note } from 'tonal';
 import { pitchClass, type FretPos } from './notes.ts';
-import { scaleDegrees } from './scales.ts';
+import { scaleDegrees, scaleSymmetry } from './scales.ts';
 import type { Tuning } from './tuning.ts';
 
 /**
@@ -10,6 +10,8 @@ import type { Tuning } from './tuning.ts';
  */
 export type PositionName =
 	| { kind: 'pattern'; n: number }
+	/** The n-th of a symmetric scale's `of` different shapes, starting on the degree `from`: 'b3'. */
+	| { kind: 'symmetric'; n: number; of: number; from: string }
 	| { kind: 'shape'; shape: string }
 	| { kind: 'from'; interval: number }
 	/** A window starting where a tone the chord leaves out would be: 'bb7'. */
@@ -33,10 +35,22 @@ export function notesPerString(scaleSize: number): number {
 }
 
 /**
+ * Which scales have positions with the same number of notes on every string: the five- and
+ * seven-note ones, and the symmetric six- and eight-note ones (whole tone, augmented,
+ * diminished), whose shape repeats along the neck. Not the chromatic scale: it has no shape.
+ */
+export function hasStringPatterns(tonic: string, scale: string): boolean {
+	const size = scaleDegrees(tonic, scale).length;
+	if (size === 5 || size === 7) return true;
+	return (size === 6 || size === 8) && scaleSymmetry(tonic, scale) !== null;
+}
+
+/**
  * One position per scale degree. Position n starts on degree n on the lowest
  * string (in the first octave, frets 0–11) and climbs the scale, the same
  * number of notes on every string: the "3 notes per string" system for
- * seven-note scales and the five classic boxes for pentatonics.
+ * seven-note scales and the five classic boxes for pentatonics. A symmetric scale has
+ * fewer shapes than degrees (diminished 2, whole tone 1): its positions are named by shape.
  */
 export function scalePositions(tonic: string, scale: string, tuning: Tuning): Position[] {
 	const degrees = scaleDegrees(tonic, scale);
@@ -48,6 +62,8 @@ export function scalePositions(tonic: string, scale: string, tuning: Tuning): Po
 	});
 	const lowest = opens[0] ?? 0;
 	const perString = notesPerString(pcs.length);
+	const symmetry = hasStringPatterns(tonic, scale) ? scaleSymmetry(tonic, scale) : null;
+	const shapes = symmetry === null ? 0 : (pcs.length * symmetry) / 12;
 
 	return pcs.map((startPc, i) => {
 		// First occurrence of the starting degree on the lowest string.
@@ -72,7 +88,9 @@ export function scalePositions(tonic: string, scale: string, tuning: Tuning): Po
 		const frets = notes.map((n) => n.fret);
 		return {
 			id: String(i + 1),
-			name: { kind: 'pattern', n: i + 1 },
+			name: shapes
+				? { kind: 'symmetric', n: (i % shapes) + 1, of: shapes, from: degrees[i]?.interval ?? '1' }
+				: { kind: 'pattern', n: i + 1 },
 			minFret: Math.min(...frets),
 			maxFret: Math.max(...frets),
 			notes

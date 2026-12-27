@@ -35,6 +35,19 @@ export function scaleDegrees(tonic: string, scale: string): ScaleDegree[] {
 	}));
 }
 
+/**
+ * Smallest transposition (semitones) that maps the scale onto itself: whole tone → 2,
+ * diminished → 3, augmented → 4; null when only the octave does. Such a scale has several
+ * roots, and one fingering repeats along the neck every that many frets.
+ */
+export function scaleSymmetry(tonic: string, scale: string): number | null {
+	const pcs = new Set(scaleDegrees(tonic, scale).map((d) => pitchClass(d.note)));
+	for (let step = 1; step < 12; step++) {
+		if ([...pcs].every((pc) => pcs.has((pc + step) % 12))) return step;
+	}
+	return null;
+}
+
 export interface BoardNote extends BoardPos {
 	/** Spelled for the scale: 'G#' in A harmonic minor, never 'Ab'. */
 	name: string;
