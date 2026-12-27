@@ -26,6 +26,7 @@ CI (`.github/workflows/ci.yml`) runs lint, check, test, build and test:e2e on ev
 - `src/lib/ui/`: shared components (pickers, chord diagram, the position pager above the neck on Scales, Chords and Arpeggios (`PositionPager.svelte`; on Chords it steps through the listed voicings), key wheel, metronome, tuning picker, language switch, logo, and the tab (`Tab.svelte`, column type in `tab.ts`) that shows the notes of the Scales practice and the Arpeggios route in order, one line per string of the tuning).
 - `src/lib/audio/`: shared `AudioContext`, guitar samples, metronome scheduler.
 - `src/lib/i18n/`, `src/lib/intro/`, `src/lib/styles/`: see the rules below.
+- `docs/don-mock/`: Hungarian summaries of five Don Mock books (the PDFs are git-ignored) and, in its `README.md`, the prioritized list of what to build from them. Do not copy the books' licks, text or diagrams into the app; generate lines from the rules or write our own.
 
 ## Rules
 
