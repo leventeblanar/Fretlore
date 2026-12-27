@@ -217,6 +217,7 @@
 <div class="metronome">
 	<button
 		class="open"
+		class:running
 		onclick={() => dialog.showModal()}
 		aria-haspopup="dialog"
 		aria-label="{t().metronome.settings}: {bpm} BPM"
@@ -224,20 +225,6 @@
 		<Timer size={18} strokeWidth={1.75} aria-hidden="true" />
 		<span class="name">{t().metronome.title}</span>
 		<span class="tempo">{bpm}<small>BPM</small></span>
-	</button>
-
-	<button
-		class="play"
-		class:running
-		onclick={toggle}
-		aria-label={(running ? t().metronome.stop : t().metronome.start) + key}
-		title={(running ? t().metronome.stopShort : t().metronome.startShort) + key}
-	>
-		{#if running}
-			<Pause size={18} strokeWidth={1.75} aria-hidden="true" />
-		{:else}
-			<Play size={18} strokeWidth={1.75} aria-hidden="true" />
-		{/if}
 	</button>
 </div>
 
@@ -324,7 +311,12 @@
 			<input type="range" min="0" max="100" step="1" bind:value={volume} />
 		</label>
 
-		<button class="start" class:running onclick={toggle}>
+		<button
+			class="start"
+			class:running
+			onclick={toggle}
+			aria-label={(running ? t().metronome.stop : t().metronome.start) + key}
+		>
 			{#if running}
 				<Pause size={18} strokeWidth={1.75} aria-hidden="true" />
 				{t().metronome.stopShort}{key}
@@ -376,11 +368,7 @@
 		outline-offset: 2px;
 	}
 
-	.play {
-		width: 36px;
-	}
-
-	.play.running,
+	.open.running,
 	.start.running {
 		border-color: var(--color-primary);
 		background: var(--color-primary-soft);

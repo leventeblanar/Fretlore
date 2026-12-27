@@ -141,7 +141,6 @@
 	});
 
 	const key = $derived(tempo.space === 'backing' ? ` (${t().common.space})` : '');
-	const playLabel = $derived((backing.playing ? t().backing.stop : t().backing.start) + key);
 
 	// The panel stays open while the board is used; another control of the header closes it.
 	function onpointerdown(event: PointerEvent) {
@@ -159,6 +158,7 @@
 	<div class="backing" bind:this={root}>
 		<button
 			class="open"
+			class:running={backing.playing}
 			onclick={() => (open = !open)}
 			aria-label="{t().backing.settings}: {names(plan)}"
 			aria-expanded={open}
@@ -168,19 +168,6 @@
 			<Drum size={18} strokeWidth={1.75} aria-hidden="true" />
 			<span class="name">{t().backing.short}</span>
 			<span class="chords">{names(plan)}</span>
-		</button>
-		<button
-			class="play"
-			class:running={backing.playing}
-			onclick={toggle}
-			aria-label={playLabel}
-			title={playLabel}
-		>
-			{#if backing.playing}
-				<Pause size={18} strokeWidth={1.75} aria-hidden="true" />
-			{:else}
-				<Play size={18} strokeWidth={1.75} aria-hidden="true" />
-			{/if}
 		</button>
 
 		<section class="panel" id="{id}-panel" aria-labelledby="{id}-title" hidden={!open}>
@@ -244,6 +231,21 @@
 				<span>{t().backing.volume}</span>
 				<input type="range" min="0" max="100" step="1" bind:value={settings.volume} />
 			</label>
+
+			<button
+				class="start"
+				class:running={backing.playing}
+				onclick={toggle}
+				aria-label={(backing.playing ? t().backing.stop : t().backing.start) + key}
+			>
+				{#if backing.playing}
+					<Pause size={18} strokeWidth={1.75} aria-hidden="true" />
+					{t().metronome.stopShort}{key}
+				{:else}
+					<Play size={18} strokeWidth={1.75} aria-hidden="true" />
+					{t().metronome.startShort}{key}
+				{/if}
+			</button>
 
 			{#if unavailable}<p class="hint" role="status">{t().backing.unavailable}</p>{/if}
 			<p class="hint">{t().backing.hint}</p>
@@ -309,11 +311,13 @@
 		white-space: nowrap;
 	}
 
-	.play {
-		width: 36px;
+	.start {
+		height: 44px;
+		font-weight: 600;
 	}
 
-	.play.running {
+	.open.running,
+	.start.running {
 		border-color: var(--color-primary);
 		background: var(--color-primary-soft);
 		color: var(--color-primary);

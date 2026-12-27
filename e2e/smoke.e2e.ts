@@ -482,14 +482,13 @@ test('a random progression fills bars of the metronome meter and can be undone',
 
 test('the metronome starts with space and remembers its settings', async ({ page }) => {
 	await page.goto('/scales');
-	const play = page.getByRole('button', { name: /Start metronome/ });
-	await play.click();
-	await expect(page.getByRole('button', { name: /Stop metronome/ })).toBeVisible();
-	await page.locator('body').press(' ');
-	await expect(play).toBeVisible();
-
 	const settings = page.getByRole('button', { name: /Metronome settings/ });
+	await page.locator('body').press(' ');
+	await expect(settings).toHaveClass(/running/);
 	await settings.click();
+	await page.getByRole('button', { name: /Stop metronome/ }).click();
+	await expect(page.getByRole('button', { name: /Start metronome/ })).toBeVisible();
+	await expect(settings).not.toHaveClass(/running/);
 	const window = page.getByRole('dialog', { name: 'Metronome' });
 	await expect(window).toBeVisible();
 	await window.getByLabel('Tempo (BPM)').fill('90');
@@ -678,10 +677,14 @@ test('scale practice follows the board, shares tempo and cancels on position cha
 	await expect(page.getByLabel('Tempo (BPM)')).toHaveValue('300');
 	await page.evaluate(() => delete document.documentElement.dataset.lastGuitarBeat);
 	await page.getByLabel('Loop', { exact: true }).check();
+	await page.getByRole('button', { name: /Metronome settings/ }).click();
 	await page.getByRole('button', { name: /Start metronome/ }).click();
+	await page.keyboard.press('Escape');
 	await control('Play').click();
 	await expect(page.locator('.practice p').last()).not.toContainText(/· 1 \/ 27/);
+	await page.getByRole('button', { name: /Metronome settings/ }).click();
 	await page.getByRole('button', { name: /Stop metronome/ }).click();
+	await page.keyboard.press('Escape');
 	await expect(page.locator('html')).toHaveAttribute('data-last-guitar-beat', /^[0-9]/);
 	await page.waitForFunction(() =>
 		document
@@ -893,7 +896,7 @@ test('the backing track follows the scale and keeps playing across pages', async
 	// Space belongs to whichever was used last; the settings are remembered.
 	await page.locator('body').press(' ');
 	await expect(start).toBeVisible();
-	await expect(page.getByRole('button', { name: /Start metronome/ })).toBeVisible();
+	await expect(page.getByRole('button', { name: /Metronome settings/ })).not.toHaveClass(/running/);
 	await panel.getByLabel('Style').selectOption('Swing');
 	await panel.getByLabel('Drums').uncheck();
 	await page.reload();
@@ -916,6 +919,7 @@ test('the backing chords open as a progression, and the header fits a phone', as
 
 test('the arpeggio route steps in time with the backing track', async ({ page }) => {
 	await page.goto('/arpeggios?q=m7');
+	await page.getByRole('button', { name: /Backing track settings/ }).click();
 	await page.getByRole('button', { name: /Start backing track/ }).click();
 	await expect(page.getByRole('button', { name: /Stop backing track/ })).toBeVisible();
 	const play = page.getByRole('button', { name: 'Play', exact: true });
