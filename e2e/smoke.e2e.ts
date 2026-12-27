@@ -373,9 +373,19 @@ test('a progression is built from degree blocks, reordered by dragging, and play
 	await expect(items.nth(1)).toContainText('strings 2–4');
 	await page.getByRole('button', { name: 'One string higher' }).click();
 	await expect(items.nth(1)).toContainText('strings 1–3');
-	await editor.getByText('1/4', { exact: true }).click();
-	for (let i = 0; i < 4; i++) await editor.getByRole('button', { name: 'One note fewer' }).click();
-	await expect(editor.getByLabel('Number of notes')).toHaveValue('4');
+	await editor.getByLabel('Note value').selectOption('1/4 triplet');
+	await expect(page).toHaveURL(/4\.7n8qts13/);
+	await editor.getByLabel('Note value').selectOption('1/4');
+	await editor.getByLabel('Number of notes').selectOption('4');
+	await editor.getByLabel('Lowest string').selectOption({ index: 3 });
+	await expect(items.nth(1)).toContainText('strings 1–4');
+	await editor.getByLabel('Lowest string').selectOption({ index: 2 });
+	// Every dropdown is on one row.
+	const tops = await editor
+		.locator('select')
+		.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().top));
+	expect(tops).toHaveLength(5);
+	expect(new Set(tops).size).toBe(1);
 	await expect(page).toHaveURL(/prog=1p\d+-4\.7n4qs13p\d+-5\.7p\d+/);
 	await expect(items.nth(1)).toContainText('4 × 1/4 · strings 1–3');
 	await editor.getByRole('button', { name: 'Apply to all chords' }).click();

@@ -150,7 +150,7 @@ export function chordBeats(beats: number): number {
 
 const VALUES: Weighted<NoteValue> = [
 	['eighth', 4],
-	['triplet', 2],
+	['eighthTriplet', 2],
 	['sixteenth', 2],
 	['quarter', 1]
 ];

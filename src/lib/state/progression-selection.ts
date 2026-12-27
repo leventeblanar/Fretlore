@@ -3,7 +3,7 @@
  * e.g. /progressions?key=C&scale=major&prog=2.7p5-5.7n4qs13p7du-1p5&step=2
  * A progression item is a scale degree, with ".7" for the seventh chord ("5.7" = V7),
  * followed by how it is played, each part left out when it is the default:
- *   n<count><value>  notes and note value (q, e, t = triplet eighth, s): n8e = 8 eighths
+ *   n<count><value>  notes and note value (q, e, s; triplets qt, t = eighth, st): n8e = 8 eighths
  *   s<high><low>     strings, 1 = the highest: s13 = the three thinnest strings
  *   p<fret>          the arpeggio position starting nearest this fret
  *   d<u|d>           run up or down only (the default goes up and back down)
@@ -73,8 +73,10 @@ export function newItem(degree: number, seventh: boolean): ProgressionItem {
 const VALUE_CODE: Record<NoteValue, string> = {
 	quarter: 'q',
 	eighth: 'e',
-	triplet: 't',
-	sixteenth: 's'
+	sixteenth: 's',
+	quarterTriplet: 'qt',
+	eighthTriplet: 't',
+	sixteenthTriplet: 'st'
 };
 
 export interface ProgressionSelection {
@@ -115,7 +117,7 @@ function encodeItem(i: ProgressionItem): string {
 }
 
 const ITEM =
-	/^([1-7])(\.7)?(?:n(\d{1,2})([qets]))?(?:s([1-8])([1-8]))?(?:p(\d{1,2}))?(?:d([udb]))?$/;
+	/^([1-7])(\.7)?(?:n(\d{1,2})(qt|st|[qets]))?(?:s([1-8])([1-8]))?(?:p(\d{1,2}))?(?:d([udb]))?$/;
 
 function decodeItem(token: string): ProgressionItem | null {
 	const m = token.match(ITEM);

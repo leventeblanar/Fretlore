@@ -56,7 +56,9 @@
 	.pager-buttons {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: end;
 		gap: var(--space-2);
+		width: 100%;
 	}
 
 	.pager-now {

@@ -100,18 +100,27 @@ export function runNotes<T>(route: readonly T[], count: number, direction: RunDi
 	return Array.from({ length: count }, (_, i) => cycle[i % cycle.length] as T);
 }
 
-/** Ticks per quarter note: enough for quarters, eighths, triplet eighths and sixteenths. */
+/** Ticks per quarter note: enough for quarters, eighths, sixteenths and their triplets. */
 export const TICKS_PER_BEAT = 12;
 
-export type NoteValue = 'quarter' | 'eighth' | 'triplet' | 'sixteenth';
+export const NOTE_VALUES = [
+	'quarter',
+	'eighth',
+	'sixteenth',
+	'quarterTriplet',
+	'eighthTriplet',
+	'sixteenthTriplet'
+] as const;
 
-export const NOTE_VALUES: readonly NoteValue[] = ['quarter', 'eighth', 'triplet', 'sixteenth'];
+export type NoteValue = (typeof NOTE_VALUES)[number];
 
 export const NOTE_TICKS: Readonly<Record<NoteValue, number>> = {
 	quarter: 12,
 	eighth: 6,
-	triplet: 4,
-	sixteenth: 3
+	sixteenth: 3,
+	quarterTriplet: 8,
+	eighthTriplet: 4,
+	sixteenthTriplet: 2
 };
 
 /** One sounding note of a progression run, timed in ticks from the start of the run. */

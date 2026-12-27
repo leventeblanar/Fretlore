@@ -205,7 +205,7 @@ describe('helpers', () => {
 		expect(chordBeats(2)).toBe(4);
 		expect(chordBeats(1)).toBe(4);
 		expect(notesIn(4, 'eighth')).toBe(8);
-		expect(notesIn(3, 'triplet')).toBe(9);
+		expect(notesIn(3, 'eighthTriplet')).toBe(9);
 		expect(notesIn(3, 'sixteenth')).toBe(12);
 	});
 

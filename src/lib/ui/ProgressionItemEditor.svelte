@@ -1,22 +1,13 @@
 <script lang="ts">
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import CopyCheck from '@lucide/svelte/icons/copy-check';
-	import Minus from '@lucide/svelte/icons/minus';
-	import Plus from '@lucide/svelte/icons/plus';
 	import { t } from '#lib/i18n/locale.svelte.ts';
 	import type { StringName } from '#lib/i18n/strings.ts';
 	import { MAX_NOTES, type ProgressionItem } from '#lib/state/progression-selection.ts';
-	import {
-		NOTE_TICKS,
-		NOTE_VALUES,
-		TICKS_PER_BEAT,
-		type NoteValue,
-		type RunDirection
-	} from '#lib/theory/progressions.ts';
-	import SegmentedControl from './SegmentedControl.svelte';
+	import { NOTE_VALUES, type NoteValue, type RunDirection } from '#lib/theory/progressions.ts';
 
 	interface Props {
-		/** Which chord of the progression: 'Chord 2 · V7 · E7'. */
+		/** Which chord of the progression: 'Chord 2: V7, E7'. */
 		title: string;
 		item: ProgressionItem;
 		/** Strings of the current tuning, lowest first. */
@@ -27,23 +18,25 @@
 	}
 
 	let { title, item, strings, onchange, onapplyall }: Props = $props();
-	const id = $props.id();
 
 	const m = $derived(t().progressions.run);
 	const high = $derived(Math.min(item.strings?.high ?? 1, strings.length));
 	const low = $derived(Math.min(item.strings?.low ?? strings.length, strings.length));
-	// Highest string first, the way guitarists count them.
-	const byNumber = $derived([...strings].reverse());
 
+	const countOptions = Array.from({ length: MAX_NOTES }, (_, i) => ({
+		value: String(i + 1),
+		label: String(i + 1)
+	}));
 	const valueOptions = $derived(NOTE_VALUES.map((v) => ({ value: v, label: m.values[v] })));
+	// Highest string first, the way guitarists count them.
+	const stringOptions = $derived(
+		[...strings]
+			.reverse()
+			.map((s) => ({ value: String(s.number), label: t().board.stringShort(s) }))
+	);
 	const directionOptions = $derived(
 		(['updown', 'downup', 'up', 'down'] as const).map((d) => ({ value: d, label: m.directions[d] }))
 	);
-	const beats = $derived((item.count * NOTE_TICKS[item.value]) / TICKS_PER_BEAT);
-
-	const setCount = (n: number) => {
-		if (Number.isFinite(n)) onchange({ count: Math.min(MAX_NOTES, Math.max(1, Math.round(n))) });
-	};
 
 	function setStrings(h: number, l: number) {
 		const range = { high: Math.min(h, l), low: Math.max(h, l) };
@@ -51,199 +44,75 @@
 	}
 </script>
 
-<section class="editor" aria-labelledby="{id}-title">
-	<div class="head">
-		<h3 id="{id}-title">{title}</h3>
-		<button type="button" class="secondary" onclick={onapplyall} title={m.applyAllHint}>
-			<CopyCheck size={16} />
-			{m.applyAll}
-		</button>
-	</div>
+{#snippet dropdown(
+	label: string,
+	value: string,
+	options: readonly { value: string; label: string }[],
+	set: (value: string) => void
+)}
+	<label>
+		<span class="label" title={label}>{label}</span>
+		<span class="control">
+			<select {value} onchange={(e) => set(e.currentTarget.value)}>
+				{#each options as option (option.value)}
+					<option value={option.value}>{option.label}</option>
+				{/each}
+			</select>
+			<ChevronDown size={14} aria-hidden="true" />
+		</span>
+	</label>
+{/snippet}
 
+<section class="editor" aria-label={title}>
 	<div class="fields">
-		<div class="field">
-			<span class="label" id="{id}-length">{m.length}</span>
-			<div class="row">
-				<div class="stepper" role="group" aria-labelledby="{id}-length">
-					<button
-						type="button"
-						aria-label={m.fewer}
-						disabled={item.count <= 1}
-						onclick={() => setCount(item.count - 1)}
-					>
-						<Minus size={16} />
-					</button>
-					<input
-						type="number"
-						min="1"
-						max={MAX_NOTES}
-						aria-label={m.notes}
-						value={item.count}
-						onchange={(e) => setCount(Number(e.currentTarget.value))}
-					/>
-					<button
-						type="button"
-						aria-label={m.more}
-						disabled={item.count >= MAX_NOTES}
-						onclick={() => setCount(item.count + 1)}
-					>
-						<Plus size={16} />
-					</button>
-				</div>
-				<span class="times" aria-hidden="true">×</span>
-				<SegmentedControl
-					label={m.value}
-					options={valueOptions}
-					bind:value={() => item.value, (value: NoteValue) => onchange({ value })}
-				/>
-			</div>
-			<p class="note">{m.lasts(beats)}</p>
-		</div>
-
-		<div class="field">
-			<span class="label" id="{id}-strings">{m.strings}</span>
-			<div class="row" role="group" aria-labelledby="{id}-strings">
-				<label class="select">
-					<span>{m.highest}</span>
-					<span class="control">
-						<select value={high} onchange={(e) => setStrings(Number(e.currentTarget.value), low)}>
-							{#each byNumber as s (s.number)}
-								<option value={s.number}>{t().board.stringShort(s)}</option>
-							{/each}
-						</select>
-						<ChevronDown size={16} aria-hidden="true" />
-					</span>
-				</label>
-				<label class="select">
-					<span>{m.lowest}</span>
-					<span class="control">
-						<select value={low} onchange={(e) => setStrings(high, Number(e.currentTarget.value))}>
-							{#each byNumber as s (s.number)}
-								<option value={s.number}>{t().board.stringShort(s)}</option>
-							{/each}
-						</select>
-						<ChevronDown size={16} aria-hidden="true" />
-					</span>
-				</label>
-			</div>
-		</div>
-
-		<div class="field">
-			<span class="label" aria-hidden="true">{m.direction}</span>
-			<SegmentedControl
-				label={m.direction}
-				options={directionOptions}
-				bind:value={() => item.direction, (direction: RunDirection) => onchange({ direction })}
-			/>
-		</div>
+		{@render dropdown(m.notes, String(item.count), countOptions, (v) =>
+			onchange({ count: Number(v) })
+		)}
+		{@render dropdown(m.value, item.value, valueOptions, (v) =>
+			onchange({ value: v as NoteValue })
+		)}
+		{@render dropdown(m.highest, String(high), stringOptions, (v) => setStrings(Number(v), low))}
+		{@render dropdown(m.lowest, String(low), stringOptions, (v) => setStrings(high, Number(v)))}
+		{@render dropdown(m.direction, item.direction, directionOptions, (v) =>
+			onchange({ direction: v as RunDirection })
+		)}
+		<button type="button" aria-label={m.applyAll} title={m.applyAllHint} onclick={onapplyall}>
+			<CopyCheck size={16} />
+			<span>{m.applyAll}</span>
+		</button>
 	</div>
 </section>
 
 <style>
+	/* Beside the arrows of the pager where it fits, on a row of its own where it does not. */
 	.editor {
-		display: grid;
-		gap: var(--space-4);
-		padding: var(--space-4);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		background: var(--color-surface-raised);
-	}
-
-	.head {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-3);
-	}
-
-	h3 {
-		font-size: 15px;
+		flex: 1 1 620px;
+		min-width: 0;
+		container-type: inline-size;
 	}
 
 	.fields {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-		gap: var(--space-4) var(--space-5);
-	}
-
-	.field {
-		display: grid;
-		align-content: start;
-		gap: var(--space-2);
-		min-width: 0;
-	}
-
-	.label,
-	.select > span:first-child {
-		font-size: 13px;
-		font-weight: 500;
-		color: var(--color-text-muted);
-	}
-
-	.row {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
+		grid-template-columns:
+			minmax(0, 0.8fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr)
+			minmax(0, 1.2fr) auto;
+		align-items: end;
 		gap: var(--space-2);
 	}
 
-	.note {
-		font-size: 12px;
-		color: var(--color-text-muted);
-	}
-
-	.times {
-		color: var(--color-text-muted);
-	}
-
-	.stepper {
-		display: inline-flex;
-		align-items: stretch;
-		border: 1px solid var(--color-border-strong);
-		border-radius: var(--radius-md);
-		background: var(--color-header);
-		overflow: hidden;
-	}
-
-	.stepper button {
+	label {
 		display: grid;
-		place-items: center;
-		width: 36px;
-		border: 0;
-		background: transparent;
-		color: var(--color-text);
-		cursor: pointer;
-	}
-
-	.stepper button:hover:not(:disabled) {
-		background: var(--color-surface-hover);
-	}
-
-	.stepper input {
-		width: 48px;
-		min-height: 36px;
-		border: 0;
-		background: transparent;
-		color: var(--color-text);
-		font: inherit;
-		font-family: var(--font-mono);
-		font-weight: 600;
-		text-align: center;
-		appearance: textfield;
-	}
-
-	.stepper input::-webkit-inner-spin-button,
-	.stepper input::-webkit-outer-spin-button {
-		appearance: none;
-		margin: 0;
-	}
-
-	.select {
-		display: grid;
-		flex: 1 1 120px;
 		gap: var(--space-1);
 		min-width: 0;
+	}
+
+	.label {
+		overflow: hidden;
+		font-size: 12px;
+		font-weight: 500;
+		color: var(--color-text-muted);
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.control {
@@ -253,15 +122,16 @@
 
 	select {
 		width: 100%;
-		min-height: 36px;
-		padding: var(--space-1) var(--space-8) var(--space-1) var(--space-3);
+		min-height: 40px;
+		padding: var(--space-1) var(--space-6) var(--space-1) var(--space-2);
 		border: 1px solid var(--color-border-strong);
 		border-radius: var(--radius-md);
 		background: var(--color-header);
 		color: var(--color-text);
 		font: inherit;
-		font-size: 14px;
+		font-size: 13px;
 		font-weight: 500;
+		text-overflow: ellipsis;
 		appearance: none;
 		cursor: pointer;
 	}
@@ -278,41 +148,51 @@
 	.control :global(svg) {
 		position: absolute;
 		top: 50%;
-		right: var(--space-3);
+		right: var(--space-2);
 		transform: translateY(-50%);
 		color: var(--color-text-muted);
 		pointer-events: none;
 	}
 
-	.secondary {
+	button {
 		display: inline-flex;
 		align-items: center;
+		justify-content: center;
 		gap: var(--space-2);
-		min-height: 32px;
+		min-width: 40px;
+		min-height: 40px;
 		padding: var(--space-1) var(--space-3);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
-		background: var(--color-surface);
+		background: var(--color-surface-raised);
 		color: var(--color-text);
 		font: inherit;
 		font-size: 13px;
 		font-weight: 600;
+		white-space: nowrap;
 		cursor: pointer;
 	}
 
-	.secondary:hover {
+	button:hover {
 		background: var(--color-surface-hover);
 	}
 
-	button:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
-
 	button:focus-visible,
-	select:focus-visible,
-	input:focus-visible {
+	select:focus-visible {
 		outline: 2px solid var(--color-focus);
 		outline-offset: 2px;
+	}
+
+	@container (max-width: 820px) {
+		button span {
+			display: none;
+		}
+	}
+
+	/* Phones: five readable dropdowns do not fit side by side. */
+	@container (max-width: 480px) {
+		.fields {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
 	}
 </style>

@@ -92,7 +92,7 @@ describe('runNotes', () => {
 
 describe('runTimeline and eventsBetween', () => {
 	const timeline = runTimeline([
-		{ notes: ['a', 'b', 'c'], ticks: NOTE_TICKS.triplet },
+		{ notes: ['a', 'b', 'c'], ticks: NOTE_TICKS.eighthTriplet },
 		{ notes: ['d', 'e'], ticks: NOTE_TICKS.quarter }
 	]);
 
@@ -109,6 +109,10 @@ describe('runTimeline and eventsBetween', () => {
 		expect(beat(1)).toEqual(['d']);
 		expect(beat(3)).toEqual(['a', 'b', 'c']);
 		// Five eighths last two and a half beats: the loop restarts mid-beat.
+		// Two beats of quarter triplets: the middle note falls between the beats.
+		const triplets = runTimeline([{ notes: [1, 2, 3], ticks: NOTE_TICKS.quarterTriplet }]);
+		expect(triplets.total).toBe(TICKS_PER_BEAT * 2);
+		expect(eventsBetween(triplets, 0, TICKS_PER_BEAT).map((e) => e.note)).toEqual([1, 2]);
 		const odd = runTimeline([{ notes: [1, 2, 3, 4, 5], ticks: NOTE_TICKS.eighth }]);
 		expect(eventsBetween(odd, 24, 36).map((e) => [e.note, e.at])).toEqual([
 			[5, 24],

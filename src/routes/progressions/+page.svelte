@@ -485,6 +485,19 @@
 					disabled={!current}
 					onchange={(range: StringRange | null) => update({ strings: range })}
 				/>
+				{#if current}
+					<ProgressionItemEditor
+						title={t().progressions.run.title(
+							sel.step + 1,
+							current.chord.numeral,
+							current.chord.chord.symbol
+						)}
+						item={current.item}
+						{strings}
+						onchange={update}
+						onapplyall={applyToAll}
+					/>
+				{/if}
 			{/snippet}
 			{#if current?.position}
 				{@const { name, minFret, maxFret } = current.position}
@@ -493,7 +506,9 @@
 					{name ? `${t().common.frets(minFret, maxFret)} · ` : ''}{positionIndex + 1} / {current
 						.positions.length} · {current.item.strings
 						? rangeText(current.item.strings)
-						: t().progressions.run.allStrings}
+						: t().progressions.run.allStrings} · {t().progressions.run.lasts(
+						(current.item.count * NOTE_TICKS[current.item.value]) / TICKS_PER_BEAT
+					)}
 				</span>
 			{:else}
 				<strong>{t().positions.wholeNeck}</strong>
@@ -646,19 +661,6 @@
 					</li>
 				{/each}
 			</ol>
-			{#if current}
-				<ProgressionItemEditor
-					title={t().progressions.run.title(
-						sel.step + 1,
-						current.chord.numeral,
-						current.chord.chord.symbol
-					)}
-					item={current.item}
-					{strings}
-					onchange={update}
-					onapplyall={applyToAll}
-				/>
-			{/if}
 		</section>
 
 		<section class="palette-section" aria-labelledby="palette-title">
