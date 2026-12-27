@@ -366,12 +366,12 @@ test('a progression is built from degree blocks, reordered by dragging, and play
 	await items.nth(1).click();
 	await expect(heading).toContainText('Dm7');
 	const editor = page.getByRole('region', { name: /^Chord 2:/ });
-	await editor.getByRole('button', { name: 'Top 3' }).click();
+	await page.getByRole('button', { name: 'Top 3' }).click();
 	// The strings can be moved across the neck and back.
-	await expect(editor.getByRole('button', { name: 'One string higher' })).toBeDisabled();
-	await editor.getByRole('button', { name: 'One string lower' }).click();
+	await expect(page.getByRole('button', { name: 'One string higher' })).toBeDisabled();
+	await page.getByRole('button', { name: 'One string lower' }).click();
 	await expect(items.nth(1)).toContainText('strings 2–4');
-	await editor.getByRole('button', { name: 'One string higher' }).click();
+	await page.getByRole('button', { name: 'One string higher' }).click();
 	await expect(items.nth(1)).toContainText('strings 1–3');
 	await editor.getByText('1/4', { exact: true }).click();
 	for (let i = 0; i < 4; i++) await editor.getByRole('button', { name: 'One note fewer' }).click();
@@ -381,17 +381,33 @@ test('a progression is built from degree blocks, reordered by dragging, and play
 	await editor.getByRole('button', { name: 'Apply to all chords' }).click();
 	await expect(items.nth(2)).toContainText('4 × 1/4 · strings 1–3');
 
-	// The arrows next to the position step along the neck, round from the end to the start.
-	const select = editor.getByRole('combobox', { name: 'Position' });
-	const options = await select
-		.locator('option')
-		.evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value));
-	const at = options.indexOf(await select.inputValue());
-	await editor.getByRole('button', { name: 'Next position' }).click();
-	await expect(select).toHaveValue(options[(at + 1) % options.length]!);
-	await editor.getByRole('button', { name: 'Previous position' }).click();
-	await editor.getByRole('button', { name: 'Previous position' }).click();
-	await expect(select).toHaveValue(options[(at - 1 + options.length) % options.length]!);
+	// The arrows above the fretboard step along the neck, round from the end to the start.
+	const now = page.locator('.pager-now');
+	const place = /(\d+) \/ (\d+) · strings 1–3/;
+	await expect(now).toContainText(place);
+	const found = place.exec((await now.textContent()) ?? '');
+	const from = Number(found?.[1]);
+	const count = Number(found?.[2]);
+	const at = (n: number) => `${((n - 1 + count) % count) + 1} / ${count}`;
+	await page.getByRole('button', { name: 'Next position' }).click();
+	await expect(now).toContainText(at(from + 1));
+	await page.getByRole('button', { name: 'Previous position' }).click();
+	await expect(now).toContainText(at(from));
+	for (let i = 1; i <= count; i++) {
+		await page.getByRole('button', { name: 'Previous position' }).click();
+		await expect(now).toContainText(at(from - i + count));
+	}
+
+	// Any chord can be picked above the fretboard and moved there.
+	const chords = page.getByRole('list', { name: 'Chord to move on the neck' }).getByRole('button');
+	await expect(chords).toHaveCount(3);
+	await chords.nth(0).click();
+	await expect(heading).toContainText('Am');
+	const before = (await chords.nth(0).textContent()) ?? '';
+	await page.getByRole('button', { name: 'Next position' }).click();
+	await expect(chords.nth(0)).not.toHaveText(before);
+	await chords.nth(1).click();
+	await expect(heading).toContainText('Dm7');
 
 	// Playing goes through the arpeggios and on to the next chord.
 	await page.getByRole('button', { name: 'Play' }).click();
@@ -401,6 +417,24 @@ test('a progression is built from degree blocks, reordered by dragging, and play
 	// The progression comes back from the URL.
 	await page.reload();
 	await expect(items.locator('.block-symbol')).toHaveText(['Am', 'Dm7', 'E7']);
+});
+
+test('the key and scale of a progression are picked above the fretboard', async ({ page }) => {
+	await page.goto('/progressions?prog=1-5.7');
+	const heading = page.getByRole('heading', { level: 1 });
+	await expect(heading).toContainText('C');
+	await page.getByRole('button', { name: /^Key · C/ }).click();
+	await page.locator('.keys:popover-open').getByText('A', { exact: true }).click();
+	await expect(page).toHaveURL(/key=A/);
+	await page.getByRole('button', { name: /^Scale type · / }).click();
+	const panel = page.getByRole('dialog', { name: 'Scale type' });
+	// Only scales with a chord on every degree are offered.
+	await panel.getByRole('searchbox').fill('pentatonic');
+	await expect(panel.getByRole('status')).toHaveText('No scales match these filters.');
+	await panel.getByRole('searchbox').fill('harmonic minor');
+	await panel.getByRole('searchbox').press('Enter');
+	await expect(page).toHaveURL(/scale=harmonic-minor/);
+	await expect(heading).toContainText('Am');
 });
 
 test('a random progression fills bars of the metronome meter and can be undone', async ({

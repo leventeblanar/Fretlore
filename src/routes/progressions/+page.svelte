@@ -12,7 +12,6 @@
 	import X from '@lucide/svelte/icons/x';
 	import { audioContext } from '#lib/audio/context.ts';
 	import { play, prepare, preload, stopAll, strum } from '#lib/audio/guitar.ts';
-	import { scaleOptions } from '#lib/catalog.ts';
 	import { t } from '#lib/i18n/locale.svelte.ts';
 	import { stringNames } from '#lib/i18n/strings.ts';
 	import Fretboard from '#lib/fretboard/Fretboard.svelte';
@@ -43,18 +42,21 @@
 		positionsOnNeck,
 		routeOnStrings,
 		runNotes,
-		runTimeline
+		runTimeline,
+		type StringRange
 	} from '#lib/theory/progressions.ts';
 	import { scaleDegrees, scaleOnBoard, tonicName } from '#lib/theory/scales.ts';
 	import { MAX_BPM, MIN_BPM } from '#lib/state/metronome.ts';
 	import { tempo } from '#lib/state/tempo.svelte.ts';
 	import { restoreTuning, tuning, withTuning } from '#lib/state/tuning.svelte.ts';
+	import BoardToolbar from '#lib/ui/BoardToolbar.svelte';
 	import Card from '#lib/ui/Card.svelte';
-	import KeyWheel from '#lib/ui/KeyWheel.svelte';
+	import PositionPager from '#lib/ui/PositionPager.svelte';
 	import ProgressionGenerator from '#lib/ui/ProgressionGenerator.svelte';
 	import ProgressionItemEditor from '#lib/ui/ProgressionItemEditor.svelte';
-	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
-	import Select from '#lib/ui/Select.svelte';
+	import ScaleFinder from '#lib/ui/ScaleFinder.svelte';
+	import StringMover from '#lib/ui/StringMover.svelte';
+	import ToneStrip from '#lib/ui/ToneStrip.svelte';
 
 	const FRETS = 24;
 	/** Where the first chord of a progression goes by default: around the 5th fret. */
@@ -229,6 +231,18 @@
 		sel.items = sel.items.map((item, k) => (k === sel.step ? { ...item, ...patch } : item));
 	}
 
+	const positionIndex = $derived(
+		current?.positions.findIndex((p) => p.minFret === current.position?.minFret) ?? -1
+	);
+	/** The previous (-1) or next (1) position along the neck, round from the end to the start. */
+	function turn(delta: 1 | -1) {
+		const positions = current?.positions ?? [];
+		const n = positions.length;
+		const from = positionIndex < 0 && delta < 0 ? 0 : positionIndex;
+		const next = positions[(from + delta + n) % n];
+		if (next) update({ fret: next.minFret });
+	}
+
 	/** Copy the focused chord's length, strings and direction to every chord. */
 	function applyToAll() {
 		const from = sel.items[sel.step];
@@ -366,23 +380,22 @@
 
 	const nameFor = (pc: number) => tonicName(pc, sel.scale);
 
-	const scaleGroups = $derived(scaleOptions(t(), (s) => PROGRESSION_SCALES.includes(s)));
-
 	const labelOptions = $derived([
 		{ value: 'name', label: t().common.note },
 		{ value: 'interval', label: t().common.interval }
 	] as const);
 
+	const rangeText = (range: StringRange) =>
+		t().progressions.stringRange(
+			Math.min(range.high, strings.length),
+			Math.min(range.low, strings.length)
+		);
+
 	const runSummary = (item: ProgressionItem) =>
 		t().progressions.summary(
 			item.count,
 			t().progressions.run.values[item.value],
-			item.strings
-				? t().progressions.stringRange(
-						item.strings.high,
-						Math.min(item.strings.low, strings.length)
-					)
-				: null
+			item.strings ? rangeText(item.strings) : null
 		);
 
 	const legend = $derived([
@@ -410,38 +423,82 @@
 
 <div class="page">
 	<Card variant="panel">
-		<div class="hero">
-			<div>
-				<p class="eyebrow">{t().progressions.eyebrow} · {tonic} {scaleTitle}</p>
-				<h1>
-					{#if current}
-						<span class="numeral">{current.chord.numeral}</span>
-						{current.chord.chord.symbol}
-					{:else}
-						{tonic} {scaleTitle}
-					{/if}
-				</h1>
-				<p class="formula">
-					{#if current}
-						{#each current.chord.chord.tones as tone (tone.label)}
-							<span>{tone.label}<small>{tone.name}</small></span>
-						{/each}
-					{:else}
-						{#each degrees as d (d.degree)}
-							<span>{d.interval}<small>{d.note}</small></span>
-						{/each}
-					{/if}
-				</p>
-			</div>
-			<div class="control">
-				<span aria-hidden="true">{t().common.labels}</span>
-				<SegmentedControl
-					label={t().common.labelsName}
-					options={labelOptions}
-					bind:value={sel.label}
+		<BoardToolbar {labelOptions} bind:label={sel.label}>
+			<ScaleFinder
+				bind:value={sel.scale}
+				bind:pc={sel.tonicPc}
+				{nameFor}
+				only={PROGRESSION_SCALES}
+			/>
+		</BoardToolbar>
+		<div class="strip">
+			<ToneStrip
+				label={t().common.scaleDegrees}
+				tones={degrees.map((d) => ({
+					note: d.note,
+					interval: d.interval,
+					root: d.degree === 1,
+					name: t().common.degreeN(d.degree)
+				}))}
+			/>
+		</div>
+
+		{#if lane.length}
+			<ol class="chords" aria-label={t().progressions.chooseChord}>
+				{#each lane as { chord: c, position }, i (i)}
+					<li>
+						<button
+							type="button"
+							class="chord"
+							aria-current={i === sel.step ? 'step' : undefined}
+							onclick={() => focus(i)}
+						>
+							<strong>{c.numeral}</strong>
+							<span>{c.chord.symbol}</span>
+							{#if position}<small>{position.minFret}–{position.maxFret}</small>{/if}
+						</button>
+					</li>
+				{/each}
+			</ol>
+		{/if}
+		{#if current}
+			<div class="focused">
+				<h1><span class="numeral">{current.chord.numeral}</span> {current.chord.chord.symbol}</h1>
+				<ToneStrip
+					label={t().common.chordTones}
+					tones={current.chord.chord.tones.map((tone) => ({
+						note: tone.name,
+						interval: tone.label,
+						root: tone.role === 'root'
+					}))}
 				/>
 			</div>
-		</div>
+		{:else}
+			<h1 class="visually-hidden">{tonic} {scaleTitle}</h1>
+		{/if}
+
+		<PositionPager count={current?.positions.length ?? 0} {turn}>
+			{#snippet controls()}
+				<StringMover
+					range={current?.item.strings ?? null}
+					stringCount={strings.length}
+					disabled={!current}
+					onchange={(range: StringRange | null) => update({ strings: range })}
+				/>
+			{/snippet}
+			{#if current?.position}
+				{@const { name, minFret, maxFret } = current.position}
+				<strong>{name ? t().positions.name(name) : t().common.frets(minFret, maxFret)}</strong>
+				<span>
+					{name ? `${t().common.frets(minFret, maxFret)} · ` : ''}{positionIndex + 1} / {current
+						.positions.length} · {current.item.strings
+						? rangeText(current.item.strings)
+						: t().progressions.run.allStrings}
+				</span>
+			{:else}
+				<strong>{t().positions.wholeNeck}</strong>
+			{/if}
+		</PositionPager>
 
 		<Fretboard
 			tuning={tuning.current}
@@ -597,8 +654,6 @@
 						current.chord.chord.symbol
 					)}
 					item={current.item}
-					positions={current.positions}
-					position={current.position}
 					{strings}
 					onchange={update}
 					onapplyall={applyToAll}
@@ -637,27 +692,6 @@
 			</div>
 		</section>
 	</Card>
-
-	<div class="grid">
-		<Card title={t().common.key}>
-			<KeyWheel bind:value={sel.tonicPc} name={nameFor} />
-		</Card>
-
-		<Card title={t().common.scale}>
-			<div class="scale">
-				<Select label={t().common.scaleType} groups={scaleGroups} bind:value={sel.scale} />
-				<ol class="degrees" aria-label={t().common.scaleDegrees}>
-					{#each degrees as d (d.degree)}
-						<li class:root={d.degree === 1}>
-							<span class="degree">{t().common.degreeN(d.degree)}</span>
-							<span class="note">{d.note}</span>
-							<span class="interval">{d.interval}</span>
-						</li>
-					{/each}
-				</ol>
-			</div>
-		</Card>
-	</div>
 </div>
 
 <style>
@@ -667,57 +701,66 @@
 		max-width: 1600px;
 	}
 
-	.hero {
+	.strip {
+		margin-bottom: var(--space-4);
+	}
+
+	/* The chords of the progression above the neck: pick one, then move it with the pager. */
+	.chords {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: flex-end;
-		justify-content: space-between;
-		gap: var(--space-4);
-		margin-bottom: var(--space-5);
+		gap: var(--space-2);
+		margin: 0 0 var(--space-3);
+		padding: 0;
+		list-style: none;
 	}
 
-	.eyebrow {
-		font-size: 12px;
-		font-weight: 500;
-		color: var(--color-text-muted);
+	.chord {
+		display: inline-flex;
+		align-items: baseline;
+		gap: var(--space-2);
+		min-height: 40px;
+		padding: var(--space-2) var(--space-3);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
+		background: var(--color-surface-raised);
+		color: var(--color-text);
+		font: inherit;
+		font-size: 14px;
+		cursor: pointer;
+		transition: background-color var(--duration);
 	}
 
+	.chord:hover {
+		background: var(--color-surface-hover);
+	}
+
+	.chord[aria-current] {
+		border-color: var(--color-primary);
+		background: var(--color-primary-soft);
+	}
+
+	.chord[aria-current] strong,
 	h1 .numeral {
-		margin-right: var(--space-2);
 		color: var(--color-primary);
 	}
 
-	.formula {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-3);
-		margin-top: var(--space-1);
+	.chord span,
+	.chord small {
 		font-family: var(--font-mono);
-		font-size: 14px;
 		color: var(--color-text-secondary);
 	}
 
-	.formula span {
-		display: inline-flex;
-		align-items: baseline;
-		gap: 4px;
-	}
-
-	.formula small {
-		font-family: var(--font-ui);
+	.chord small {
 		font-size: 12px;
-		color: var(--color-text-muted);
 	}
 
-	.control {
+	.focused {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		min-width: 0;
-		gap: var(--space-3);
-		font-size: 13px;
-		font-weight: 500;
-		color: var(--color-text-muted);
+		gap: var(--space-2) var(--space-4);
+		margin-bottom: var(--space-3);
 	}
 
 	.legend {
@@ -1060,67 +1103,10 @@
 		color: var(--color-text-muted);
 	}
 
-	.grid {
-		display: grid;
-		grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr);
-		gap: var(--space-4);
-	}
-
-	.scale {
-		display: grid;
-		gap: var(--space-4);
-	}
-
-	.degrees {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
-		gap: var(--space-3);
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-
-	.degrees li {
-		display: grid;
-		gap: 2px;
-		padding: var(--space-3);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		background: var(--color-surface-raised);
-	}
-
 	.degree {
 		font-size: 12px;
 		font-weight: 500;
 		color: var(--color-text-muted);
-	}
-
-	.note {
-		font-size: 22px;
-		font-weight: 700;
-	}
-
-	.interval {
-		font-family: var(--font-mono);
-		font-size: 13px;
-		font-weight: 600;
-		color: var(--color-text-secondary);
-	}
-
-	.degrees li.root {
-		border-color: var(--color-primary);
-		background: var(--color-primary-soft);
-	}
-
-	.degrees .root .note,
-	.degrees .root .interval {
-		color: var(--color-primary);
-	}
-
-	@media (max-width: 900px) {
-		.grid {
-			grid-template-columns: minmax(0, 1fr);
-		}
 	}
 
 	@media (max-width: 480px) {

@@ -47,14 +47,6 @@ export const QUALITY_GROUPS = [
 
 type Groups = { label: string; options: { value: string; label: string }[] }[];
 
-/** The scale picker's optgroups in the given language, optionally only some scales. */
-export function scaleOptions(m: Messages, keep: (scale: string) => boolean = () => true): Groups {
-	return SCALE_GROUPS.map((g) => ({
-		label: m.scales.groups[g.id],
-		options: g.scales.filter(keep).map((s) => ({ value: s, label: m.scales.names[s]?.label ?? s }))
-	})).filter((g) => g.options.length);
-}
-
 /** The chord quality picker's optgroups in the given language. */
 export function qualityOptions(m: Messages): Groups {
 	return QUALITY_GROUPS.map((g) => ({

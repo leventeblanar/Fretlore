@@ -32,6 +32,9 @@ function seeded(seed: number): () => number {
 	};
 }
 
+/** Positions by chord and tuning, worked out once, as the page does. */
+const positionCache = new Map<string, ReturnType<typeof arpeggioPositions>>();
+
 function optionsFor(tuning: Tuning, overrides: Partial<GeneratorOptions> = {}): GeneratorOptions {
 	const triads = diatonicChords('C', 'major', false);
 	const sevenths = diatonicChords('C', 'major', true);
@@ -43,8 +46,13 @@ function optionsFor(tuning: Tuning, overrides: Partial<GeneratorOptions> = {}): 
 		stringCount: tuning.strings.length,
 		maxFret: 24,
 		anchor: 5,
-		positions: (degree, seventh) =>
-			arpeggioPositions((seventh ? sevenths : triads)[degree - 1]!.chord, tuning),
+		positions: (degree, seventh) => {
+			const { chord } = (seventh ? sevenths : triads)[degree - 1]!;
+			const key = `${chord.symbol} ${tuning.strings.join('-')}`;
+			let found = positionCache.get(key);
+			if (!found) positionCache.set(key, (found = arpeggioPositions(chord, tuning)));
+			return found;
+		},
 		...overrides
 	};
 }

@@ -1,4 +1,4 @@
-// Independent of the progression picker. Membership uses the stable URL scale ids.
+// Progressions offers only PROGRESSION_SCALES from this tree. Membership uses the stable URL scale ids.
 export const quickScales = [
 	'major',
 	'aeolian',

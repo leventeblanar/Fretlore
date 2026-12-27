@@ -221,21 +221,6 @@ const en = {
 		shift: 'shift on top two strings',
 		threeNps: '3 notes/string',
 		hoverHint: 'Hover over a note to highlight every note with the same name.',
-		groups: {
-			basic: 'Basic scales',
-			modes: 'Modes',
-			pentatonic: 'Pentatonics',
-			extended: 'Blues and dominant',
-			symmetric: 'Symmetric scales',
-			five: 'More pentatonics',
-			six: 'Hexatonic scales',
-			majorVariants: 'Major variants',
-			lydianVariants: 'Lydian variants',
-			dominantVariants: 'Mixolydian variants',
-			minorVariants: 'Dorian, Aeolian and Phrygian variants',
-			locrianVariants: 'Locrian variants',
-			melodicVariants: 'Melodic minor and other seven-note scales'
-		},
 		/** Scale id → picker label and the title after the key ('A harmonic minor'). */
 		picker: {
 			family: 'Group',
@@ -476,7 +461,7 @@ const en = {
 	},
 	progressions: {
 		title: 'Progressions',
-		eyebrow: 'Progression',
+		chooseChord: 'Chord to move on the neck',
 		previousChord: 'Previous chord',
 		nextChord: 'Next chord',
 		lane: 'Progression',
@@ -488,7 +473,7 @@ const en = {
 		palette: 'Chords built on the scale degrees',
 		add: (numeral: string, symbol: string) => `${numeral}, ${symbol}: add to the progression`,
 		paletteHint:
-			'Drag the blocks into the progression lane (wherever you want them), or click them to add them at the end. Drag to reorder in the lane; on the keyboard, Shift + arrows move a chord and Delete removes it. Click a chord in the lane to set how it is played.',
+			'Drag the blocks into the progression lane (wherever you want them), or click them to add them at the end. Drag to reorder in the lane; on the keyboard, Shift + arrows move a chord and Delete removes it. Click a chord in the lane to set how it is played. To change its position or strings, pick the chord above the fretboard and use the arrows there.',
 		/** Under a lane block: '8 × 1/8 · strings 1–3'. */
 		summary: (count: number, value: string, strings: string | null) =>
 			`${count} × ${value}${strings ? ` · ${strings}` : ''}`,
@@ -515,7 +500,6 @@ const en = {
 			moveStrings: 'Move across the strings',
 			higherStrings: 'One string higher',
 			lowerStrings: 'One string lower',
-			position: 'Position',
 			direction: 'Direction',
 			directions: { updown: 'Up and down', downup: 'Down and up', up: 'Up', down: 'Down' },
 			applyAll: 'Apply to all chords',
@@ -768,21 +752,6 @@ const hu: Messages = {
 		shift: 'váltás a két magas húron',
 		threeNps: '3 hang/húr',
 		hoverHint: 'Vidd az egeret egy hangra: az összes ugyanilyen hang kiemelődik.',
-		groups: {
-			basic: 'Alapskálák',
-			modes: 'Modusok',
-			pentatonic: 'Pentatonok',
-			extended: 'Blues és domináns',
-			symmetric: 'Szimmetrikus skálák',
-			five: 'További pentatonok',
-			six: 'Hatfokú skálák',
-			majorVariants: 'Dúr változatok',
-			lydianVariants: 'Líd változatok',
-			dominantVariants: 'Mixolíd változatok',
-			minorVariants: 'Dór, eol és fríg változatok',
-			locrianVariants: 'Lokriszi változatok',
-			melodicVariants: 'Melodikus moll és más hétfokú skálák'
-		},
 		picker: {
 			family: 'Csoport',
 			branch: 'Alcsoport',
@@ -1016,7 +985,7 @@ const hu: Messages = {
 	},
 	progressions: {
 		title: 'Progressziók',
-		eyebrow: 'Progresszió',
+		chooseChord: 'A fogólapon mozgatott akkord',
 		previousChord: 'Előző akkord',
 		nextChord: 'Következő akkord',
 		lane: 'Progresszió',
@@ -1028,7 +997,7 @@ const hu: Messages = {
 		palette: 'A skála fokaira épülő akkordok',
 		add: (numeral, symbol) => `${numeral}, ${symbol}: hozzáadás a progresszióhoz`,
 		paletteHint:
-			'Húzd a blokkokat a progresszió sávba (oda, ahová szeretnéd), vagy kattints rájuk, és a végére kerülnek. A sávban húzással átrendezhetők; billentyűzettel Shift + nyilak mozgatnak, a Delete töröl. A sávban egy akkordra kattintva beállíthatod, hogyan szóljon.',
+			'Húzd a blokkokat a progresszió sávba (oda, ahová szeretnéd), vagy kattints rájuk, és a végére kerülnek. A sávban húzással átrendezhetők; billentyűzettel Shift + nyilak mozgatnak, a Delete töröl. A sávban egy akkordra kattintva beállíthatod, hogyan szóljon. A fekvését és a húrjait a fogólap fölött váltod: válaszd ki ott az akkordot, és használd a nyilakat.',
 		summary: (count, value, strings) => `${count} × ${value}${strings ? ` · ${strings}` : ''}`,
 		stringRange: (high, low) => (high === low ? `${high}. húr` : `${high}–${low}. húr`),
 		tempoHint: 'A metronóm tempójára szól; a fejlécben bekapcsolt metronómmal az ütés is hallható.',
@@ -1050,7 +1019,6 @@ const hu: Messages = {
 			moveStrings: 'Mozgatás a húrokon',
 			higherStrings: 'Egy húrral feljebb',
 			lowerStrings: 'Egy húrral lejjebb',
-			position: 'Fekvés',
 			direction: 'Irány',
 			directions: { updown: 'Fel és le', downup: 'Le és fel', up: 'Fel', down: 'Le' },
 			applyAll: 'Mindegyik akkordra',

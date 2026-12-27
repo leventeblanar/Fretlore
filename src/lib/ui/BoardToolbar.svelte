@@ -10,7 +10,8 @@
 	}: {
 		children: Snippet;
 		label: T;
-		frets: 22 | 24;
+		/** Left out on pages with a fixed neck: the fret count control is hidden. */
+		frets?: 22 | 24;
 		labelOptions: readonly { value: T; label: string }[];
 	} = $props();
 	const fretOptions = [
@@ -26,10 +27,12 @@
 			<span aria-hidden="true">{t().common.labels}</span>
 			<SegmentedControl label={t().common.labelsName} options={labelOptions} bind:value={label} />
 		</div>
-		<div class="control">
-			<span aria-hidden="true">{t().scales.frets}</span>
-			<SegmentedControl label={t().scales.fretCount} options={fretOptions} bind:value={frets} />
-		</div>
+		{#if frets !== undefined}
+			<div class="control">
+				<span aria-hidden="true">{t().scales.frets}</span>
+				<SegmentedControl label={t().scales.fretCount} options={fretOptions} bind:value={frets} />
+			</div>
+		{/if}
 	</div>
 </div>
 

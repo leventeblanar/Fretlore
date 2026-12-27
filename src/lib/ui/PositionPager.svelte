@@ -11,9 +11,11 @@
 		turn: (delta: 1 | -1) => void;
 		/** What is shown now: name, fret range, place in the list. */
 		children: Snippet;
+		/** More controls beside the arrows. */
+		controls?: Snippet;
 	}
 
-	let { count, turn, children }: Props = $props();
+	let { count, turn, children, controls }: Props = $props();
 </script>
 
 <div class="pager">
@@ -36,6 +38,7 @@
 		>
 			<ChevronRight size={20} />
 		</button>
+		{@render controls?.()}
 	</div>
 	<p class="pager-now" aria-live="polite">
 		{@render children()}
@@ -52,6 +55,7 @@
 
 	.pager-buttons {
 		display: flex;
+		flex-wrap: wrap;
 		gap: var(--space-2);
 	}
 

@@ -1,20 +1,15 @@
 <script lang="ts">
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import CopyCheck from '@lucide/svelte/icons/copy-check';
 	import Minus from '@lucide/svelte/icons/minus';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { t } from '#lib/i18n/locale.svelte.ts';
 	import type { StringName } from '#lib/i18n/strings.ts';
 	import { MAX_NOTES, type ProgressionItem } from '#lib/state/progression-selection.ts';
-	import type { Position } from '#lib/theory/positions.ts';
 	import {
 		NOTE_TICKS,
 		NOTE_VALUES,
 		TICKS_PER_BEAT,
-		shiftStrings,
 		type NoteValue,
 		type RunDirection
 	} from '#lib/theory/progressions.ts';
@@ -24,10 +19,6 @@
 		/** Which chord of the progression: 'Chord 2 · V7 · E7'. */
 		title: string;
 		item: ProgressionItem;
-		/** The positions the chord can be played in, from the nut up. */
-		positions: readonly Position[];
-		/** The position the chord resolves to now. */
-		position: Position | null;
 		/** Strings of the current tuning, lowest first. */
 		strings: readonly StringName[];
 		onchange: (patch: Partial<ProgressionItem>) => void;
@@ -35,7 +26,7 @@
 		onapplyall: () => void;
 	}
 
-	let { title, item, positions, position, strings, onchange, onapplyall }: Props = $props();
+	let { title, item, strings, onchange, onapplyall }: Props = $props();
 	const id = $props.id();
 
 	const m = $derived(t().progressions.run);
@@ -48,12 +39,6 @@
 	const directionOptions = $derived(
 		(['updown', 'downup', 'up', 'down'] as const).map((d) => ({ value: d, label: m.directions[d] }))
 	);
-	const presets = $derived(
-		[3, 4]
-			.filter((n) => n < strings.length)
-			.map((n) => ({ high: 1, low: n, label: m.topStrings(n) }))
-	);
-
 	const beats = $derived((item.count * NOTE_TICKS[item.value]) / TICKS_PER_BEAT);
 
 	const setCount = (n: number) => {
@@ -64,24 +49,6 @@
 		const range = { high: Math.min(h, l), low: Math.max(h, l) };
 		onchange({ strings: range.high === 1 && range.low >= strings.length ? null : range });
 	}
-
-	// The same number of strings, one string higher or lower, in the same position.
-	const range = $derived(item.strings ? { high, low } : null);
-	const higher = $derived(shiftStrings(range, strings.length, -1));
-	const lower = $derived(shiftStrings(range, strings.length, 1));
-
-	const positionIndex = $derived(positions.findIndex((p) => p.minFret === position?.minFret));
-	/** The previous (-1) or next (1) position along the neck, round from the end to the start. */
-	function turn(delta: 1 | -1) {
-		const n = positions.length;
-		if (!n) return;
-		const from = positionIndex < 0 ? (delta > 0 ? -1 : 0) : positionIndex;
-		const next = positions[(from + delta + n) % n];
-		if (next) onchange({ fret: next.minFret });
-	}
-
-	const positionLabel = (p: Position) =>
-		`${p.name ? t().positions.name(p.name) + ' · ' : ''}${t().common.frets(p.minFret, p.maxFret)}`;
 </script>
 
 <section class="editor" aria-labelledby="{id}-title">
@@ -135,51 +102,7 @@
 
 		<div class="field">
 			<span class="label" id="{id}-strings">{m.strings}</span>
-			<div class="row">
-				<div class="presets" role="group" aria-labelledby="{id}-strings">
-					<button
-						type="button"
-						class="chip"
-						aria-pressed={!item.strings}
-						onclick={() => onchange({ strings: null })}
-					>
-						{m.allStrings}
-					</button>
-					{#each presets as p (p.low)}
-						<button
-							type="button"
-							class="chip"
-							aria-pressed={high === p.high && low === p.low}
-							onclick={() => setStrings(p.high, p.low)}
-						>
-							{p.label}
-						</button>
-					{/each}
-				</div>
-				<div class="row nowrap" role="group" aria-label={m.moveStrings}>
-					<button
-						type="button"
-						class="step"
-						aria-label={m.higherStrings}
-						title={m.higherStrings}
-						disabled={!higher}
-						onclick={() => higher && onchange({ strings: higher })}
-					>
-						<ChevronUp size={18} />
-					</button>
-					<button
-						type="button"
-						class="step"
-						aria-label={m.lowerStrings}
-						title={m.lowerStrings}
-						disabled={!lower}
-						onclick={() => lower && onchange({ strings: lower })}
-					>
-						<ChevronDown size={18} />
-					</button>
-				</div>
-			</div>
-			<div class="row">
+			<div class="row" role="group" aria-labelledby="{id}-strings">
 				<label class="select">
 					<span>{m.highest}</span>
 					<span class="control">
@@ -203,45 +126,6 @@
 					</span>
 				</label>
 			</div>
-		</div>
-
-		<div class="field">
-			<span class="label" id="{id}-position">{m.position}</span>
-			<div class="row nowrap" role="group" aria-labelledby="{id}-position">
-				<button
-					type="button"
-					class="step"
-					aria-label={t().common.previousPosition}
-					disabled={positions.length < 2}
-					onclick={() => turn(-1)}
-				>
-					<ChevronLeft size={18} />
-				</button>
-				<span class="control grow">
-					<select
-						aria-labelledby="{id}-position"
-						value={position?.minFret ?? ''}
-						onchange={(e) => onchange({ fret: Number(e.currentTarget.value) })}
-					>
-						{#each positions as p (p.minFret)}
-							<option value={p.minFret}>{positionLabel(p)}</option>
-						{/each}
-					</select>
-					<ChevronDown size={16} aria-hidden="true" />
-				</span>
-				<button
-					type="button"
-					class="step"
-					aria-label={t().common.nextPosition}
-					disabled={positions.length < 2}
-					onclick={() => turn(1)}
-				>
-					<ChevronRight size={18} />
-				</button>
-			</div>
-			{#if positionIndex >= 0}
-				<p class="note" aria-live="polite">{positionIndex + 1} / {positions.length}</p>
-			{/if}
 		</div>
 
 		<div class="field">
@@ -304,32 +188,6 @@
 		gap: var(--space-2);
 	}
 
-	.nowrap {
-		flex-wrap: nowrap;
-	}
-
-	.grow {
-		flex: 1 1 auto;
-		min-width: 0;
-	}
-
-	.step {
-		display: grid;
-		flex: none;
-		place-items: center;
-		width: 36px;
-		height: 36px;
-		border: 1px solid var(--color-border-strong);
-		border-radius: var(--radius-md);
-		background: var(--color-header);
-		color: var(--color-text);
-		cursor: pointer;
-	}
-
-	.step:hover:not(:disabled) {
-		background: var(--color-surface-hover);
-	}
-
 	.note {
 		font-size: 12px;
 		color: var(--color-text-muted);
@@ -379,35 +237,6 @@
 	.stepper input::-webkit-outer-spin-button {
 		appearance: none;
 		margin: 0;
-	}
-
-	.presets {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
-	}
-
-	.chip {
-		min-height: 32px;
-		padding: var(--space-1) var(--space-3);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		background: var(--color-surface);
-		color: var(--color-text-secondary);
-		font: inherit;
-		font-size: 13px;
-		font-weight: 500;
-		cursor: pointer;
-	}
-
-	.chip:hover {
-		background: var(--color-surface-hover);
-	}
-
-	.chip[aria-pressed='true'] {
-		border-color: var(--color-primary);
-		background: var(--color-primary-soft);
-		color: var(--color-primary);
 	}
 
 	.select {
