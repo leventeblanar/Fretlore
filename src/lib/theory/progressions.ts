@@ -39,6 +39,21 @@ export interface StringRange {
 	low: number;
 }
 
+/**
+ * The range moved across the neck by `delta` strings (-1 = one string higher), keeping its
+ * size; null when it would leave the neck, or when it is every string already.
+ */
+export function shiftStrings(
+	range: StringRange | null,
+	stringCount: number,
+	delta: number
+): StringRange | null {
+	if (!range) return null;
+	const high = range.high + delta;
+	const low = range.low + delta;
+	return high >= 1 && low <= stringCount ? { high, low } : null;
+}
+
 /** Is the string at tuning index `index` (0 = lowest) inside the range? */
 export function inStringRange(
 	index: number,

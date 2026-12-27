@@ -2,6 +2,7 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import CopyCheck from '@lucide/svelte/icons/copy-check';
 	import Minus from '@lucide/svelte/icons/minus';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -13,6 +14,7 @@
 		NOTE_TICKS,
 		NOTE_VALUES,
 		TICKS_PER_BEAT,
+		shiftStrings,
 		type NoteValue,
 		type RunDirection
 	} from '#lib/theory/progressions.ts';
@@ -62,6 +64,11 @@
 		const range = { high: Math.min(h, l), low: Math.max(h, l) };
 		onchange({ strings: range.high === 1 && range.low >= strings.length ? null : range });
 	}
+
+	// The same number of strings, one string higher or lower, in the same position.
+	const range = $derived(item.strings ? { high, low } : null);
+	const higher = $derived(shiftStrings(range, strings.length, -1));
+	const lower = $derived(shiftStrings(range, strings.length, 1));
 
 	const positionIndex = $derived(positions.findIndex((p) => p.minFret === position?.minFret));
 	/** The previous (-1) or next (1) position along the neck, round from the end to the start. */
@@ -148,6 +155,28 @@
 							{p.label}
 						</button>
 					{/each}
+				</div>
+				<div class="row nowrap" role="group" aria-label={m.moveStrings}>
+					<button
+						type="button"
+						class="step"
+						aria-label={m.higherStrings}
+						title={m.higherStrings}
+						disabled={!higher}
+						onclick={() => higher && onchange({ strings: higher })}
+					>
+						<ChevronUp size={18} />
+					</button>
+					<button
+						type="button"
+						class="step"
+						aria-label={m.lowerStrings}
+						title={m.lowerStrings}
+						disabled={!lower}
+						onclick={() => lower && onchange({ strings: lower })}
+					>
+						<ChevronDown size={18} />
+					</button>
 				</div>
 			</div>
 			<div class="row">

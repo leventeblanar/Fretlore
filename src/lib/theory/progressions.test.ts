@@ -10,9 +10,21 @@ import {
 	positionsOnNeck,
 	routeOnStrings,
 	runNotes,
-	runTimeline
+	runTimeline,
+	shiftStrings
 } from './progressions';
 import { STANDARD } from './tuning';
+
+describe('shiftStrings', () => {
+	it('moves a range across the strings and stops at the edges', () => {
+		expect(shiftStrings({ high: 1, low: 3 }, 6, 1)).toEqual({ high: 2, low: 4 });
+		expect(shiftStrings({ high: 4, low: 6 }, 6, -1)).toEqual({ high: 3, low: 5 });
+		expect(shiftStrings({ high: 1, low: 3 }, 6, -1)).toBeNull();
+		expect(shiftStrings({ high: 4, low: 6 }, 6, 1)).toBeNull();
+		expect(shiftStrings({ high: 4, low: 6 }, 7, 1)).toEqual({ high: 5, low: 7 });
+		expect(shiftStrings(null, 6, 1)).toBeNull();
+	});
+});
 
 describe('nearestPosition', () => {
 	it('keeps the hand around the 5th fret through A harmonic minor', () => {

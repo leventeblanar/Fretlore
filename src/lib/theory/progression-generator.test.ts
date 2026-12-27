@@ -140,6 +140,23 @@ describe('generateProgression', () => {
 		expect(matched).toBe(changes);
 	});
 
+	it('prefers the three highest strings for three-string runs, but not only those', () => {
+		for (const variation of ['some', 'lots'] as Variation[]) {
+			let top = 0;
+			let inner = 0;
+			for (let seed = 0; seed < 100; seed++) {
+				const options = optionsFor(STANDARD, { variation, chords: 8 });
+				for (const { strings } of generateProgression(options, seeded(seed))) {
+					if (!strings || strings.low - strings.high !== 2) continue;
+					if (strings.high === 1) top++;
+					else inner++;
+				}
+			}
+			expect(top).toBeGreaterThan(inner * 2);
+			expect(inner).toBeGreaterThan(0);
+		}
+	});
+
 	it('plays every chord the same way without variation', () => {
 		const chords = generateProgression(
 			optionsFor(STANDARD, { variation: 'none', chords: 8 }),

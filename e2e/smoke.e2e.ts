@@ -367,6 +367,12 @@ test('a progression is built from degree blocks, reordered by dragging, and play
 	await expect(heading).toContainText('Dm7');
 	const editor = page.getByRole('region', { name: /^Chord 2:/ });
 	await editor.getByRole('button', { name: 'Top 3' }).click();
+	// The strings can be moved across the neck and back.
+	await expect(editor.getByRole('button', { name: 'One string higher' })).toBeDisabled();
+	await editor.getByRole('button', { name: 'One string lower' }).click();
+	await expect(items.nth(1)).toContainText('strings 2–4');
+	await editor.getByRole('button', { name: 'One string higher' }).click();
+	await expect(items.nth(1)).toContainText('strings 1–3');
 	await editor.getByText('1/4', { exact: true }).click();
 	for (let i = 0; i < 4; i++) await editor.getByRole('button', { name: 'One note fewer' }).click();
 	await expect(editor.getByLabel('Number of notes')).toHaveValue('4');

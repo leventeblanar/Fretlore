@@ -176,6 +176,23 @@ export function stringRanges(stringCount: number): (StringRange | null)[] {
 const sameRange = (a: StringRange | null, b: StringRange | null) =>
 	a === b || (!!a && !!b && a.high === b.high && a.low === b.low);
 
+/**
+ * How likely a string range is by its highest string: sweep runs mostly live on the thinnest
+ * strings, so a range from string 1 comes first and the inner ones are an occasional change.
+ */
+const FROM_STRING: Readonly<Record<number, number>> = { 1: 10, 2: 2, 3: 1, 4: 1 };
+/** Every string: a full run, less often than the ones on the thinnest strings. */
+const ALL_STRINGS = 5;
+
+const rangeWeight = (range: StringRange | null) =>
+	range ? (FROM_STRING[range.high] ?? 1) : ALL_STRINGS;
+
+/**
+ * Weight of a run that ends on string 2: no range on the thinnest strings starts there, so
+ * the next run would have to move to the inner strings to pick up from it.
+ */
+const DEAD_END = 0.25;
+
 /** How much more likely, with some variation, the next chord keeps the strings. */
 const KEEP_STRINGS = 4;
 
@@ -207,7 +224,7 @@ interface Run {
  * Without variation every chord runs up and down on every string in the position nearest
  * the one before. With variation the strings, the position (up to MAX_SHIFT frets away) and
  * the direction change, and each run starts on the string where the one before ended,
- * near the fret it ended on.
+ * near the fret it ended on. The thinnest strings are preferred (rangeWeight).
  */
 export function generateProgression(options: GeneratorOptions, random: Random): GeneratedChord[] {
 	const { variation, stringCount, maxFret } = options;
@@ -258,9 +275,14 @@ export function generateProgression(options: GeneratorOptions, random: Random): 
 					fitting.map((r) => {
 						const slide = end ? Math.abs(firstNote(r.route, r.direction).fret - end.fret) : 0;
 						const kept = variation === 'some' && sameRange(r.strings, previous?.strings ?? null);
+						const last = runNotes(r.route, count, r.direction).at(-1)!;
 						return [
 							r,
-							(1 / (1 + slide)) * (1 / (1 + distance(r.position) / 3)) * (kept ? KEEP_STRINGS : 1)
+							(1 / (1 + slide)) *
+								(1 / (1 + distance(r.position) / 3)) *
+								(kept ? KEEP_STRINGS : 1) *
+								rangeWeight(r.strings) *
+								(stringCount - last.string === 2 ? DEAD_END : 1)
 						] as const;
 					})
 				);
