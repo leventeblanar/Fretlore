@@ -27,7 +27,8 @@ Akkordból indulva megmutatja, milyen skála és arpeggio szól fölötte, és m
 
 - [ ] Lick-könyvtár saját frázisokkal ii–V–I, V7 és álló akkord fölé. Az 1. pont után érdemes elkezdeni. A tabhoz hanghossz, akkordjel és kiemelés kell.
 - [ ] Skálaajánlás a progresszió akkordjaihoz: a fogólap akkordváltáskor skálát vált. Sablonok: dúr ii–V–I, moll ii–V–i.
-- [ ] Kísérősáv: egyszerű vamp vagy ii–V–I a gyakorláshoz.
+- [ ] Kísérősáv a Progressziók oldalon: a sávba húzott akkordokat kísérje, ütemenként vagy az akkord hosszával.
+- [ ] Kísérősáv: blues shuffle és lassú ballada a rock/pop mellé.
 - [ ] Balkezes mód.
 - [ ] Függőleges fogólap mobilon.
 

@@ -20,6 +20,7 @@
 	import Spline from '@lucide/svelte/icons/spline';
 	import X from '@lucide/svelte/icons/x';
 	import Metronome from '#lib/ui/Metronome.svelte';
+	import BackingTrack from '#lib/ui/BackingTrack.svelte';
 	import TuningPicker from '#lib/ui/TuningPicker.svelte';
 	import LogoMark from '#lib/ui/LogoMark.svelte';
 	import Intro from '#lib/intro/Intro.svelte';
@@ -156,6 +157,7 @@
 			<div class="tools">
 				<TuningPicker />
 				<Metronome />
+				<BackingTrack />
 			</div>
 		</header>
 
@@ -391,6 +393,17 @@
 
 		main {
 			padding-top: var(--space-4);
+		}
+	}
+
+	/* Phones: the page's own heading names it, the header needs the room for its tools. */
+	@media (max-width: 480px) {
+		.context {
+			display: none;
+		}
+
+		.tools {
+			gap: var(--space-2);
 		}
 	}
 

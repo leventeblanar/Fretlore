@@ -10,8 +10,15 @@ import { audioContext } from './context.ts';
 const WAKE_MS = 25;
 const AHEAD_S = 0.1;
 
+/** Gets the audio time of each beat, its length in seconds and its place in the bar (0 = first). */
+export type BeatListener = (time: number, seconds: number, beat: number) => void;
+
 export interface Metronome {
-	follow(listener: (time: number, seconds: number) => void): () => void;
+	/**
+	 * Follow the beats, whether or not they click. The clock keeps one bar for everyone:
+	 * with `onBar` the listener joins at the next bar line (at once if nothing runs yet).
+	 */
+	follow(listener: BeatListener, options?: { onBar?: boolean }): () => void;
 	start(): void;
 	stop(): void;
 	readonly running: boolean;
@@ -31,7 +38,7 @@ export function createMetronome(
 	let out: GainNode | null = null;
 	let timer: ReturnType<typeof setInterval> | null = null;
 	let audible = false;
-	const listeners = new Set<(time: number, seconds: number) => void>();
+	const listeners = new Set<BeatListener>();
 	let nextTime = 0;
 	let beat = 0;
 	const pending = new Set<ReturnType<typeof setTimeout>>();
@@ -60,7 +67,7 @@ export function createMetronome(
 		if (!ctx || !out) return;
 		while (nextTime < ctx.currentTime + AHEAD_S) {
 			if (nextTime < ctx.currentTime - 0.1) nextTime = ctx.currentTime + 0.05;
-			for (const listener of listeners) listener(nextTime, 60 / bpm);
+			for (const listener of listeners) listener(nextTime, 60 / bpm, beat);
 			if (audible) {
 				const b = beat;
 				click(ctx, out, nextTime, isAccent(b, beats));
@@ -72,9 +79,8 @@ export function createMetronome(
 					Math.max(0, (nextTime - ctx.currentTime) * 1000)
 				);
 				pending.add(id);
-
-				beat = (beat + 1) % beats;
 			}
+			beat = (beat + 1) % beats;
 			nextTime += 60 / bpm;
 		}
 	}
@@ -102,18 +108,23 @@ export function createMetronome(
 		get running() {
 			return audible;
 		},
-		follow(listener) {
-			listeners.add(listener);
+		follow(listener, { onBar = false } = {}) {
+			let joined = !onBar;
+			const own: BeatListener = (time, seconds, b) => {
+				joined ||= b === 0;
+				if (joined) listener(time, seconds, b);
+			};
+			listeners.add(own);
 			ensureClock();
 			return () => {
-				listeners.delete(listener);
+				listeners.delete(own);
 				release();
 			};
 		},
 		start() {
 			if (audible) return;
+			// A clock that already runs for a practice or the backing track keeps its bar.
 			audible = true;
-			beat = 0;
 			ensureClock();
 		},
 		stop() {

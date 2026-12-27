@@ -34,6 +34,7 @@
 		voicingsOnString,
 		type Voicing
 	} from '#lib/theory/voicings.ts';
+	import { backing } from '#lib/state/backing.svelte.ts';
 	import Card from '#lib/ui/Card.svelte';
 	import QualityFinder from '#lib/ui/QualityFinder.svelte';
 	import BoardToolbar from '#lib/ui/BoardToolbar.svelte';
@@ -54,6 +55,10 @@
 	// Close shapes (1-3-5, 3-5-1, 5-1-3 on adjacent strings) use the basic chord, without added tones.
 	const close = $derived(byString && sel.mode === 'close');
 	const chord = $derived(buildChord(root, sel.quality, close ? [] : sel.added));
+	// The backing track in the header plays this chord.
+	$effect(() => {
+		backing.source = { kind: 'chord', root, quality: sel.quality, added: [...sel.added] };
+	});
 	const region = $derived(REGIONS[sel.region] ?? REGIONS[0] ?? { minFret: 0, maxFret: 4 });
 	const all = $derived(
 		close

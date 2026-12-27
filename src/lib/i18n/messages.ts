@@ -79,11 +79,35 @@ const en = {
 		sent: 'Thanks! Your message has been sent.',
 		failed: 'Sorry, the message could not be sent. Please try again later.'
 	},
+	backing: {
+		title: 'Backing track',
+		short: 'Backing',
+		settings: 'Backing track settings',
+		close: 'Close backing track',
+		start: 'Start backing track',
+		stop: 'Stop backing track',
+		plan: 'Chords',
+		plans: {
+			vamp: 'Vamp',
+			static: 'One chord',
+			oneFourFive: 'Three chords',
+			twoFiveOne: 'Cadence',
+			pop: 'Four chords',
+			blues: '12-bar blues'
+		} as Record<string, string>,
+		bars: 'Bars of the backing track',
+		instruments: 'Instruments',
+		parts: { guitar: 'Guitar', bass: 'Bass', drums: 'Drums' } as Record<string, string>,
+		volume: 'Backing volume',
+		hint: 'One bar of count-in, in the metronome’s tempo and time signature. A new key or chord comes in on the next bar.',
+		unavailable: 'Some sounds could not be loaded, so parts of the backing may be missing.',
+		openProgression: 'Open in Progressions'
+	},
 	metronome: {
-		start: 'Start metronome (Space)',
-		stop: 'Stop metronome (Space)',
-		startShort: 'Start (Space)',
-		stopShort: 'Stop (Space)',
+		start: 'Start metronome',
+		stop: 'Stop metronome',
+		startShort: 'Start',
+		stopShort: 'Stop',
 		title: 'Metronome',
 		settings: 'Metronome settings',
 		close: 'Close metronome',
@@ -109,6 +133,7 @@ const en = {
 		degree: (n: number) => `degree ${n}`
 	},
 	common: {
+		space: 'Space',
 		previousPosition: 'Previous position',
 		nextPosition: 'Next position',
 		labels: 'Labels',
@@ -617,11 +642,35 @@ const hu: Messages = {
 		sent: 'Köszönöm! Az üzenetedet elküldtük.',
 		failed: 'Az üzenetet nem sikerült elküldeni. Próbáld újra később.'
 	},
+	backing: {
+		title: 'Kísérősáv',
+		short: 'Kíséret',
+		settings: 'Kísérősáv beállításai',
+		close: 'Kísérősáv bezárása',
+		start: 'Kíséret indítása',
+		stop: 'Kíséret megállítása',
+		plan: 'Akkordok',
+		plans: {
+			vamp: 'Vamp',
+			static: 'Egy akkord',
+			oneFourFive: 'Három akkord',
+			twoFiveOne: 'Kadencia',
+			pop: 'Négy akkord',
+			blues: '12 ütemes blues'
+		},
+		bars: 'A kíséret ütemei',
+		instruments: 'Hangszerek',
+		parts: { guitar: 'Gitár', bass: 'Basszus', drums: 'Dob' },
+		volume: 'Kíséret hangereje',
+		hint: 'Egy ütem beszámolás után indul, a metronóm tempójában és ütemmutatójával. Az új hangnem vagy akkord a következő ütemtől szól.',
+		unavailable: 'Néhány hangot nem sikerült betölteni, ezért a kíséret hiányos lehet.',
+		openProgression: 'Megnyitás a Progressziókban'
+	},
 	metronome: {
-		start: 'Metronóm indítása (Szóköz)',
-		stop: 'Metronóm megállítása (Szóköz)',
-		startShort: 'Indítás (Szóköz)',
-		stopShort: 'Megállítás (Szóköz)',
+		start: 'Metronóm indítása',
+		stop: 'Metronóm megállítása',
+		startShort: 'Indítás',
+		stopShort: 'Megállítás',
 		title: 'Metronóm',
 		settings: 'Metronóm beállításai',
 		close: 'Metronóm bezárása',
@@ -646,6 +695,7 @@ const hu: Messages = {
 		degree: (n) => `${n}. fok`
 	},
 	common: {
+		space: 'Szóköz',
 		previousPosition: 'Előző fekvés',
 		nextPosition: 'Következő fekvés',
 		labels: 'Felirat',

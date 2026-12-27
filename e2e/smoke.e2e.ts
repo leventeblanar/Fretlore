@@ -863,3 +863,66 @@ test('the contact form sends feedback', async ({ page }) => {
 	await expect(page.getByRole('status')).toHaveText(/Thanks/);
 	expect(sent).toMatchObject({ email: 'player@example.com', message: 'Great app!' });
 });
+
+test('the backing track follows the scale and keeps playing across pages', async ({ page }) => {
+	await page.goto('/scales?key=A&scale=dorian');
+	const start = page.getByRole('button', { name: /Start backing track/ });
+	const stop = page.getByRole('button', { name: /Stop backing track/ });
+	await page.getByRole('button', { name: /Metronome settings/ }).click();
+	const tempo = page.getByRole('dialog').getByLabel('Tempo (BPM)');
+	await tempo.fill('300');
+	await tempo.press('Enter');
+	await page.keyboard.press('Escape');
+
+	await page.getByRole('button', { name: /Backing track settings: Am7 – D7/ }).click();
+	const panel = page.getByRole('region', { name: 'Backing track' });
+	const bars = panel.getByRole('list', { name: 'Bars of the backing track' });
+	await expect(bars.getByRole('listitem')).toHaveText(['Am7', 'Am7', 'D7', 'D7']);
+
+	await start.click();
+	await expect(bars.locator('[aria-current=step]')).toHaveText('D7');
+	// Another plan comes in while it plays.
+	await panel.getByLabel('Chords').selectOption('static');
+	await expect(bars.locator('[aria-current=step]')).toHaveText('Am7');
+
+	await page.getByRole('link', { name: 'Arpeggios' }).click();
+	await expect(page).toHaveURL(/\/arpeggios$/);
+	await expect(stop).toBeVisible();
+	await expect(bars.locator('[aria-current=step]')).not.toHaveText('Am7');
+
+	// Space belongs to whichever was used last; the settings are remembered.
+	await page.locator('body').press(' ');
+	await expect(start).toBeVisible();
+	await expect(page.getByRole('button', { name: /Start metronome/ })).toBeVisible();
+	await panel.getByLabel('Drums').uncheck();
+	await page.reload();
+	await page.getByRole('button', { name: /Backing track settings/ }).click();
+	await expect(panel.getByLabel('Drums')).not.toBeChecked();
+});
+
+test('the backing chords open as a progression, and the header fits a phone', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.goto('/scales?key=A&scale=dorian');
+	await page.getByRole('button', { name: /Backing track settings/ }).click();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+	await page.getByRole('link', { name: 'Open in Progressions' }).click();
+	await expect(page).toHaveURL(/\/progressions\?key=A&scale=dorian&prog=/);
+	await expect(
+		page.getByRole('list', { name: 'Chords of the progression' }).locator('[data-lane-item]')
+	).toHaveCount(4);
+});
+
+test('the arpeggio route steps in time with the backing track', async ({ page }) => {
+	await page.goto('/arpeggios?q=m7');
+	await page.getByRole('button', { name: /Start backing track/ }).click();
+	await expect(page.getByRole('button', { name: /Stop backing track/ })).toBeVisible();
+	const play = page.getByRole('button', { name: 'Play', exact: true });
+	if (!(await play.isVisible())) await page.getByRole('button', { name: /^Position 1/ }).click();
+	const current = page.locator('button[aria-current="step"]');
+	const first = await current.getAttribute('aria-label');
+	await play.click();
+	await expect(current).not.toHaveAttribute('aria-label', first!, { timeout: 8_000 });
+	await page.getByRole('button', { name: 'Pause', exact: true }).click();
+	// Stopping the arpeggio leaves the band playing.
+	await expect(page.getByRole('button', { name: /Stop backing track/ })).toBeVisible();
+});

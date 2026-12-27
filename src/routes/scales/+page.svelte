@@ -28,6 +28,7 @@
 	} from '#lib/theory/positions.ts';
 	import { scaleDegrees, scaleOnBoard, scaleSymmetry, tonicName } from '#lib/theory/scales.ts';
 	import { restoreTuning, tuning, withTuning } from '#lib/state/tuning.svelte.ts';
+	import { backing } from '#lib/state/backing.svelte.ts';
 	import ScalePractice from '#lib/ui/ScalePractice.svelte';
 	import {
 		EXERCISES,
@@ -90,6 +91,11 @@
 	const base = $derived(positions.find((p) => p.id === sel.position) ?? null);
 	const upper = $derived(base && base.maxFret + 12 <= sel.frets ? shiftPosition(base, 12) : null);
 	const active = $derived(inWindow ? windowPosition : sel.octave && upper ? upper : base);
+
+	// The backing track in the header plays under this scale.
+	$effect(() => {
+		backing.source = { kind: 'scale', tonic, scale: sel.scale };
+	});
 
 	let step = $state(0);
 	let sound = $state(true);

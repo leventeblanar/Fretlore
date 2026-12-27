@@ -167,26 +167,29 @@
 		const ctx = audioContext();
 		// Start from the beginning of the chord in focus.
 		let tick = timeline.starts[sel.step] ?? 0;
-		unsubscribe = clock.follow((time, seconds) => {
-			const from = tick;
-			tick += TICKS_PER_BEAT;
-			for (const e of eventsBetween(timeline, from, tick)) {
-				const at = time + ((e.at - from) / TICKS_PER_BEAT) * seconds;
-				const length = (e.length / TICKS_PER_BEAT) * seconds;
-				if (sound)
-					void play(midiAt(tuning.current, e.note), { at, length: Math.max(0.5, length * 2) });
-				const id = setTimeout(
-					() => {
-						timers.delete(id);
-						if (token !== run) return;
-						sel.step = e.chord;
-						sounding = e.note;
-					},
-					Math.max(0, (at - ctx.currentTime) * 1000)
-				);
-				timers.add(id);
-			}
-		});
+		unsubscribe = clock.follow(
+			(time, seconds) => {
+				const from = tick;
+				tick += TICKS_PER_BEAT;
+				for (const e of eventsBetween(timeline, from, tick)) {
+					const at = time + ((e.at - from) / TICKS_PER_BEAT) * seconds;
+					const length = (e.length / TICKS_PER_BEAT) * seconds;
+					if (sound)
+						void play(midiAt(tuning.current, e.note), { at, length: Math.max(0.5, length * 2) });
+					const id = setTimeout(
+						() => {
+							timers.delete(id);
+							if (token !== run) return;
+							sel.step = e.chord;
+							sounding = e.note;
+						},
+						Math.max(0, (at - ctx.currentTime) * 1000)
+					);
+					timers.add(id);
+				}
+			},
+			{ onBar: true }
+		);
 	}
 
 	// Nothing left to play: stop.

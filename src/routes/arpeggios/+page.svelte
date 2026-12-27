@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -36,6 +36,9 @@
 	import { midiAt } from '#lib/theory/notes.ts';
 	import { stringNames } from '#lib/i18n/strings.ts';
 	import { restoreTuning, tuning, withTuning } from '#lib/state/tuning.svelte.ts';
+	import { backing } from '#lib/state/backing.svelte.ts';
+	import { tempo as beat } from '#lib/state/tempo.svelte.ts';
+	import { audioContext } from '#lib/audio/context.ts';
 	import Card from '#lib/ui/Card.svelte';
 	import QualityFinder from '#lib/ui/QualityFinder.svelte';
 	import PositionPicker from '#lib/ui/PositionPicker.svelte';
@@ -49,6 +52,10 @@
 
 	const root = $derived(rootName(sel.rootPc, sel.quality));
 	const chord = $derived(buildChord(root, sel.quality));
+	// The backing track in the header plays this chord.
+	$effect(() => {
+		backing.source = { kind: 'chord', root, quality: sel.quality, added: [] };
+	});
 	const notes = $derived(chordOnBoard(chord, tuning.current, sel.frets));
 	// Every pattern of every family for this chord (src/lib/theory/arpeggio).
 	const instrument = $derived({ ...GUITAR, frets: sel.frets, tuning: tuning.current });
@@ -74,6 +81,8 @@
 	let playing = $state(false);
 	let tempo = $state<'slow' | 'medium' | 'fast'>('medium');
 	const MS = { slow: 900, medium: 600, fast: 350 } as const;
+	/** With the backing track the speed is in notes per beat: quarters, eighths, sixteenths. */
+	const PER_BEAT = { slow: 1, medium: 2, fast: 4 } as const;
 
 	let sound = $state(true);
 
@@ -95,6 +104,7 @@
 	$effect(() => {
 		if (!playing || walk.length < 2) return;
 		const length = walk.length;
+		if (backing.playing && beat.clock) return follow(beat.clock, length, PER_BEAT[tempo]);
 		const timer = setInterval(() => {
 			step = (step + 1) % length;
 			sing(step);
@@ -102,10 +112,46 @@
 		return () => clearInterval(timer);
 	});
 
+	/** Play the route in time with the backing track, from the next bar on. */
+	function follow(clock: NonNullable<typeof beat.clock>, length: number, perBeat: number) {
+		const ctx = audioContext();
+		const midis = walk.map((n) => midiAt(tuning.current, n));
+		let next = untrack(() => step);
+		// Booked updates of the shown note, cleared on stop: not state.
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
+		const timers = new Set<ReturnType<typeof setTimeout>>();
+		const unfollow = clock.follow(
+			(time, seconds) => {
+				for (let k = 0; k < perBeat; k++) {
+					const i = next;
+					next = (next + 1) % length;
+					const at = time + (k / perBeat) * seconds;
+					const midi = midis[i];
+					if (sound && midi !== undefined)
+						void play(midi, { at, length: Math.max(0.5, (seconds / perBeat) * 2) });
+					const id = setTimeout(
+						() => {
+							timers.delete(id);
+							step = i;
+						},
+						Math.max(0, (at - ctx.currentTime) * 1000)
+					);
+					timers.add(id);
+				}
+			},
+			{ onBar: true }
+		);
+		return () => {
+			unfollow();
+			for (const id of timers) clearTimeout(id);
+			stopAll();
+		};
+	}
+
 	const toggle = () => {
 		playing = !playing;
-		if (playing) sing(step);
-		else stopAll();
+		if (!playing) stopAll();
+		else if (!backing.playing) sing(step);
 	};
 
 	onDestroy(stopAll);

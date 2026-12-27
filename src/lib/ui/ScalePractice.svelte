@@ -94,31 +94,34 @@
 			if (token !== run) return;
 			unavailable = !ready;
 		}
-		unsubscribe = clock.follow((time, seconds) => {
-			if (next === steps.length) {
-				if (!repeat) {
-					pending = setTimeout(
-						() => {
-							finished = true;
-							pause();
-						},
-						Math.max(0, (time - ctx.currentTime) * 1000)
-					);
-					return;
+		unsubscribe = clock.follow(
+			(time, seconds) => {
+				if (next === steps.length) {
+					if (!repeat) {
+						pending = setTimeout(
+							() => {
+								finished = true;
+								pause();
+							},
+							Math.max(0, (time - ctx.currentTime) * 1000)
+						);
+						return;
+					}
+					next = steps[0]?.midi === steps.at(-1)?.midi ? 1 : 0;
 				}
-				next = steps[0]?.midi === steps.at(-1)?.midi ? 1 : 0;
-			}
-			const at = next++;
-			const note = steps[at];
-			if (!note) return;
-			if (sound && !silent) void play(note.midi, { at: time, length: seconds * note.beats });
-			pending = setTimeout(
-				() => {
-					if (token === run) index = at;
-				},
-				Math.max(0, (time - ctx.currentTime) * 1000)
-			);
-		});
+				const at = next++;
+				const note = steps[at];
+				if (!note) return;
+				if (sound && !silent) void play(note.midi, { at: time, length: seconds * note.beats });
+				pending = setTimeout(
+					() => {
+						if (token === run) index = at;
+					},
+					Math.max(0, (time - ctx.currentTime) * 1000)
+				);
+			},
+			{ onBar: true }
+		);
 	}
 </script>
 

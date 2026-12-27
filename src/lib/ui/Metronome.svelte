@@ -73,8 +73,12 @@
 		metronome?.setVolume(settings.volume);
 	});
 
+	/** Shown on the buttons while space would press them. */
+	const key = $derived(tempo.space === 'metronome' ? ` (${t().common.space})` : '');
+
 	function toggle() {
 		if (!metronome) return;
+		tempo.space = 'metronome';
 		if (metronome.running) metronome.stop();
 		else metronome.start();
 		running = metronome.running;
@@ -178,7 +182,10 @@
 		}
 	}
 
-	/** Space starts and stops the metronome, unless the focus is in a field that types or opens. */
+	/**
+	 * Space starts and stops the metronome or the backing track, whichever was used last, unless
+	 * the focus is in a field that types or opens.
+	 */
 	function onkeydown(event: KeyboardEvent) {
 		if (event.key !== ' ' || event.repeat || event.defaultPrevented) return;
 		if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -192,7 +199,8 @@
 		}
 		event.preventDefault();
 		spaceHandled = true;
-		toggle();
+		if (tempo.space === 'backing' && tempo.toggleBacking) tempo.toggleBacking();
+		else toggle();
 	}
 
 	// Some browsers click a focused button on the space keyup: swallow that too.
@@ -222,8 +230,8 @@
 		class="play"
 		class:running
 		onclick={toggle}
-		aria-label={running ? t().metronome.stop : t().metronome.start}
-		title={running ? t().metronome.stopShort : t().metronome.startShort}
+		aria-label={(running ? t().metronome.stop : t().metronome.start) + key}
+		title={(running ? t().metronome.stopShort : t().metronome.startShort) + key}
 	>
 		{#if running}
 			<Pause size={18} strokeWidth={1.75} aria-hidden="true" />
@@ -319,10 +327,10 @@
 		<button class="start" class:running onclick={toggle}>
 			{#if running}
 				<Pause size={18} strokeWidth={1.75} aria-hidden="true" />
-				{t().metronome.stopShort}
+				{t().metronome.stopShort}{key}
 			{:else}
 				<Play size={18} strokeWidth={1.75} aria-hidden="true" />
-				{t().metronome.startShort}
+				{t().metronome.startShort}{key}
 			{/if}
 		</button>
 	</div>
@@ -555,9 +563,19 @@
 		font-weight: 600;
 	}
 
-	/* Narrow screens: icon and tempo only in the header */
+	/* Narrow screens: icon and tempo only in the header, then the tempo alone */
 	@media (max-width: 767px) {
 		.open .name {
+			display: none;
+		}
+	}
+
+	@media (max-width: 480px) {
+		.open {
+			padding: 0 var(--space-2);
+		}
+
+		.open > :global(svg) {
 			display: none;
 		}
 	}
