@@ -56,6 +56,19 @@ export interface BoardNote extends BoardPos {
 	degree: number;
 }
 
+/** Every position on the board that holds one of the tones; of two tones on one pitch the first wins. */
+export function tonesOnBoard(
+	tones: readonly ScaleDegree[],
+	tuning: Tuning,
+	maxFret: number
+): BoardNote[] {
+	const byPc = new Map([...tones].reverse().map((d) => [pitchClass(d.note), d]));
+	return boardPositions(tuning, maxFret).flatMap((pos) => {
+		const d = byPc.get(pos.pc);
+		return d ? [{ ...pos, name: d.note, interval: d.interval, degree: d.degree }] : [];
+	});
+}
+
 /** Every position on the board that belongs to the scale, with its name, interval and degree. */
 export function scaleOnBoard(
 	tonic: string,
@@ -63,11 +76,7 @@ export function scaleOnBoard(
 	tuning: Tuning,
 	maxFret: number
 ): BoardNote[] {
-	const byPc = new Map(scaleDegrees(tonic, scale).map((d) => [pitchClass(d.note), d]));
-	return boardPositions(tuning, maxFret).flatMap((pos) => {
-		const d = byPc.get(pos.pc);
-		return d ? [{ ...pos, name: d.note, interval: d.interval, degree: d.degree }] : [];
-	});
+	return tonesOnBoard(scaleDegrees(tonic, scale), tuning, maxFret);
 }
 
 /** Which color family an interval belongs to; the same on every page. */
