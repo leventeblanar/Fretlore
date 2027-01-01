@@ -9,12 +9,11 @@
 		explain: string;
 		/** Is what the learner built right? */
 		check: () => boolean;
-		onright: () => void;
 		/** What to build it with, unless that is the experiment itself. */
 		children?: Snippet;
 	}
 
-	let { prompt, hint, explain, check, onright, children }: Props = $props();
+	let { prompt, hint, explain, check, children }: Props = $props();
 
 	const text = $derived(t().theory.shell);
 	let result = $state<'right' | 'wrong' | null>(null);
@@ -22,7 +21,6 @@
 
 	function submit() {
 		result = check() ? 'right' : 'wrong';
-		if (result === 'right') onright();
 	}
 </script>
 

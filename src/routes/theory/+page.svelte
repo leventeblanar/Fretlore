@@ -4,11 +4,19 @@
 	import Check from '@lucide/svelte/icons/check';
 	import { t } from '#lib/i18n/locale.svelte.ts';
 	import { COMING_LESSONS, LESSONS } from '#lib/lessons.ts';
-	import { progress, restoreProgress } from '#lib/state/theory-progress.svelte.ts';
+	import { progress, resetProgress, restoreProgress } from '#lib/state/theory-progress.svelte.ts';
 
 	onMount(restoreProgress);
 
 	const text = $derived(t().theory);
+	const started = $derived(Object.keys(progress.current).length > 0);
+	let asking = $state(false);
+
+	function reset() {
+		resetProgress();
+		asking = false;
+	}
+
 	const number = (n: number) => String(n).padStart(2, '0');
 </script>
 
@@ -46,6 +54,22 @@
 			</li>
 		{/each}
 	</ol>
+
+	{#if started}
+		<div class="reset">
+			{#if asking}
+				<p role="alert">{text.reset.ask}</p>
+				<button type="button" class="button" onclick={reset}>{text.reset.confirm}</button>
+				<button type="button" class="button" onclick={() => (asking = false)}>
+					{text.reset.cancel}
+				</button>
+			{:else}
+				<button type="button" class="button" onclick={() => (asking = true)}>
+					{text.reset.start}
+				</button>
+			{/if}
+		</div>
+	{/if}
 </div>
 
 <style>
@@ -124,6 +148,14 @@
 		font-size: 12px;
 		font-weight: 500;
 		color: var(--color-text-muted);
+	}
+
+	.reset {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-3);
+		margin-top: var(--space-6);
 	}
 
 	.completed {

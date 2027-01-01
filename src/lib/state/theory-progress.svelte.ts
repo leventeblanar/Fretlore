@@ -28,6 +28,16 @@ export function restoreProgress(): void {
 	}
 }
 
+/** Forgets every lesson, as if the course had never been opened. */
+export function resetProgress(): void {
+	current = {};
+	try {
+		localStorage.removeItem(PROGRESS_STORAGE_KEY);
+	} catch {
+		// Storage blocked.
+	}
+}
+
 export function reach(id: LessonId, status: LessonStatus): void {
 	restoreProgress();
 	current = advance(current, id, status);

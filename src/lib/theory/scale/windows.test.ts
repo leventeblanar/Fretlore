@@ -27,10 +27,12 @@ it('keeps the eight source formulas in all keys', () => {
 	}
 });
 
-it('covers every board point including open strings and the final fret', () => {
-	for (const scale of SCALES)
-		for (let pc = 0; pc < 12; pc++)
-			for (const tuning of TUNING_PRESETS)
+// One case per tuning: the same coverage without one test running for ten seconds.
+it.each(TUNING_PRESETS)(
+	'covers every board point including open strings and the final fret: $name',
+	(tuning) => {
+		for (const scale of SCALES)
+			for (let pc = 0; pc < 12; pc++)
 				for (const frets of [22, 24]) {
 					const board = scaleOnBoard(tonicName(pc, scale), scale, tuning, frets);
 					const covered = new Set();
@@ -43,7 +45,9 @@ it('covers every board point including open strings and the final fret', () => {
 					}
 					expect(covered.size).toBe(board.length);
 				}
-}, 15000);
+	},
+	15000
+);
 
 it('refilters A blues at each start and assigns fingers to physical positions', () => {
 	const board = scaleOnBoard('A', 'minor blues', STANDARD, 24);

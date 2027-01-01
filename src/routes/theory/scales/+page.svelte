@@ -6,7 +6,6 @@
 	import { t } from '#lib/i18n/locale.svelte.ts';
 	import { createPlayer, playNote, startLesson } from '#lib/state/lesson.svelte.ts';
 	import { DEFAULT_SELECTION, serializeSelection } from '#lib/state/selection.ts';
-	import { reach } from '#lib/state/theory-progress.svelte.ts';
 	import {
 		defaultSteps,
 		parseSteps,
@@ -23,7 +22,7 @@
 		pathOnNeck,
 		scaleSteps
 	} from '#lib/theory/scale/steps.ts';
-	import { tonesOnBoard, tonicName, type BoardNote } from '#lib/theory/scales.ts';
+	import { scaleDegrees, tonesOnBoard, tonicName, type BoardNote } from '#lib/theory/scales.ts';
 	import Challenge from '#lib/ui/lesson/Challenge.svelte';
 	import LessonShell from '#lib/ui/lesson/LessonShell.svelte';
 	import NotePicker from '#lib/ui/lesson/NotePicker.svelte';
@@ -115,6 +114,13 @@
 		built.tones.find((tone) => pitchClass(tone.note) === midi % 12)?.note ??
 		chromaticName(midi, 'sharp');
 
+	/** The major scales around the circle of fifths, with their relative minors. */
+	const rows = Array.from({ length: 12 }, (_, i) => {
+		const tonic = tonicName(i * 7, 'major');
+		const notes = scaleDegrees(tonic, 'major').map((d) => d.note);
+		return { tonic, notes, minor: notes[5] };
+	});
+
 	let attempt = $state([2, 2, 2, 2, 2, 2, 2]);
 </script>
 
@@ -187,13 +193,30 @@
 	{/snippet}
 
 	{#snippet challenge()}
-		<Challenge
-			{...text.challenge}
-			check={() => findScaleBySteps(attempt, ['major']) !== null}
-			onright={() => reach('scales', 'completed')}
-		>
+		<Challenge {...text.challenge} check={() => findScaleBySteps(attempt, ['major']) !== null}>
 			<StepBuilder bind:steps={attempt} />
 		</Challenge>
+	{/snippet}
+
+	{#snippet reference()}
+		<table>
+			<thead>
+				<tr>
+					<th scope="col">{t().theory.table.major}</th>
+					<th scope="col">{text.labels.name}</th>
+					<th scope="col">{t().theory.table.minor}</th>
+				</tr>
+			</thead>
+			<tbody>
+				{#each rows as row (row.tonic)}
+					<tr>
+						<td>{row.tonic}</td>
+						<td>{row.notes.join(' ')}</td>
+						<td>{row.minor}</td>
+					</tr>
+				{/each}
+			</tbody>
+		</table>
 	{/snippet}
 </LessonShell>
 

@@ -4,7 +4,6 @@
 	import { t } from '#lib/i18n/locale.svelte.ts';
 	import { createPlayer, playNote, startLesson } from '#lib/state/lesson.svelte.ts';
 	import { DEFAULT_SELECTION, serializeSelection } from '#lib/state/selection.ts';
-	import { reach } from '#lib/state/theory-progress.svelte.ts';
 	import { DEFAULT_NOTES, parseNotes, serializeNotes } from '#lib/state/theory-selection.ts';
 	import { tuning } from '#lib/state/tuning.svelte.ts';
 	import {
@@ -93,12 +92,6 @@
 	const nameOptions = $derived(
 		(['sharp', 'flat', 'none'] as const).map((value) => ({ value, label: text.names[value] }))
 	);
-
-	let solved = $state([false, false]);
-	function solve(i: number) {
-		solved[i] = true;
-		if (solved.every(Boolean)) reach('notes', 'completed');
-	}
 </script>
 
 <LessonShell
@@ -172,14 +165,12 @@
 				options={['D#', 'F', 'F#']}
 				answer={1}
 				explain={text.challenge.firstWhy}
-				onright={() => solve(0)}
 			/>
 			<Question
 				prompt={text.challenge.second}
 				options={['C', 'A#', 'C#']}
 				answer={0}
 				explain={text.challenge.secondWhy}
-				onright={() => solve(1)}
 			/>
 		</div>
 	{/snippet}

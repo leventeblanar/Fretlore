@@ -3,7 +3,6 @@
 	import { t } from '#lib/i18n/locale.svelte.ts';
 	import { stringNames } from '#lib/i18n/strings.ts';
 	import { createPlayer, playNote, startLesson } from '#lib/state/lesson.svelte.ts';
-	import { reach } from '#lib/state/theory-progress.svelte.ts';
 	import {
 		DEFAULT_INTERVAL,
 		parseInterval,
@@ -17,7 +16,8 @@
 		intervalBetween,
 		intervalName,
 		intervalShapes,
-		noteAway
+		noteAway,
+		parseIntervalName
 	} from '#lib/theory/intervals.ts';
 	import { fretRange, type Position } from '#lib/theory/positions.ts';
 	import { tonesOnBoard, tonicName, type BoardNote } from '#lib/theory/scales.ts';
@@ -104,6 +104,16 @@
 		if (next && sel.semitones <= 12) sel.semitones = Math.min(24, sel.semitones + 12);
 		if (!next && sel.semitones > 12) sel.semitones -= 12;
 	}
+
+	/** Every interval within an octave, the tritone under both its names. */
+	const rows = Array.from({ length: 13 }, (_, semitones) => semitones)
+		.flatMap((semitones) =>
+			(semitones === 6 ? [false, true] : [false]).map((other) => ({
+				semitones,
+				name: intervalName(semitones, other)
+			}))
+		)
+		.map((row) => ({ ...row, note: noteAway('C4', row.name, 'up').replace(/\d+$/, '') }));
 
 	const isFifth = () =>
 		sel.fromPc === 0 && sel.direction === 'up' && info.number === 5 && info.quality === 'P';
@@ -212,11 +222,28 @@
 	{/snippet}
 
 	{#snippet challenge()}
-		<Challenge
-			{...text.challenge}
-			check={isFifth}
-			onright={() => reach('intervals', 'completed')}
-		/>
+		<Challenge {...text.challenge} check={isFifth} />
+	{/snippet}
+
+	{#snippet reference()}
+		<table>
+			<thead>
+				<tr>
+					<th scope="col">{t().theory.table.semitones}</th>
+					<th scope="col">{t().theory.table.interval}</th>
+					<th scope="col">{t().theory.table.fromC}</th>
+				</tr>
+			</thead>
+			<tbody>
+				{#each rows as row (row.name)}
+					<tr>
+						<td>{row.semitones}</td>
+						<td>{t().theory.interval(parseIntervalName(row.name))}</td>
+						<td>{row.note}</td>
+					</tr>
+				{/each}
+			</tbody>
+		</table>
 	{/snippet}
 </LessonShell>
 

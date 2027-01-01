@@ -71,6 +71,13 @@ export function intervalBetween(a: string, b: string): IntervalInfo {
 	};
 }
 
+/** '5P' → a fifth, perfect. */
+export function parseIntervalName(name: string): Pick<IntervalInfo, 'number' | 'quality'> {
+	const { num, q, empty } = Interval.get(name);
+	if (empty) throw new Error(`unknown interval: ${name}`);
+	return { number: Math.abs(num), quality: q };
+}
+
 export interface IntervalShape {
 	from: BoardPos;
 	to: BoardPos;

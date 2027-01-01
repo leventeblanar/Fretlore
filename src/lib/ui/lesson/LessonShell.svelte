@@ -10,6 +10,7 @@
 	import { progress, reach } from '#lib/state/theory-progress.svelte.ts';
 	import { withTuning } from '#lib/state/tuning.svelte.ts';
 	import Card from '../Card.svelte';
+	import Quiz from './Quiz.svelte';
 	import Question from './Question.svelte';
 	import SoundControl from './SoundControl.svelte';
 
@@ -23,9 +24,19 @@
 		noExplorer?: string;
 		experiment: Snippet;
 		challenge: Snippet;
+		/** A table to look things up in, under the longer explanations. */
+		reference?: Snippet;
 	}
 
-	let { id, prediction, explorer = null, noExplorer, experiment, challenge }: Props = $props();
+	let {
+		id,
+		prediction,
+		explorer = null,
+		noExplorer,
+		experiment,
+		challenge,
+		reference
+	}: Props = $props();
 
 	const shell = $derived(t().theory.shell);
 	const lesson = $derived(t().theory.lessons[id]);
@@ -43,10 +54,6 @@
 		<p class="number">{t().theory.lesson(index + 1)} · {lesson.title}</p>
 		<h1>{lesson.question}</h1>
 		<p class="text">{lesson.explanation}</p>
-		<details>
-			<summary>{shell.why}</summary>
-			<p class="text">{lesson.why}</p>
-		</details>
 	</header>
 
 	<Card variant="panel" title={shell.experiment}>
@@ -61,6 +68,23 @@
 				</a>
 			{:else if noExplorer}
 				<p>{noExplorer}</p>
+			{/if}
+		</div>
+	</Card>
+
+	<Card title={shell.deeper}>
+		<div class="deeper">
+			{#each lesson.deeper as topic (topic.title)}
+				<details>
+					<summary>{topic.title}</summary>
+					<p class="text">{topic.text}</p>
+				</details>
+			{/each}
+			{#if reference}
+				<details>
+					<summary>{shell.reference}</summary>
+					<div class="table">{@render reference()}</div>
+				</details>
 			{/if}
 		</div>
 	</Card>
@@ -81,6 +105,10 @@
 	</div>
 
 	<Card title={shell.challenge}>{@render challenge()}</Card>
+
+	<Card variant="panel" title={t().theory.quiz.title}>
+		<Quiz topic={id} onpass={() => reach(id, 'completed')} />
+	</Card>
 
 	<footer>
 		{#if done}
@@ -130,13 +158,47 @@
 		color: var(--color-text-secondary);
 	}
 
+	.deeper {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+	}
+
 	details {
-		margin-top: var(--space-3);
+		border-top: 1px solid var(--color-border);
+	}
+
+	details:first-child {
+		border-top: 0;
+	}
+
+	details .text {
+		margin: 0 0 var(--space-4);
+	}
+
+	.table {
+		overflow-x: auto;
+		padding-bottom: var(--space-3);
+	}
+
+	.table :global(table) {
+		border-collapse: collapse;
+		font-size: 14px;
+	}
+
+	.table :global(:is(th, td)) {
+		padding: var(--space-2) var(--space-5) var(--space-2) 0;
+		border-bottom: 1px solid var(--color-border);
+		text-align: left;
+		white-space: nowrap;
+	}
+
+	.table :global(th) {
+		color: var(--color-text-muted);
+		font-weight: 500;
 	}
 
 	summary {
-		width: fit-content;
-		padding: var(--space-2) 0;
+		padding: var(--space-3) 0;
 		font-weight: 600;
 		cursor: pointer;
 	}

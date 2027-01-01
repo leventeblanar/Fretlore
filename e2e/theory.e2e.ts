@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { makeQuiz } from '../src/lib/theory/quiz.ts';
+import { STANDARD } from '../src/lib/theory/tuning.ts';
 
 test.beforeEach(async ({ page }) => {
 	await page.addInitScript(() => sessionStorage.setItem('fretnoesis-intro', 'seen'));
@@ -51,7 +53,7 @@ test('notes: the arrow keys walk along the piano', async ({ page }) => {
 	await expect(page.getByText('F + 3 semitones = G#')).toBeVisible();
 });
 
-test('intervals: dragging a marker and building the fifth completes the lesson', async ({
+test('intervals: dragging a marker and building the fifth solves the exercise', async ({
 	page
 }) => {
 	await page.goto('/theory/intervals');
@@ -68,10 +70,7 @@ test('intervals: dragging a marker and building the fifth completes the lesson',
 	await expect(page).toHaveURL(/up=7/);
 
 	await page.getByRole('button', { name: 'Check' }).click();
-	await expect(page.getByText('Lesson completed', { exact: true })).toBeVisible();
-	await page.goto('/');
-	await expect(page.getByRole('link', { name: /1 of 3 lessons completed/ })).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Continue: Notes & Semitones' })).toBeVisible();
+	await expect(page.getByText('That’s it!')).toBeVisible();
 });
 
 test('intervals: six semitones have two names', async ({ page }) => {
@@ -122,5 +121,48 @@ test('scales: steps that miss the octave are an experiment', async ({ page }) =>
 			.getByRole('button', { name: new RegExp(`^Step ${n}:`) })
 			.click();
 	await page.getByRole('button', { name: 'Check' }).click();
+	await expect(page.getByText('That’s it!')).toBeVisible();
+});
+
+/** A repeatable Math.random, here and in the page (which gets it as source). */
+function seeded(seed: number) {
+	return () => {
+		seed = (seed * 16807) % 2147483647;
+		return seed / 2147483647;
+	};
+}
+
+test('the test completes the lesson, and the progress can be reset', async ({ page }) => {
+	await page.goto('/theory/scales?key=G');
+	await expect(page.getByText('This is G major.')).toBeVisible();
+	await page.evaluate(`Math.random = (${seeded.toString()})(42)`);
+	const questions = makeQuiz('scales', STANDARD, seeded(42));
+	await page.getByRole('button', { name: 'Start the test' }).click();
+
+	for (const [i, q] of questions.entries()) {
+		await expect(page.getByText(`Question ${i + 1} of 8`)).toBeVisible();
+		const options = page.locator('.quiz .options button');
+		// One mistake still passes.
+		await options.nth(i === 0 ? (q.answer + 1) % q.options.length : q.answer).click();
+		await expect(page.getByText(i === 0 ? /^Not quite/ : 'Right!')).toBeVisible();
+		await page.getByRole('button', { name: /^(Next question|See the result)$/ }).click();
+	}
+	await expect(page.getByText('7 of 8 right')).toBeVisible();
 	await expect(page.getByText('Lesson completed', { exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'Practise the missed ones' }).click();
+	await expect(page.getByText('Question 1 of 1')).toBeVisible();
+
+	await page.goto('/');
+	await expect(page.getByRole('link', { name: 'Continue: Notes & Semitones' })).toBeVisible();
+	const course = page.getByRole('link', { name: /1 of 3 lessons completed/ });
+	await course.click();
+	await page.getByRole('button', { name: 'Reset progress' }).click();
+	await page.getByRole('button', { name: 'Cancel' }).click();
+	await expect(course).toBeVisible();
+	await page.getByRole('button', { name: 'Reset progress' }).click();
+	await page.getByRole('button', { name: 'Yes, reset' }).click();
+	await expect(page.getByRole('link', { name: /0 of 3 lessons completed/ })).toBeVisible();
+	await page.reload();
+	await expect(page.getByRole('link', { name: /0 of 3 lessons completed/ })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Reset progress' })).toHaveCount(0);
 });

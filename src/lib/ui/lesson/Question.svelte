@@ -8,17 +8,11 @@
 		answer: number;
 		/** Shown once it is answered right. */
 		explain: string;
-		onright?: () => void;
 	}
 
-	let { prompt, options, answer, explain, onright }: Props = $props();
+	let { prompt, options, answer, explain }: Props = $props();
 
 	let picked = $state<number | null>(null);
-
-	function pick(i: number) {
-		picked = i;
-		if (i === answer) onright?.();
-	}
 </script>
 
 <div class="question" role="group" aria-label={prompt}>
@@ -30,7 +24,7 @@
 				class:right={picked === i && i === answer}
 				class:wrong={picked === i && i !== answer}
 				aria-pressed={picked === i}
-				onclick={() => pick(i)}
+				onclick={() => (picked = i)}
 			>
 				{option}
 			</button>
