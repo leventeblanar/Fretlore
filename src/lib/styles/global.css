@@ -79,3 +79,36 @@ button {
 	white-space: nowrap;
 	border: 0;
 }
+
+/* Buttons and button-like links of the theory lessons and the home page. */
+.button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-2);
+	min-height: 44px;
+	padding: var(--space-2) var(--space-4);
+	border: 1px solid var(--color-border-strong);
+	border-radius: var(--radius-md);
+	background: var(--color-surface-raised);
+	color: var(--color-text);
+	font-size: 14px;
+	font-weight: 600;
+	text-decoration: none;
+	cursor: pointer;
+	transition: background-color var(--duration);
+}
+
+.button:hover {
+	background: var(--color-surface-hover);
+}
+
+.button.primary {
+	border-color: var(--color-primary);
+	background: var(--color-primary);
+	color: var(--color-on-primary);
+}
+
+.button.primary:hover {
+	background: var(--color-primary-hover);
+}

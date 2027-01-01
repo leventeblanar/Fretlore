@@ -31,8 +31,16 @@ Akkordból indulva megmutatja, milyen skála és arpeggio szól fölötte, és m
 - [ ] Balkezes mód.
 - [ ] Függőleges fogólap mobilon.
 
+## 4. Zeneelméleti alapok
+
+Az 1–3. lecke kész, a leírás: [FRETNOESIS_MUSIC_THEORY_BASICS.md](FRETNOESIS_MUSIC_THEORY_BASICS.md).
+
+- [ ] 4–7. lecke: skálafokok, hármashangzatok, szeptimakkordok, arpeggiók. Közös akkordépítő és akkordhang-jelölés.
+- [ ] 8–9. lecke: hangnemek és diatonikus akkordok, akkordmenet-építő, közös játszótér.
+
 ## Kézi próbák
 
+- [ ] Telefonon: a hangközök jelölőinek húzása a körben, és a lépésépítő oldalra görgetése.
 - [ ] Gitárral: kényelmes-e, amit a csillag ajánl a `/scales?sys=window&start=8&label=finger` nézetben?
 - [ ] Telefonon: hosszú skálanevek és keresés a képernyő-billentyűzet mellett a skálaválasztóban.
 - [ ] Telefonon: `/arpeggios?q=7%235sus4`, a kijelölt szeptimakkord alcsoportja és a hosszú nevek.

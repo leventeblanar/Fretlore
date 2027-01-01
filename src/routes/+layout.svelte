@@ -13,6 +13,7 @@
 	import { afterNavigate } from '$app/navigation';
 	import AudioLines from '@lucide/svelte/icons/audio-lines';
 	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
+	import GraduationCap from '@lucide/svelte/icons/graduation-cap';
 	import House from '@lucide/svelte/icons/house';
 	import ListOrdered from '@lucide/svelte/icons/list-ordered';
 	import MessageSquare from '@lucide/svelte/icons/message-square';
@@ -26,6 +27,8 @@
 	import Intro from '#lib/intro/Intro.svelte';
 	import LanguageSwitch from '#lib/ui/LanguageSwitch.svelte';
 	import { restoreLocale, t } from '#lib/i18n/locale.svelte.ts';
+	import { LESSONS } from '#lib/lessons.ts';
+	import { progress, restoreProgress } from '#lib/state/theory-progress.svelte.ts';
 	import { SITE_URL } from '#lib/site.ts';
 	import type { LayoutProps } from './$types';
 
@@ -40,14 +43,32 @@
 		{ href: '/contact', label: t().nav.contact, icon: MessageSquare, soon: false }
 	] as const);
 
-	onMount(restoreLocale);
+	onMount(() => {
+		restoreLocale();
+		restoreProgress();
+	});
 
-	const current = $derived(nav.find((item) => page.url.pathname === item.href));
+	const path = $derived(page.url.pathname.replace(/(.)\/$/, '$1'));
+	const completed = $derived(LESSONS.filter((l) => progress.current[l.id] === 'completed').length);
+
+	/** The page's name and link preview: a menu item, the theory course or one of its lessons. */
+	const current = $derived.by(() => {
+		if (path === '/theory')
+			return { href: path, label: t().theory.nav, description: t().theory.lead };
+		const lesson = LESSONS.find((l) => l.href === path);
+		if (lesson) {
+			const { title, description } = t().theory.lessons[lesson.id];
+			return { href: path, label: title, description };
+		}
+		const item = nav.find((i) => i.href === path);
+		if (!item) return undefined;
+		const key = item.href === '/' ? 'home' : item.href.slice(1);
+		return { ...item, description: t().meta[key as keyof ReturnType<typeof t>['meta']] };
+	});
 
 	/** Link preview (Open Graph) tags; pages are prerendered in English, so previews are English. */
 	const preview = $derived.by(() => {
-		const key = current ? (current.href === '/' ? 'home' : current.href.slice(1)) : 'home';
-		const description = t().meta[key as keyof ReturnType<typeof t>['meta']];
+		const description = current?.description ?? t().meta.home;
 		const title = current && current.href !== '/' ? `${current.label} · FretNoesis` : 'FretNoesis';
 		return { title, description, url: `${SITE_URL}${current?.href ?? '/'}` };
 	});
@@ -101,7 +122,25 @@
 			</button>
 		</div>
 
-		<nav>
+		<nav aria-label={t().nav.label}>
+			<a
+				class="course"
+				href={resolve('/theory')}
+				aria-current={path === '/theory'
+					? 'page'
+					: path.startsWith('/theory/')
+						? 'true'
+						: undefined}
+			>
+				<GraduationCap size={22} strokeWidth={1.75} aria-hidden="true" />
+				<span class="course-text">
+					<strong>{t().theory.nav}</strong>
+					<small>{t().theory.progress(completed, LESSONS.length)}</small>
+				</span>
+				<span class="course-bar" aria-hidden="true">
+					<span style="width: {(completed / LESSONS.length) * 100}%"></span>
+				</span>
+			</a>
 			<p class="group-label">{t().nav.group}</p>
 			<ul>
 				{#each nav as item (item.href)}
@@ -272,6 +311,57 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+
+	/* The theory course stands above the practice pages, on a surface of its own. */
+	nav a.course {
+		flex-wrap: wrap;
+		margin-bottom: var(--space-5);
+		padding: var(--space-3);
+		border: 1px solid var(--color-border-strong);
+		background: var(--gradient-panel);
+		background-color: var(--color-surface-raised);
+		color: var(--color-text);
+	}
+
+	nav a.course:hover {
+		border-color: var(--color-text-muted);
+	}
+
+	nav a.course[aria-current] {
+		border-color: var(--color-primary);
+		color: var(--color-primary);
+	}
+
+	nav a.course::before {
+		content: none;
+	}
+
+	nav a .course-text {
+		display: grid;
+		flex: 1;
+		min-width: 0;
+		line-height: 1.35;
+		white-space: normal;
+	}
+
+	.course-text small {
+		font-size: 12px;
+		color: var(--color-text-muted);
+	}
+
+	.course-bar {
+		width: 100%;
+		height: 4px;
+		border-radius: var(--radius-pill);
+		background: var(--color-border);
+	}
+
+	.course-bar span {
+		display: block;
+		height: 100%;
+		border-radius: inherit;
+		background: var(--color-success);
 	}
 
 	.soon {

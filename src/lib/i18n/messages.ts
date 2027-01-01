@@ -1,4 +1,5 @@
 import { scaleNames } from './scale-names.ts';
+import { theoryEn, theoryHu } from './theory.ts';
 import type { PositionName } from '../theory/positions.ts';
 import type { StringName } from './strings.ts';
 
@@ -32,6 +33,7 @@ const EN_TUNINGS: Record<string, string> = {
 };
 
 const en = {
+	theory: theoryEn,
 	/** Link preview (Open Graph) descriptions, one per page. */
 	meta: {
 		home: 'Scales, chords, arpeggios and chord progressions on a true-to-scale guitar fretboard, for 6, 7 and 8-string guitars in any tuning.',
@@ -616,6 +618,7 @@ const HU_FROM: Readonly<Record<number, string>> = {
 };
 
 const hu: Messages = {
+	theory: theoryHu,
 	meta: {
 		home: 'Skálák, akkordok, arpeggiók és akkordmenetek valódi arányú gitárfogólapon, 6, 7 és 8 húros gitárra, bármilyen hangolásban.',
 		scales:

@@ -69,6 +69,12 @@
 	--iv-teal: #83c8ba;
 	--iv-lavender: #c9a7ea;
 
+	/* Piano keys in the theory lessons */
+	--piano-white: #d9d5ce;
+	--piano-white-label: #2a2a2c;
+	--piano-black: #1b1b1d;
+	--piano-black-label: var(--color-text);
+
 	/* Flags on the language switch (their official colors) */
 	--flag-white: #ffffff;
 	--flag-uk-blue: #012169;

@@ -1,0 +1,205 @@
+<script lang="ts">
+	/** The frame of every theory lesson: question, explanation, experiment, prediction, exercise, takeaway. */
+	import type { Snippet } from 'svelte';
+	import { resolve } from '$app/paths';
+	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import ArrowRight from '@lucide/svelte/icons/arrow-right';
+	import Check from '@lucide/svelte/icons/check';
+	import { t } from '#lib/i18n/locale.svelte.ts';
+	import { LESSONS, type LessonId } from '#lib/lessons.ts';
+	import { progress, reach } from '#lib/state/theory-progress.svelte.ts';
+	import { withTuning } from '#lib/state/tuning.svelte.ts';
+	import Card from '../Card.svelte';
+	import Question from './Question.svelte';
+	import SoundControl from './SoundControl.svelte';
+
+	interface Props {
+		id: LessonId;
+		/** Index of the right answer to the prediction. */
+		prediction: number;
+		/** The Scales page with what the experiment shows; null = it cannot show it. */
+		explorer?: URLSearchParams | null;
+		/** Said instead of the link when there is none. */
+		noExplorer?: string;
+		experiment: Snippet;
+		challenge: Snippet;
+	}
+
+	let { id, prediction, explorer = null, noExplorer, experiment, challenge }: Props = $props();
+
+	const shell = $derived(t().theory.shell);
+	const lesson = $derived(t().theory.lessons[id]);
+	const index = $derived(LESSONS.findIndex((l) => l.id === id));
+	const previous = $derived(LESSONS[index - 1]);
+	const next = $derived(LESSONS[index + 1]);
+	const done = $derived(progress.current[id] === 'completed');
+	const explorerQuery = $derived(explorer ? withTuning(explorer).toString() : '');
+</script>
+
+<svelte:head><title>{lesson.title} · FretNoesis</title></svelte:head>
+
+<article>
+	<header>
+		<p class="number">{t().theory.lesson(index + 1)} · {lesson.title}</p>
+		<h1>{lesson.question}</h1>
+		<p class="text">{lesson.explanation}</p>
+		<details>
+			<summary>{shell.why}</summary>
+			<p class="text">{lesson.why}</p>
+		</details>
+	</header>
+
+	<Card variant="panel" title={shell.experiment}>
+		{#snippet actions()}<SoundControl />{/snippet}
+		<div class="experiment">
+			<p>{lesson.use}</p>
+			{@render experiment()}
+			{#if explorer}
+				<a class="button" href="{resolve('/scales')}{explorerQuery ? `?${explorerQuery}` : ''}">
+					{shell.open}
+					<ArrowRight size={16} aria-hidden="true" />
+				</a>
+			{:else if noExplorer}
+				<p>{noExplorer}</p>
+			{/if}
+		</div>
+	</Card>
+
+	<div class="pair">
+		<Card title={shell.predict}>
+			<Question {...lesson.predict} answer={prediction} />
+		</Card>
+		<Card title={shell.takeaway}>
+			<p class="sentence">{lesson.takeaway}</p>
+			<dl>
+				<dt>{shell.formula}</dt>
+				<dd>{lesson.formula}</dd>
+				<dt>{shell.guitar}</dt>
+				<dd>{lesson.guitar}</dd>
+			</dl>
+		</Card>
+	</div>
+
+	<Card title={shell.challenge}>{@render challenge()}</Card>
+
+	<footer>
+		{#if done}
+			<p class="done" role="status"><Check size={18} aria-hidden="true" /> {shell.finished}</p>
+		{:else}
+			<button type="button" class="button" onclick={() => reach(id, 'completed')}>
+				{shell.finish}
+			</button>
+		{/if}
+		<nav aria-label={t().theory.path}>
+			{#if previous}
+				<a class="button" href={resolve(previous.href)}>
+					<ArrowLeft size={16} aria-hidden="true" />
+					{shell.previous}
+				</a>
+			{/if}
+			<a class="button" href={resolve('/theory')}>{shell.all}</a>
+			{#if next}
+				<a class="button primary" href={resolve(next.href)}>
+					{shell.next}
+					<ArrowRight size={16} aria-hidden="true" />
+				</a>
+			{/if}
+		</nav>
+	</footer>
+</article>
+
+<style>
+	article {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-5);
+		max-width: 1280px;
+	}
+
+	.number {
+		margin-bottom: var(--space-1);
+		font-size: 13px;
+		font-weight: 500;
+		color: var(--color-text-muted);
+	}
+
+	.text {
+		max-width: 76ch;
+		margin-top: var(--space-3);
+		line-height: 1.65;
+		color: var(--color-text-secondary);
+	}
+
+	details {
+		margin-top: var(--space-3);
+	}
+
+	summary {
+		width: fit-content;
+		padding: var(--space-2) 0;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.experiment {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-5);
+		justify-items: start;
+	}
+
+	.experiment > :global(*) {
+		max-width: 100%;
+	}
+
+	.experiment > p {
+		color: var(--color-text-secondary);
+	}
+
+	.pair {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+		gap: var(--space-5);
+	}
+
+	.sentence {
+		font-size: 16px;
+		font-weight: 600;
+	}
+
+	dl {
+		margin: var(--space-4) 0 0;
+	}
+
+	dt {
+		font-size: 13px;
+		font-weight: 500;
+		color: var(--color-text-muted);
+	}
+
+	dd {
+		margin: 0 0 var(--space-3);
+		line-height: 1.6;
+		color: var(--color-text-secondary);
+	}
+
+	footer,
+	nav {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-3);
+	}
+
+	footer {
+		justify-content: space-between;
+	}
+
+	.done {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		font-weight: 600;
+		color: var(--color-success);
+	}
+</style>
