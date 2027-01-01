@@ -16,6 +16,7 @@
 		parseBackingSettings
 	} from '#lib/state/backing.ts';
 	import {
+		DEFAULT_PROGRESSION_SELECTION,
 		PROGRESSION_SCALES,
 		newItem,
 		serializeProgressionSelection
@@ -58,11 +59,10 @@
 		);
 		if (!items.length) return '';
 		return serializeProgressionSelection({
+			...DEFAULT_PROGRESSION_SELECTION,
 			tonicPc: pitchClass(source.tonic),
 			scale: source.scale,
-			items,
-			step: 0,
-			label: 'interval'
+			items
 		}).toString();
 	});
 

@@ -43,9 +43,15 @@ export async function play(midi: number, { delay = 0, length = 1.6, volume = 0.9
 	source.onended = () => playing.delete(source);
 }
 
-/** Strum notes low to high, `spread` seconds apart. */
-export function strum(midis: readonly number[], spread = 0.035): void {
-	midis.forEach((m, i) => void play(m, { delay: i * spread, length: 2.4, volume: 0.75 }));
+/** Strum notes low to high, `spread` seconds apart: now, or at `at` on the audio clock. */
+export function strum(
+	midis: readonly number[],
+	{ spread = 0.035, at = NaN, length = 2.4 } = {}
+): void {
+	midis.forEach((m, i) => {
+		const delay = i * spread;
+		void play(m, { delay, at: at + delay, length, volume: 0.75 });
+	});
 }
 
 /** Silence everything that is still ringing. */

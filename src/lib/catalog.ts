@@ -74,3 +74,11 @@ export function arpeggioQualityOptions(m: Messages): Groups {
 		}
 	];
 }
+
+/** Progressions offered on the Progressions page, as scale degrees: they work in every scale. */
+export const COMMON_PROGRESSIONS: readonly { degrees: readonly number[]; seventh: boolean }[] = [
+	{ degrees: [2, 5, 1], seventh: true },
+	{ degrees: [1, 6, 2, 5], seventh: true },
+	{ degrees: [1, 4, 5], seventh: false },
+	{ degrees: [1, 5, 6, 4], seventh: false }
+];

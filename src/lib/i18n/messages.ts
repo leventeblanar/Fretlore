@@ -41,7 +41,7 @@ const en = {
 		arpeggios:
 			'Arpeggio patterns for every three- and four-note chord: positions, CAGED, two-string and tapping runs, with fingerings.',
 		progressions:
-			'Build a chord progression from the diatonic chords of a key and hear it played as arpeggios with the metronome.',
+			'Build a chord progression from the diatonic chords of a key and practise it with the metronome, as arpeggios or as chords in every position of the neck.',
 		contact: 'Send feedback, bug reports or ideas about FretNoesis.'
 	},
 	nav: {
@@ -496,6 +496,17 @@ const en = {
 	progressions: {
 		title: 'Progressions',
 		chooseChord: 'Chord to move on the neck',
+		mode: 'Practise as',
+		modes: { arpeggios: 'Arpeggios', chords: 'Chords' },
+		common: 'Common progressions',
+		useCommon: (numerals: string) => `${numerals}: replace the progression`,
+		rounds: {
+			chooseChord: 'Chords in this position',
+			position: (n: number, count: number) => `Position ${n} / ${count}`,
+			hint: 'One bar per chord. Every repeat moves to the next position up the neck, then starts again from the lowest. The chords stay close to each other, in whichever inversion is at hand.',
+			tight:
+				'On three strings a seventh chord cannot have all its notes: the root or the fifth is left out.'
+		},
 		previousChord: 'Previous chord',
 		nextChord: 'Next chord',
 		lane: 'Progression',
@@ -613,7 +624,7 @@ const hu: Messages = {
 		arpeggios:
 			'Arpeggiominták minden három- és négyhangú akkordhoz: pozíciók, CAGED, két húron és tappinggel, ujjrenddel.',
 		progressions:
-			'Rakj össze akkordmenetet egy hangnem diatonikus akkordjaiból, és hallgasd meg arpeggióként, metronómmal.',
+			'Rakj össze akkordmenetet egy hangnem diatonikus akkordjaiból, és gyakorold metronómmal, arpeggióként vagy akkordfogásokkal a nyak minden fekvésében.',
 		contact: 'Küldj visszajelzést, hibajelentést vagy ötletet a FretNoesisről.'
 	},
 	nav: {
@@ -1058,6 +1069,17 @@ const hu: Messages = {
 	progressions: {
 		title: 'Progressziók',
 		chooseChord: 'A fogólapon mozgatott akkord',
+		mode: 'Gyakorlás',
+		modes: { arpeggios: 'Arpeggiók', chords: 'Akkordok' },
+		common: 'Gyakori menetek',
+		useCommon: (numerals) => `${numerals}: a progresszió lecserélése`,
+		rounds: {
+			chooseChord: 'Akkordok ebben a fekvésben',
+			position: (n, count) => `${n}. fekvés / ${count}`,
+			hint: 'Akkordonként egy ütem. Minden ismétlés a következő fekvésben szól a nyakon fölfelé, a végén a legalsótól kezdi újra. Az akkordok egymáshoz közel maradnak, abban a fordításban, amelyik épp kézre esik.',
+			tight:
+				'Három húron nem fér el a szeptimakkord minden hangja: az alaphang vagy a kvint kimarad.'
+		},
 		previousChord: 'Előző akkord',
 		nextChord: 'Következő akkord',
 		lane: 'Progresszió',

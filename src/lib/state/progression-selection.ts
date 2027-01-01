@@ -7,7 +7,9 @@
  *   s<high><low>     strings, 1 = the highest: s13 = the three thinnest strings
  *   p<fret>          the arpeggio position starting nearest this fret
  *   d<u|d>           run up or down only (the default goes up and back down)
- * Defaults (C major, an empty progression) are left out.
+ * With mode=chords the progression is held down as chords instead: round=<n> is the place on
+ * the neck (1 = at the nut) and strings=<high><low> the strings the chords stay on.
+ * Defaults (C major, an empty progression, arpeggios) are left out.
  */
 import type { LabelMode } from '../fretboard/types.ts';
 import { pitchClass } from '../theory/notes.ts';
@@ -79,20 +81,34 @@ const VALUE_CODE: Record<NoteValue, string> = {
 	sixteenthTriplet: 'st'
 };
 
+/** Practise the progression as arpeggio runs, or as chords to hold down. */
+export type ProgressionMode = 'arpeggios' | 'chords';
+
+/** Fewest strings a chord is played on. */
+const MIN_CHORD_STRINGS = 3;
+
 export interface ProgressionSelection {
+	mode: ProgressionMode;
 	tonicPc: number;
 	scale: string;
 	items: ProgressionItem[];
 	/** Index of the chord in focus within the progression. */
 	step: number;
+	/** Chords mode: index of the round, from the nut up. */
+	round: number;
+	/** Chords mode: strings the chords stay on; null = any. */
+	chordStrings: StringRange | null;
 	label: Extract<LabelMode, 'name' | 'interval'>;
 }
 
 export const DEFAULT_PROGRESSION_SELECTION: Readonly<ProgressionSelection> = {
+	mode: 'arpeggios',
 	tonicPc: 0,
 	scale: 'major',
 	items: [],
 	step: 0,
+	round: 0,
+	chordStrings: null,
 	label: 'interval'
 };
 
@@ -169,6 +185,16 @@ export function parseProgressionSelection(
 	const step = Number(params.get('step'));
 	if (Number.isInteger(step) && step >= 1 && step <= sel.items.length) sel.step = step - 1;
 
+	if (params.get('mode') === 'chords') {
+		sel.mode = 'chords';
+		const round = Number(params.get('round'));
+		if (Number.isInteger(round) && round >= 1) sel.round = round - 1;
+		const strings = params.get('strings')?.match(/^([1-8])([1-8])$/);
+		const high = Number(strings?.[1]);
+		const low = Number(strings?.[2]);
+		if (low - high + 1 >= MIN_CHORD_STRINGS) sel.chordStrings = { high, low };
+	}
+
 	if (params.get('label') === 'name') sel.label = 'name';
 	return sel;
 }
@@ -182,6 +208,13 @@ export function serializeProgressionSelection(sel: ProgressionSelection): URLSea
 	if (sel.scale !== d.scale) params.set('scale', sel.scale.replace(/ /g, '-'));
 	if (sel.items.length) params.set('prog', encodeItems(sel.items));
 	if (sel.step > 0 && sel.step < sel.items.length) params.set('step', String(sel.step + 1));
+	if (sel.mode === 'chords') {
+		params.set('mode', sel.mode);
+		if (sel.round > 0 && sel.items.length) params.set('round', String(sel.round + 1));
+		if (sel.chordStrings) {
+			params.set('strings', `${sel.chordStrings.high}${sel.chordStrings.low}`);
+		}
+	}
 	if (sel.label !== d.label) params.set('label', sel.label);
 	return params;
 }

@@ -1,5 +1,6 @@
 import { Note } from 'tonal';
 import type { Chord, ChordTone } from './chords.ts';
+import { inStringRange, type StringRange } from './progressions.ts';
 import type { Tuning } from './tuning.ts';
 
 export interface Voicing {
@@ -29,6 +30,8 @@ export interface VoicingOptions {
 	limit?: number;
 	/** Fix the bass: this string plays this fret, every lower string is muted. */
 	bass?: { string: number; fret: number };
+	/** Play only these strings (1 = highest), mute the rest; null or left out = any string. */
+	strings?: StringRange | null;
 }
 
 const INVERSION: Readonly<Record<string, 0 | 1 | 2 | 3>> = {
@@ -40,7 +43,7 @@ const INVERSION: Readonly<Record<string, 0 | 1 | 2 | 3>> = {
 
 /** All playable voicings of a chord inside a fret region, best first. */
 export function voicings(chord: Chord, opts: VoicingOptions): Voicing[] {
-	const { tuning, minFret, maxFret, maxSpan = 4, limit = 30, bass } = opts;
+	const { tuning, minFret, maxFret, maxSpan = 4, limit = 30, bass, strings = null } = opts;
 	const opens = tuning.strings.map((s) => {
 		const midi = Note.midi(s);
 		if (midi === null) throw new Error(`unknown open string: ${s}`);
@@ -51,6 +54,7 @@ export function voicings(chord: Chord, opts: VoicingOptions): Voicing[] {
 
 	// Choices per string: muted, open (only in the open region) or a chord tone's fret.
 	const choices = opens.map((open, string) => {
+		if (!inStringRange(string, opens.length, strings)) return [null];
 		if (bass && string < bass.string) return [null];
 		if (bass && string === bass.string) {
 			return toneByPc.has((open + bass.fret) % 12) ? [bass.fret] : [];

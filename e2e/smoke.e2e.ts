@@ -480,6 +480,51 @@ test('a random progression fills bars of the metronome meter and can be undone',
 	await expect(items.first().locator('.block-numeral')).toHaveText('vi');
 });
 
+test('a progression is practised as chords, one position further up on every repeat', async ({
+	page
+}) => {
+	await page.goto('/progressions');
+	await page.getByRole('button', { name: /^ii7 – V7 – Imaj7/ }).click();
+	await page
+		.getByRole('group', { name: 'Practise as' })
+		.getByText('Chords', { exact: true })
+		.click();
+	await expect(page).toHaveURL(/prog=2\.7-5\.7-1\.7&mode=chords$/);
+
+	// The whole round is shown at once, as diagrams.
+	const chords = page.getByRole('list', { name: 'Chords in this position' }).getByRole('button');
+	await expect(chords.locator('svg')).toHaveCount(3);
+	await expect(chords.locator('small')).toHaveText(['x-x-0-2-1-1', '3-2-0-0-0-1', 'x-3-2-0-0-0']);
+	const now = page.locator('.pager-now');
+	await expect(now).toContainText(/Position 1 \/ \d/);
+
+	// The arrows go round the positions, both ways.
+	await page.getByRole('button', { name: 'Next position' }).click();
+	await expect(now).toContainText('Position 2 /');
+	await expect(page).toHaveURL(/round=2/);
+	await page.getByRole('button', { name: 'Previous position' }).click();
+	await page.getByRole('button', { name: 'Previous position' }).click();
+	await expect(now).toContainText(/Position (\d) \/ \1/);
+
+	// The chords can be kept on fewer strings.
+	await page.getByRole('button', { name: 'Top 4' }).click();
+	await expect(page).toHaveURL(/strings=14/);
+	await expect(now).toContainText('Position 1 /');
+	for (const id of await chords.locator('small').allTextContents()) expect(id).toMatch(/^x-x-/);
+
+	// Every repeat plays in the next position.
+	await page.getByLabel('Tempo', { exact: true }).fill('240');
+	await chords.nth(2).click();
+	await page.getByRole('button', { name: 'Play', exact: true }).click();
+	await expect(now).toContainText('Position 2 /', { timeout: 10_000 });
+	await expect(now).toContainText('Position 3 /', { timeout: 10_000 });
+	await page.getByRole('button', { name: 'Pause', exact: true }).click();
+
+	// It comes back from the URL.
+	await page.reload();
+	await expect(now).toContainText('Position 3 /');
+});
+
 test('the metronome starts with space and remembers its settings', async ({ page }) => {
 	await page.goto('/scales');
 	const settings = page.getByRole('button', { name: /Metronome settings/ });

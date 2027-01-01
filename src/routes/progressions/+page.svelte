@@ -12,6 +12,7 @@
 	import X from '@lucide/svelte/icons/x';
 	import { audioContext } from '#lib/audio/context.ts';
 	import { play, prepare, preload, stopAll, strum } from '#lib/audio/guitar.ts';
+	import { COMMON_PROGRESSIONS } from '#lib/catalog.ts';
 	import { t } from '#lib/i18n/locale.svelte.ts';
 	import { stringNames } from '#lib/i18n/strings.ts';
 	import Fretboard from '#lib/fretboard/Fretboard.svelte';
@@ -26,10 +27,16 @@
 		parseProgressionSelection,
 		serializeProgressionSelection,
 		type ProgressionItem,
+		type ProgressionMode,
 		type ProgressionSelection
 	} from '#lib/state/progression-selection.ts';
 	import { arpeggioPositions } from '#lib/theory/arpeggios.ts';
-	import { generateProgression, type GenerateRequest } from '#lib/theory/progression-generator.ts';
+	import { chordRounds } from '#lib/theory/chord-rounds.ts';
+	import {
+		chordBeats,
+		generateProgression,
+		type GenerateRequest
+	} from '#lib/theory/progression-generator.ts';
 	import { chordOnBoard } from '#lib/theory/chords.ts';
 	import { diatonicChords, type DiatonicChord } from '#lib/theory/diatonic.ts';
 	import { midiAt, type FretPos } from '#lib/theory/notes.ts';
@@ -45,16 +52,19 @@
 		runTimeline,
 		type StringRange
 	} from '#lib/theory/progressions.ts';
+	import { voicingRange, voicingTones, type Voicing } from '#lib/theory/voicings.ts';
 	import { scaleDegrees, scaleOnBoard, tonicName } from '#lib/theory/scales.ts';
 	import { MAX_BPM, MIN_BPM } from '#lib/state/metronome.ts';
 	import { tempo } from '#lib/state/tempo.svelte.ts';
 	import { restoreTuning, tuning, withTuning } from '#lib/state/tuning.svelte.ts';
 	import BoardToolbar from '#lib/ui/BoardToolbar.svelte';
 	import Card from '#lib/ui/Card.svelte';
+	import ChordDiagram from '#lib/ui/ChordDiagram.svelte';
 	import PositionPager from '#lib/ui/PositionPager.svelte';
 	import ProgressionGenerator from '#lib/ui/ProgressionGenerator.svelte';
 	import ProgressionItemEditor from '#lib/ui/ProgressionItemEditor.svelte';
 	import ScaleFinder from '#lib/ui/ScaleFinder.svelte';
+	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
 	import StringMover from '#lib/ui/StringMover.svelte';
 	import ToneStrip from '#lib/ui/ToneStrip.svelte';
 
@@ -115,12 +125,56 @@
 			];
 		});
 	});
+	// Strings set on a guitar with more of them are moved onto this one.
+	const chordStrings = $derived.by<StringRange | null>(() => {
+		if (!sel.chordStrings) return null;
+		const over = Math.max(0, sel.chordStrings.low - strings.length);
+		const high = Math.max(1, sel.chordStrings.high - over);
+		return { high, low: sel.chordStrings.low - over };
+	});
 	const current = $derived(lane[sel.step] ?? null);
-	const active = $derived(current?.position ? { ...current.position, notes: current.route } : null);
+
+	// Chords mode: the whole progression held down in one place on the neck, once per round.
+	const chordMode = $derived(sel.mode === 'chords');
+	const rounds = $derived(
+		chordMode
+			? chordRounds(
+					lane.map((c) => c.chord.chord),
+					{ tuning: tuning.current, strings: chordStrings }
+				)
+			: []
+	);
+	const roundIndex = $derived(Math.max(0, Math.min(sel.round, rounds.length - 1)));
+	const round = $derived(rounds[roundIndex] ?? null);
+	const voicing = $derived(round?.voicings[sel.step] ?? null);
+	const voicingNotes = (v: Voicing): FretPos[] =>
+		v.frets.flatMap((fret, string) => (fret === null ? [] : [{ string, fret }]));
+	const voicingMidis = (v: Voicing) => voicingNotes(v).map((n) => midiAt(tuning.current, n));
+	const inversionText = (v: Voicing) =>
+		v.inversion === 0
+			? t().voicings.rootPosition
+			: v.inversion === null
+				? t().voicings.bass(v.bass)
+				: t().voicings.inversion(v.inversion);
+	/** Three strings have no room for a whole seventh chord. */
+	const tight = $derived(
+		chordStrings !== null &&
+			lane.some((c) => c.chord.chord.tones.length > chordStrings.low - chordStrings.high + 1)
+	);
+	const muted = $derived(voicing ? voicing.frets.flatMap((f, s) => (f === null ? [s] : [])) : []);
+
+	const active = $derived.by<Position | null>(() => {
+		if (chordMode) {
+			return voicing && { id: voicing.id, ...voicingRange(voicing), notes: voicingNotes(voicing) };
+		}
+		return current?.position ? { ...current.position, notes: current.route } : null;
+	});
 	// No chord in focus: the whole scale.
 	const notes = $derived(
 		current
-			? chordOnBoard(current.chord.chord, tuning.current, FRETS)
+			? chordOnBoard(current.chord.chord, tuning.current, FRETS).filter(
+					(n) => !(n.fret === 0 && muted.includes(n.string))
+				)
 			: scaleOnBoard(tonic, sel.scale, tuning.current, FRETS)
 	);
 
@@ -131,8 +185,18 @@
 	const timeline = $derived(
 		runTimeline(lane.map((c) => ({ notes: c.run, ticks: NOTE_TICKS[c.item.value] })))
 	);
+	// Chords mode: one strum per chord, each lasting a bar.
+	const strums = $derived(
+		runTimeline(
+			lane.map((_, i) => ({ notes: [i], ticks: chordBeats(tempo.beats) * TICKS_PER_BEAT }))
+		)
+	);
 	const midis = $derived([
-		...new Set(lane.flatMap((c) => c.route.map((n) => midiAt(tuning.current, n))))
+		...new Set(
+			chordMode
+				? rounds.flatMap((r) => r.voicings.flatMap((v) => (v ? voicingMidis(v) : [])))
+				: lane.flatMap((c) => c.route.map((n) => midiAt(tuning.current, n)))
+		)
 	]);
 
 	// Fetch every note of the progression ahead, so playback does not stall at a chord change.
@@ -143,6 +207,36 @@
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	const timers = new Set<ReturnType<typeof setTimeout>>();
 	let run = 0;
+	// The round being booked on the clock, a moment ahead of the one shown.
+	let bookedRound = 0;
+
+	/** Run `update` when the audio clock reaches `at`, unless playback has stopped by then. */
+	function showAt(at: number, token: number, update: () => void) {
+		const id = setTimeout(
+			() => {
+				timers.delete(id);
+				if (token === run) update();
+			},
+			Math.max(0, (at - audioContext().currentTime) * 1000)
+		);
+		timers.add(id);
+	}
+
+	/** Book the chords that start in [from, to) ticks; each repeat is one round further up. */
+	function bookChords(from: number, to: number, time: number, seconds: number, token: number) {
+		for (const e of eventsBetween(strums, from, to)) {
+			if (e.chord === 0 && from > 0) bookedRound = (bookedRound + 1) % Math.max(1, rounds.length);
+			const at = time + ((e.at - from) / TICKS_PER_BEAT) * seconds;
+			const length = (e.length / TICKS_PER_BEAT) * seconds;
+			const shown = bookedRound;
+			const v = rounds[shown]?.voicings[e.chord];
+			if (sound && v) strum(voicingMidis(v), { at, length });
+			showAt(at, token, () => {
+				sel.step = e.chord;
+				sel.round = shown;
+			});
+		}
+	}
 
 	function pause() {
 		run++;
@@ -164,28 +258,26 @@
 			await prepare(midis);
 			if (token !== run) return;
 		}
-		const ctx = audioContext();
 		// Start from the beginning of the chord in focus.
-		let tick = timeline.starts[sel.step] ?? 0;
+		let tick = (chordMode ? strums : timeline).starts[sel.step] ?? 0;
+		bookedRound = roundIndex;
 		unsubscribe = clock.follow(
 			(time, seconds) => {
 				const from = tick;
 				tick += TICKS_PER_BEAT;
+				if (chordMode) {
+					bookChords(from, tick, time, seconds, token);
+					return;
+				}
 				for (const e of eventsBetween(timeline, from, tick)) {
 					const at = time + ((e.at - from) / TICKS_PER_BEAT) * seconds;
 					const length = (e.length / TICKS_PER_BEAT) * seconds;
 					if (sound)
 						void play(midiAt(tuning.current, e.note), { at, length: Math.max(0.5, length * 2) });
-					const id = setTimeout(
-						() => {
-							timers.delete(id);
-							if (token !== run) return;
-							sel.step = e.chord;
-							sounding = e.note;
-						},
-						Math.max(0, (at - ctx.currentTime) * 1000)
-					);
-					timers.add(id);
+					showAt(at, token, () => {
+						sel.step = e.chord;
+						sounding = e.note;
+					});
 				}
 			},
 			{ onBar: true }
@@ -204,7 +296,11 @@
 
 	const strumChord = (i: number) => {
 		const c = lane[i];
-		if (sound && c) strum(c.route.map((n) => midiAt(tuning.current, n)));
+		const v = round?.voicings[i];
+		if (!sound) return;
+		if (chordMode) {
+			if (v) strum(voicingMidis(v));
+		} else if (c) strum(c.route.map((n) => midiAt(tuning.current, n)));
 	};
 
 	/** Focus a chord of the progression and strum it. */
@@ -239,11 +335,40 @@
 	);
 	/** The previous (-1) or next (1) position along the neck, round from the end to the start. */
 	function turn(delta: 1 | -1) {
+		if (chordMode) {
+			if (!rounds.length) return;
+			sel.round = (roundIndex + delta + rounds.length) % rounds.length;
+			bookedRound = sel.round;
+			if (!playing) strumChord(sel.step);
+			return;
+		}
 		const positions = current?.positions ?? [];
 		const n = positions.length;
 		const from = positionIndex < 0 && delta < 0 ? 0 : positionIndex;
 		const next = positions[(from + delta + n) % n];
 		if (next) update({ fret: next.minFret });
+	}
+
+	const modeChoice = {
+		get value() {
+			return sel.mode;
+		},
+		set value(mode: ProgressionMode) {
+			pause();
+			sel.mode = mode;
+		}
+	};
+	const modeOptions = $derived<{ value: ProgressionMode; label: string }[]>([
+		{ value: 'arpeggios', label: t().progressions.modes.arpeggios },
+		{ value: 'chords', label: t().progressions.modes.chords }
+	]);
+
+	/** Chords mode: other strings give other rounds, so start from the nut again. */
+	function setChordStrings(range: StringRange | null) {
+		pause();
+		sel.chordStrings = range;
+		sel.round = 0;
+		strumChord(sel.step);
 	}
 
 	/** Copy the focused chord's length, strings and direction to every chord. */
@@ -266,9 +391,23 @@
 		if (focused) sel.step = sel.items.indexOf(focused);
 	}
 
-	// A random progression replaces the lane; until the lane changes it can be taken back.
+	// A random or common progression replaces the lane; until the lane changes it can be taken back.
 	let undo = $state<{ before: ProgressionItem[]; after: string } | null>(null);
 	const canUndo = $derived(undo !== null && encodeItems(sel.items) === undo.after);
+
+	function replaceItems(items: ProgressionItem[]) {
+		undo = { before: $state.snapshot(sel.items), after: encodeItems(items) };
+		sel.items = items;
+		sel.round = 0;
+		focus(0);
+	}
+
+	const common = $derived(
+		COMMON_PROGRESSIONS.map(({ degrees, seventh }) => ({
+			items: degrees.map((degree) => newItem(degree, seventh)),
+			numerals: degrees.map((degree) => chordOf({ degree, seventh })?.numeral ?? '').join(' – ')
+		}))
+	);
 
 	function generate({ chords, sevenths, variation }: GenerateRequest) {
 		const items: ProgressionItem[] = generateProgression(
@@ -287,9 +426,7 @@
 			},
 			Math.random
 		);
-		undo = { before: $state.snapshot(sel.items), after: encodeItems(items) };
-		sel.items = items;
-		focus(0);
+		replaceItems(items);
 	}
 
 	function undoGenerate() {
@@ -304,6 +441,7 @@
 		pause();
 		sel.items = [];
 		sel.step = 0;
+		sel.round = 0;
 	}
 
 	// Drag and drop: blocks from the palette are copied into the lane, lane items are moved.
@@ -446,19 +584,42 @@
 			/>
 		</div>
 
+		<div class="mode">
+			<span aria-hidden="true">{t().progressions.mode}</span>
+			<SegmentedControl
+				label={t().progressions.mode}
+				options={modeOptions}
+				bind:value={modeChoice.value}
+			/>
+		</div>
+
 		{#if lane.length}
-			<ol class="chords" aria-label={t().progressions.chooseChord}>
+			<ol
+				class="chords"
+				aria-label={chordMode ? t().progressions.rounds.chooseChord : t().progressions.chooseChord}
+			>
 				{#each lane as { chord: c, position }, i (i)}
 					<li>
 						<button
 							type="button"
 							class="chord"
+							class:held={chordMode}
 							aria-current={i === sel.step ? 'step' : undefined}
 							onclick={() => focus(i)}
 						>
 							<strong>{c.numeral}</strong>
 							<span>{c.chord.symbol}</span>
-							{#if position}<small>{position.minFret}–{position.maxFret}</small>{/if}
+							{#if chordMode}
+								{@const v = round?.voicings[i]}
+								{#if v}
+									<ChordDiagram
+										frets={v.frets}
+										roles={voicingTones(c.chord, v, tuning.current).map((x) => x?.role ?? null)}
+										barre={v.barre}
+									/>
+									<small>{v.id}</small>
+								{/if}
+							{:else if position}<small>{position.minFret}–{position.maxFret}</small>{/if}
 						</button>
 					</li>
 				{/each}
@@ -480,15 +641,16 @@
 			<h1 class="visually-hidden">{tonic} {scaleTitle}</h1>
 		{/if}
 
-		<PositionPager count={current?.positions.length ?? 0} {turn}>
+		<PositionPager count={chordMode ? rounds.length : (current?.positions.length ?? 0)} {turn}>
 			{#snippet controls()}
 				<StringMover
-					range={current?.item.strings ?? null}
+					range={chordMode ? chordStrings : (current?.item.strings ?? null)}
 					stringCount={strings.length}
 					disabled={!current}
-					onchange={(range: StringRange | null) => update({ strings: range })}
+					onchange={(range: StringRange | null) =>
+						chordMode ? setChordStrings(range) : update({ strings: range })}
 				/>
-				{#if current}
+				{#if current && !chordMode}
 					<ProgressionItemEditor
 						title={t().progressions.run.title(
 							sel.step + 1,
@@ -502,7 +664,14 @@
 					/>
 				{/if}
 			{/snippet}
-			{#if current?.position}
+			{#if chordMode && round}
+				<strong>{t().progressions.rounds.position(roundIndex + 1, rounds.length)}</strong>
+				<span>
+					{t().common.frets(round.minFret, round.maxFret)}{voicing
+						? ` · ${current?.chord.chord.symbol}: ${inversionText(voicing)}`
+						: ''}
+				</span>
+			{:else if !chordMode && current?.position}
 				{@const { name, minFret, maxFret } = current.position}
 				<strong>{name ? t().positions.name(name) : t().common.frets(minFret, maxFret)}</strong>
 				<span>
@@ -524,8 +693,10 @@
 			{notes}
 			label={sel.label}
 			{active}
-			route={current?.route ?? []}
-			step={current ? sounding : null}
+			{muted}
+			outText={chordMode ? t().chords.notInVoicing : undefined}
+			route={chordMode ? [] : (current?.route ?? [])}
+			step={current && !chordMode ? sounding : null}
 			describeAs={current ? 'chord' : 'scale'}
 			name={current
 				? t().arpeggios.boardName(current.chord.chord.symbol, null)
@@ -536,7 +707,12 @@
 			{#each legend as item (item.family)}
 				<li><span class="swatch {item.family}" aria-hidden="true"></span>{item.text}</li>
 			{/each}
-			{#if current}
+			{#if current && chordMode}
+				<li>
+					<span class="swatch out" aria-hidden="true"></span>{t().chords.notInVoicingLegend}
+				</li>
+				<li><span aria-hidden="true">×</span>{t().chords.mutedString}</li>
+			{:else if current}
 				<li><span class="swatch out" aria-hidden="true"></span>{t().common.outside}</li>
 				<li><span class="line" aria-hidden="true"></span>{t().common.route}</li>
 				<li><span class="ring" aria-hidden="true"></span>{t().common.sounding}</li>
@@ -596,6 +772,12 @@
 				/>
 			</label>
 			<p class="hint transport-hint">{t().progressions.tempoHint}</p>
+			{#if chordMode}
+				<p class="hint transport-hint">
+					{t().progressions.rounds.hint}
+					{#if tight}{t().progressions.rounds.tight}{/if}
+				</p>
+			{/if}
 		</div>
 		<section class="lane-section" aria-labelledby="lane-title">
 			<div class="lane-head">
@@ -607,7 +789,21 @@
 					</button>
 				{/if}
 			</div>
+			<div class="common" role="group" aria-label={t().progressions.common}>
+				<span aria-hidden="true">{t().progressions.common}</span>
+				{#each common as { items, numerals } (numerals)}
+					<button
+						type="button"
+						class="secondary"
+						aria-label={t().progressions.useCommon(numerals)}
+						onclick={() => replaceItems(items)}
+					>
+						{numerals}
+					</button>
+				{/each}
+			</div>
 			<ProgressionGenerator
+				arpeggios={!chordMode}
 				beats={tempo.beats}
 				{canUndo}
 				ongenerate={generate}
@@ -646,7 +842,11 @@
 						>
 							{@render block(c)}
 							<span class="block-run">
-								{runSummary(item)}{position ? ` · ${position.minFret}–${position.maxFret}` : ''}
+								{#if chordMode}
+									{round?.voicings[i]?.id ?? ''}
+								{:else}
+									{runSummary(item)}{position ? ` · ${position.minFret}–${position.maxFret}` : ''}
+								{/if}
 							</span>
 						</button>
 						<button
@@ -710,6 +910,21 @@
 		margin-bottom: var(--space-4);
 	}
 
+	.mode,
+	.common {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2) var(--space-3);
+		font-size: 13px;
+		font-weight: 500;
+		color: var(--color-text-muted);
+	}
+
+	.mode {
+		margin-bottom: var(--space-4);
+	}
+
 	/* The chords of the progression above the neck: pick one, then move it with the pager. */
 	.chords {
 		display: flex;
@@ -734,6 +949,13 @@
 		font-size: 14px;
 		cursor: pointer;
 		transition: background-color var(--duration);
+	}
+
+	/* Chords mode: the chord diagram under the name. */
+	.chord.held {
+		display: grid;
+		justify-items: center;
+		gap: var(--space-1);
 	}
 
 	.chord:hover {

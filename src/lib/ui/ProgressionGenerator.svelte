@@ -17,11 +17,13 @@
 		beats: number;
 		/** The last generated progression is still unchanged and can be taken back. */
 		canUndo: boolean;
+		/** Offer the arpeggio variation; chords to hold down have none. */
+		arpeggios: boolean;
 		ongenerate: (request: GenerateRequest) => void;
 		onundo: () => void;
 	}
 
-	let { beats, canUndo, ongenerate, onundo }: Props = $props();
+	let { beats, canUndo, arpeggios, ongenerate, onundo }: Props = $props();
 	const id = $props.id();
 
 	let chords = $state(4);
@@ -77,10 +79,12 @@
 			<span class="label" aria-hidden="true">{m.sevenths}</span>
 			<SegmentedControl label={m.sevenths} options={seventhOptions} bind:value={sevenths} />
 		</div>
-		<div class="field">
-			<span class="label" aria-hidden="true">{m.variation}</span>
-			<SegmentedControl label={m.variation} options={variationOptions} bind:value={variation} />
-		</div>
+		{#if arpeggios}
+			<div class="field">
+				<span class="label" aria-hidden="true">{m.variation}</span>
+				<SegmentedControl label={m.variation} options={variationOptions} bind:value={variation} />
+			</div>
+		{/if}
 	</div>
 	<div class="actions">
 		<button

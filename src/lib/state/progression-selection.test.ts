@@ -44,6 +44,16 @@ describe('progression selection in the URL', () => {
 		expect(serializeProgressionSelection(sel).toString()).toBe(query);
 	});
 
+	it('keeps the round and the strings of the chords mode', () => {
+		const query = 'prog=2.7-5.7-1.7&mode=chords&round=3&strings=14';
+		const sel = parse(query);
+		expect(sel).toMatchObject({ mode: 'chords', round: 2, chordStrings: { high: 1, low: 4 } });
+		expect(serializeProgressionSelection(sel).toString()).toBe(query);
+		// Fewer than three strings hold no chord; without the mode the rest means nothing.
+		expect(parse('mode=chords&round=0&strings=12')).toMatchObject({ round: 0, chordStrings: null });
+		expect(parse('round=3&strings=14')).toEqual(DEFAULT_PROGRESSION_SELECTION);
+	});
+
 	it('skips bad items, and falls back to the defaults on nonsense', () => {
 		expect(decodeItems('1-8-4.5-x-5.7')).toEqual([newItem(1, false), newItem(5, true)]);
 		// A bad part drops the token; out-of-range counts and string ranges fall back to the default.
