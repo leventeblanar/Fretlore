@@ -31,6 +31,8 @@
 		label?: LabelMode;
 		/** Highlighted position: its notes stay in color, the rest turns grey. */
 		active?: Position | null;
+		/** Frame the frets of `active`; false when its notes are all over the neck. */
+		band?: boolean;
 		/** Strings marked as not played (×), for chord voicings. */
 		muted?: readonly number[];
 		/** Read out for notes outside `active` (default: 'outside the position'). */
@@ -57,6 +59,7 @@
 		notes = [],
 		label = 'interval',
 		active = null,
+		band = true,
 		muted = [],
 		outText,
 		describeAs = 'scale',
@@ -79,7 +82,7 @@
 	// On narrow screens the board scrolls: bring the active position into view.
 	let scroller = $state<HTMLDivElement>();
 	$effect(() => {
-		if (!scroller || !active || scroller.scrollWidth <= scroller.clientWidth) return;
+		if (!scroller || !active || !band || scroller.scrollWidth <= scroller.clientWidth) return;
 		const scale = scroller.scrollWidth / g.width;
 		const left = active.minFret === 0 ? 0 : (g.fretX[active.minFret - 1] ?? 0);
 		const right = g.fretX[active.maxFret] ?? g.width;
@@ -102,7 +105,7 @@
 		<Inlays {g} />
 		<Frets {g} />
 		<Nut {g} />
-		<PositionBand {g} position={active} />
+		<PositionBand {g} position={band ? active : null} />
 		<Strings {g} />
 		<FretNumbers {g} />
 		<Mutes {g} strings={muted} />

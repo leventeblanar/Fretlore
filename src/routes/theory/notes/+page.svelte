@@ -97,12 +97,15 @@
 <LessonShell
 	id="notes"
 	prediction={0}
-	explorer={serializeSelection({
-		...DEFAULT_SELECTION,
-		tonicPc: sel.startPc,
-		scale: 'chromatic',
-		label: 'name'
-	})}
+	explorer={{
+		page: 'scales',
+		params: serializeSelection({
+			...DEFAULT_SELECTION,
+			tonicPc: sel.startPc,
+			scale: 'chromatic',
+			label: 'name'
+		})
+	}}
 >
 	{#snippet experiment()}
 		<div class="row">

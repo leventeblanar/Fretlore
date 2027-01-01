@@ -2,6 +2,10 @@
  * The theory lessons' tests: questions made by rule, so every run is different. A question is
  * data (the UI words it per language); `options` are note names, numbers or interval names.
  */
+import { Note } from 'tonal';
+import { buildChord, type Chord } from './chords.ts';
+import { diatonicChords } from './diatonic.ts';
+import { stackOffsets } from './harmony.ts';
 import {
 	chromaticName,
 	intervalBetween,
@@ -14,7 +18,10 @@ import { scaleSteps } from './scale/steps.ts';
 import { scaleDegrees, tonicName } from './scales.ts';
 import { openMidi, type Tuning } from './tuning.ts';
 
-export type QuizTopic = 'notes' | 'intervals' | 'scales';
+type Lesson =
+	'notes' | 'intervals' | 'scales' | 'degrees' | 'triads' | 'sevenths' | 'arpeggios' | 'keys';
+/** A lesson, or the last one, which asks about all of them. */
+export type QuizTopic = Lesson | 'playground';
 export type QuizScale = 'major' | 'aeolian';
 
 type Asked =
@@ -33,14 +40,52 @@ type Asked =
 	| { kind: 'step'; scale: QuizScale; step: number; steps: number[] }
 	| { kind: 'spelling'; tonic: string; scale: QuizScale; degree: number; notes: string[] }
 	| { kind: 'outsider'; tonic: string; scale: QuizScale; notes: string[] }
-	| { kind: 'relative'; tonic: string; notes: string[] };
+	| { kind: 'relative'; tonic: string; notes: string[] }
+	| { kind: 'degreeOf'; tonic: string; scale: QuizScale; note: string; notes: string[] }
+	/** Options are DEGREE_NAMES. */
+	| { kind: 'degreeName'; scale: QuizScale; degree: number }
+	| { kind: 'tonicOf'; note: string; degree: number; notes: string[] }
+	| { kind: 'distance'; scale: QuizScale; degree: number; steps: number[] }
+	/** `symbol` is the chord's: 'Cm7'; `notes` its tones, root first. Options: 'C Eb G Bb'. */
+	| { kind: 'chordTones'; symbol: string; labels: string[] }
+	| { kind: 'chordName'; notes: string[]; labels: string[] }
+	| { kind: 'chordNote'; symbol: string; label: string; notes: string[] }
+	/** Options: '0-4-7'. */
+	| { kind: 'formula'; quality: string; labels: string[] }
+	/** Options: the inversion's number. */
+	| { kind: 'inversion'; symbol: string; bass: string; notes: string[] }
+	/** Two chords on one root, one note apart. Options: 'E → Eb'. */
+	| { kind: 'alter'; from: string; to: string; before: string[]; after: string[] }
+	| { kind: 'notInChord'; symbol: string; notes: string[] }
+	| { kind: 'roleOf'; symbol: string; note: string; notes: string[]; labels: string[] }
+	| { kind: 'order'; symbol: string; label: string; direction: 'up' | 'down'; notes: string[] }
+	/** `chords` are all seven of the major key. */
+	| { kind: 'diatonic'; tonic: string; numeral: string; chords: string[] }
+	| { kind: 'numeral'; tonic: string; symbol: string; chords: string[]; numerals: string[] }
+	| { kind: 'foreign'; tonic: string; chords: string[] }
+	| { kind: 'keyOf'; symbols: string[]; chords: string[] };
 
 export type QuizQuestion = Asked & { options: string[]; answer: number };
 type Kind = QuizQuestion['kind'];
 
-export const QUIZ_LENGTH = 8;
-/** Right answers that complete the lesson. */
-export const QUIZ_PASS = 7;
+/** How many questions, and how many right answers complete the lesson. The last test is longer. */
+export const quizSize = (topic: QuizTopic): { length: number; pass: number } =>
+	topic === 'playground' ? { length: 12, pass: 10 } : { length: 8, pass: 7 };
+
+/** The degrees' names from 1 to 7; a natural minor scale has a subtonic instead of a leading tone. */
+export const DEGREE_NAMES = [
+	'tonic',
+	'supertonic',
+	'mediant',
+	'subdominant',
+	'dominant',
+	'submediant',
+	'leadingTone'
+] as const;
+export type DegreeName = (typeof DEGREE_NAMES)[number] | 'subtonic';
+
+export const degreeName = (degree: number, scale: QuizScale): DegreeName =>
+	degree === 7 && scale === 'aeolian' ? 'subtonic' : (DEGREE_NAMES[degree - 1] ?? 'tonic');
 
 type Random = () => number;
 
@@ -111,7 +156,69 @@ function scaleQuestion(random: Random) {
 	return { scale, tonic, notes: scaleDegrees(tonic, scale).map((d) => d.note) };
 }
 
-const MAKERS: { [K in Kind]: (random: Random, tuning: Tuning) => QuizQuestion } = {
+const TRIADS = ['maj', 'm', 'dim', 'aug'];
+const SEVENTHS = ['maj7', '7', 'm7', 'mMaj7', 'm7b5', 'dim7'];
+const qualitiesOf = (lesson: Lesson): string[] =>
+	lesson === 'triads'
+		? TRIADS
+		: lesson === 'sevenths'
+			? SEVENTHS
+			: ['maj', 'm', 'dim', 'maj7', '7', 'm7', 'm7b5'];
+
+const names = (chord: Chord) => chord.tones.map((t) => t.name);
+const readable = (notes: readonly string[]) => notes.every((n) => /^[A-G][b#]?$/.test(n));
+
+/** A chord of the lesson's kinds, without double sharps or flats. */
+function someChord(random: Random, lesson: Lesson): Chord {
+	for (;;) {
+		const quality = pick(random, qualitiesOf(lesson));
+		const minor = stackOffsets(quality)[0] === 3;
+		const root = tonicName(between(random, 0, 11), minor ? 'aeolian' : 'major');
+		const chord = buildChord(root, quality);
+		if (readable(names(chord))) return chord;
+	}
+}
+
+/** Chords that turn into each other by moving one note a semitone. */
+const ONE_APART: Readonly<Partial<Record<Lesson, readonly [string, string][]>>> = {
+	triads: [
+		['maj', 'm'],
+		['m', 'dim'],
+		['maj', 'aug']
+	],
+	sevenths: [
+		['maj7', '7'],
+		['7', 'm7'],
+		['m7', 'm7b5'],
+		['m7b5', 'dim7'],
+		['maj7', 'mMaj7']
+	]
+};
+
+const rotate = <T>(list: readonly T[], by: number): T[] => [
+	...list.slice(by),
+	...list.slice(0, by)
+];
+
+function majorKey(random: Random, sevenths = random() < 0.4) {
+	const tonic = tonicName(between(random, 0, 11), 'major');
+	const list = diatonicChords(tonic, 'major', sevenths);
+	return {
+		tonic,
+		list,
+		chords: list.map((d) => d.chord.symbol),
+		numerals: list.map((d) => d.numeral)
+	};
+}
+
+/** The same root with the other third: what the key does not have there. */
+function flipped(chord: Chord): string {
+	const seventh = chord.tones.length === 4;
+	const minor = chord.quality.intervals.includes('3m');
+	return buildChord(chord.root, minor ? (seventh ? '7' : 'maj') : seventh ? 'm7' : 'm').symbol;
+}
+
+const MAKERS: { [K in Kind]: (random: Random, tuning: Tuning, lesson: Lesson) => QuizQuestion } = {
 	move(random) {
 		const accidentals = pick<Accidentals>(random, ['sharp', 'flat']);
 		const start = between(random, 0, 11);
@@ -255,14 +362,230 @@ const MAKERS: { [K in Kind]: (random: Random, tuning: Tuning) => QuizQuestion } 
 			right,
 			[1, 2, 4].map((i) => notes[i] ?? '')
 		);
+	},
+	degreeOf(random) {
+		const { scale, tonic, notes } = scaleQuestion(random);
+		const degree = between(random, 2, 7);
+		return ask(
+			random,
+			{ kind: 'degreeOf', tonic, scale, note: notes[degree - 1] ?? '', notes },
+			String(degree),
+			nearNumbers(degree, 7)
+		);
+	},
+	degreeName(random) {
+		const scale = pick<QuizScale>(random, ['major', 'aeolian']);
+		const degree = between(random, 1, 7);
+		const wrong = DEGREE_NAMES.map((_, i) => degreeName(i + 1, scale));
+		return ask(random, { kind: 'degreeName', scale, degree }, degreeName(degree, scale), wrong);
+	},
+	tonicOf(random) {
+		const pc = between(random, 0, 11);
+		const tonic = tonicName(pc, 'major');
+		const notes = scaleDegrees(tonic, 'major').map((d) => d.note);
+		const degree = between(random, 2, 7);
+		return ask(
+			random,
+			{ kind: 'tonicOf', note: notes[degree - 1] ?? '', degree, notes },
+			tonic,
+			[1, 2, 5, 7, 10, 11].map((n) => tonicName(pc + n, 'major'))
+		);
+	},
+	distance(random) {
+		const scale = pick<QuizScale>(random, ['major', 'aeolian']);
+		const steps = scaleSteps(scale);
+		const degree = between(random, 2, 7);
+		const semitones = steps.slice(0, degree - 1).reduce((sum, n) => sum + n, 0);
+		return ask(
+			random,
+			{ kind: 'distance', scale, degree, steps: steps.slice(0, degree - 1) },
+			String(semitones),
+			nearNumbers(semitones, 12)
+		);
+	},
+	chordTones(random, _, lesson) {
+		const chord = someChord(random, lesson);
+		const others = qualitiesOf(lesson).map((q) => buildChord(chord.root, q));
+		return ask(
+			random,
+			{ kind: 'chordTones', symbol: chord.symbol, labels: chord.tones.map((t) => t.label) },
+			names(chord).join(' '),
+			others.filter((c) => c.tones.length === chord.tones.length).map((c) => names(c).join(' '))
+		);
+	},
+	chordName(random, _, lesson) {
+		const chord = someChord(random, lesson);
+		return ask(
+			random,
+			{ kind: 'chordName', notes: names(chord), labels: chord.tones.map((t) => t.label) },
+			chord.symbol,
+			qualitiesOf(lesson).map((q) => buildChord(chord.root, q).symbol)
+		);
+	},
+	chordNote(random, _, lesson) {
+		const chord = someChord(random, lesson);
+		const tone = pick(random, chord.tones.slice(1));
+		return ask(
+			random,
+			{ kind: 'chordNote', symbol: chord.symbol, label: tone.label, notes: names(chord) },
+			tone.name,
+			neighbours(tone.name, accidentalsOf(names(chord).join('')))
+		);
+	},
+	formula(random, _, lesson) {
+		const list = qualitiesOf(lesson);
+		const quality = pick(random, list);
+		const write = (q: string) => [0, ...stackOffsets(q)].join('-');
+		return ask(
+			random,
+			{
+				kind: 'formula',
+				quality,
+				labels: buildChord('C', quality).tones.map((t) => t.label)
+			},
+			write(quality),
+			list.map(write)
+		);
+	},
+	inversion(random, _, lesson) {
+		const chord = someChord(random, lesson);
+		const bass = between(random, 0, chord.tones.length - 1);
+		return ask(
+			random,
+			{
+				kind: 'inversion',
+				symbol: chord.symbol,
+				bass: names(chord)[bass] ?? '',
+				notes: names(chord)
+			},
+			String(bass),
+			chord.tones.map((_tone, i) => String(i))
+		);
+	},
+	alter(random, _, lesson) {
+		for (;;) {
+			const [from, to] = pick(random, ONE_APART[lesson] ?? ONE_APART.triads ?? []);
+			const root = pick(random, ROOTS);
+			const [a, b] = shuffle(random, [buildChord(root, from), buildChord(root, to)]);
+			if (!a || !b) continue;
+			const [before, after] = [names(a), names(b)];
+			const at = before.findIndex((note, i) => note !== after[i]);
+			const move = (note: string, by: string) => `${note} → ${Note.transpose(note, by)}`;
+			const wrong = before.flatMap((note) => [move(note, '1A'), move(note, '-1A')]);
+			if (!readable([...before, ...after])) continue;
+			return ask(
+				random,
+				{ kind: 'alter', from: a.symbol, to: b.symbol, before, after },
+				`${before[at] ?? ''} → ${after[at] ?? ''}`,
+				wrong.filter((w) => w.split(' → ').every((n) => readable([n])))
+			);
+		}
+	},
+	notInChord(random, _, lesson) {
+		const chord = someChord(random, lesson);
+		const inside = new Set(chord.tones.map((t) => t.pc));
+		const outside = Array.from({ length: 12 }, (__, pc) => pc).filter((pc) => !inside.has(pc));
+		return ask(
+			random,
+			{ kind: 'notInChord', symbol: chord.symbol, notes: names(chord) },
+			chromaticName(pick(random, outside), accidentalsOf(names(chord).join(''))),
+			names(chord)
+		);
+	},
+	roleOf(random, _, lesson) {
+		const chord = someChord(random, lesson);
+		const tone = pick(random, chord.tones);
+		const labels = chord.tones.map((t) => t.label);
+		return ask(
+			random,
+			{ kind: 'roleOf', symbol: chord.symbol, note: tone.name, notes: names(chord), labels },
+			tone.label,
+			['1', 'b3', '3', '5', 'b7', '7'].filter((label) => label !== tone.label)
+		);
+	},
+	order(random, _, lesson) {
+		const chord = someChord(random, lesson);
+		const notes = names(chord);
+		const from = between(random, 0, notes.length - 1);
+		const direction = pick(random, ['up', 'down'] as const);
+		const up = rotate(notes, from);
+		// Down from a tone: that tone, then the others backwards.
+		const down = [up[0] ?? '', ...up.slice(1).toReversed()];
+		return ask(
+			random,
+			{
+				kind: 'order',
+				symbol: chord.symbol,
+				label: chord.tones[from]?.label ?? '1',
+				direction,
+				notes
+			},
+			(direction === 'up' ? up : down).join(' '),
+			[up, down, rotate(up, 1), rotate(down, 1)].map((list) => list.join(' '))
+		);
+	},
+	diatonic(random) {
+		const { tonic, list, chords } = majorKey(random);
+		const i = between(random, 0, 6);
+		const right = list[i];
+		if (!right) throw new Error('a key has seven chords');
+		return ask(
+			random,
+			{ kind: 'diatonic', tonic, numeral: right.numeral, chords },
+			right.chord.symbol,
+			[flipped(right.chord), ...rotate(chords, i + 1).slice(0, 2), chords[(i + 3) % 7] ?? '']
+		);
+	},
+	numeral(random) {
+		const { tonic, chords, numerals } = majorKey(random);
+		const i = between(random, 0, 6);
+		return ask(
+			random,
+			{ kind: 'numeral', tonic, symbol: chords[i] ?? '', chords, numerals },
+			numerals[i] ?? '',
+			numerals
+		);
+	},
+	foreign(random) {
+		const { tonic, list, chords } = majorKey(random, false);
+		return ask(
+			random,
+			{ kind: 'foreign', tonic, chords },
+			flipped(pick(random, list).chord),
+			chords
+		);
+	},
+	keyOf(random) {
+		const { tonic, chords } = majorKey(random, false);
+		const pc = pitchClass(tonic);
+		return ask(
+			random,
+			// IV, V and I together belong to one major key only.
+			{
+				kind: 'keyOf',
+				symbols: shuffle(
+					random,
+					[0, 3, 4].map((i) => chords[i] ?? '')
+				),
+				chords
+			},
+			tonic,
+			[2, 5, 7, 10].map((n) => tonicName(pc + n, 'major'))
+		);
 	}
 };
 
-const KINDS: Readonly<Record<QuizTopic, readonly Kind[]>> = {
+const KINDS: Readonly<Record<Lesson, readonly Kind[]>> = {
 	notes: ['move', 'count', 'fret', 'enharmonic'],
 	intervals: ['name', 'build', 'size', 'invert'],
-	scales: ['degree', 'step', 'spelling', 'outsider', 'relative']
+	scales: ['degree', 'step', 'spelling', 'outsider', 'relative'],
+	degrees: ['degree', 'degreeOf', 'degreeName', 'tonicOf', 'distance'],
+	triads: ['chordTones', 'chordName', 'formula', 'inversion', 'alter'],
+	sevenths: ['chordTones', 'chordName', 'formula', 'chordNote', 'alter'],
+	arpeggios: ['chordNote', 'roleOf', 'order', 'notInChord'],
+	keys: ['diatonic', 'numeral', 'foreign', 'keyOf']
 };
+const ALL = Object.keys(KINDS) as Lesson[];
 
 /** What is asked, without the order of the answers: two alike would be a repeat. */
 function key(q: QuizQuestion): string {
@@ -274,12 +597,20 @@ export function makeQuiz(
 	topic: QuizTopic,
 	tuning: Tuning,
 	random: Random,
-	length = QUIZ_LENGTH
+	length = quizSize(topic).length
 ): QuizQuestion[] {
-	const kinds = KINDS[topic];
+	/** The last lesson goes round the lessons; the others round their own kinds. */
+	const turn = (i: number): [Lesson, Kind] => {
+		if (topic === 'playground') {
+			const lesson = ALL[i % ALL.length] ?? 'notes';
+			return [lesson, pick(random, KINDS[lesson])];
+		}
+		return [topic, KINDS[topic][i % KINDS[topic].length] ?? 'move'];
+	};
 	const quiz = new Map<string, QuizQuestion>();
 	while (quiz.size < length) {
-		const q = MAKERS[kinds[quiz.size % kinds.length] ?? 'move'](random, tuning);
+		const [lesson, kind] = turn(quiz.size);
+		const q = MAKERS[kind](random, tuning, lesson);
 		quiz.set(key(q), q);
 	}
 	return shuffle(random, [...quiz.values()]);

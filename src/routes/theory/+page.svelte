@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import Check from '@lucide/svelte/icons/check';
 	import { t } from '#lib/i18n/locale.svelte.ts';
-	import { COMING_LESSONS, LESSONS } from '#lib/lessons.ts';
+	import { LESSONS } from '#lib/lessons.ts';
 	import { progress, resetProgress, restoreProgress } from '#lib/state/theory-progress.svelte.ts';
 
 	onMount(restoreProgress);
@@ -44,13 +44,6 @@
 						</span>
 					{/if}
 				</a>
-			</li>
-		{/each}
-		{#each COMING_LESSONS as id, i (id)}
-			<li class="coming">
-				<span class="number" aria-hidden="true">{number(LESSONS.length + i + 1)}</span>
-				<span class="body">{text.coming[id]}</span>
-				<span class="status">{text.soon}</span>
 			</li>
 		{/each}
 	</ol>
@@ -95,8 +88,7 @@
 		list-style: none;
 	}
 
-	a,
-	.coming {
+	li a {
 		display: flex;
 		align-items: center;
 		gap: var(--space-4);
@@ -105,7 +97,7 @@
 		border-radius: var(--radius-lg);
 	}
 
-	a {
+	li a {
 		background: var(--color-surface-raised);
 		text-decoration: none;
 		transition: background-color var(--duration);
@@ -113,12 +105,6 @@
 
 	a:hover {
 		background: var(--color-surface-hover);
-	}
-
-	.coming {
-		padding-block: var(--space-3);
-		border-style: dashed;
-		color: var(--color-text-muted);
 	}
 
 	.number {

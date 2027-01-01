@@ -128,7 +128,10 @@
 	id="scales"
 	prediction={0}
 	explorer={scale
-		? serializeSelection({ ...DEFAULT_SELECTION, tonicPc: sel.tonicPc, scale, label })
+		? {
+				page: 'scales',
+				params: serializeSelection({ ...DEFAULT_SELECTION, tonicPc: sel.tonicPc, scale, label })
+			}
 		: null}
 	noExplorer={text.noLink}
 >

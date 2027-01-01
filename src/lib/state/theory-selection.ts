@@ -7,9 +7,9 @@ import { pitchClass } from '../theory/notes.ts';
 import { findScaleBySteps, scaleSteps } from '../theory/scale/steps.ts';
 import { tonicName } from '../theory/scales.ts';
 
-type Params = Pick<URLSearchParams, 'get'>;
+export type Params = Pick<URLSearchParams, 'get'>;
 
-function readKey(params: Params, fallback: number): number {
+export function readKey(params: Params, fallback: number): number {
 	const key = params.get('key')?.match(/^([A-Ga-g])(s|#|b)?$/);
 	if (!key) return fallback;
 	const accidental = key[2] === 's' ? '#' : (key[2] ?? '');
@@ -17,11 +17,11 @@ function readKey(params: Params, fallback: number): number {
 }
 
 /** A whole number from 0 to `max`, or null. */
-function readCount(text: string | null, max: number): number | null {
+export function readCount(text: string | null, max: number): number | null {
 	return text && /^\d{1,2}$/.test(text) && Number(text) <= max ? Number(text) : null;
 }
 
-const writeKey = (params: URLSearchParams, name: string) =>
+export const writeKey = (params: URLSearchParams, name: string) =>
 	params.set('key', name.replace('#', 's'));
 
 /** Lesson 1: /theory/notes?key=B&up=1&names=flat */

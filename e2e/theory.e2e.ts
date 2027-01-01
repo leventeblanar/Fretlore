@@ -154,15 +154,15 @@ test('the test completes the lesson, and the progress can be reset', async ({ pa
 
 	await page.goto('/');
 	await expect(page.getByRole('link', { name: 'Continue: Notes & Semitones' })).toBeVisible();
-	const course = page.getByRole('link', { name: /1 of 3 lessons completed/ });
+	const course = page.getByRole('link', { name: /1 of 9 lessons completed/ });
 	await course.click();
 	await page.getByRole('button', { name: 'Reset progress' }).click();
 	await page.getByRole('button', { name: 'Cancel' }).click();
 	await expect(course).toBeVisible();
 	await page.getByRole('button', { name: 'Reset progress' }).click();
 	await page.getByRole('button', { name: 'Yes, reset' }).click();
-	await expect(page.getByRole('link', { name: /0 of 3 lessons completed/ })).toBeVisible();
+	await expect(page.getByRole('link', { name: /0 of 9 lessons completed/ })).toBeVisible();
 	await page.reload();
-	await expect(page.getByRole('link', { name: /0 of 3 lessons completed/ })).toBeVisible();
+	await expect(page.getByRole('link', { name: /0 of 9 lessons completed/ })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Reset progress' })).toHaveCount(0);
 });

@@ -3,17 +3,12 @@
 	import { tick } from 'svelte';
 	import { t } from '#lib/i18n/locale.svelte.ts';
 	import { tuning } from '#lib/state/tuning.svelte.ts';
-	import {
-		QUIZ_LENGTH,
-		QUIZ_PASS,
-		makeQuiz,
-		type QuizQuestion,
-		type QuizTopic
-	} from '#lib/theory/quiz.ts';
+	import { makeQuiz, quizSize, type QuizQuestion, type QuizTopic } from '#lib/theory/quiz.ts';
 
 	let { topic, onpass }: { topic: QuizTopic; onpass: () => void } = $props();
 
 	const text = $derived(t().theory.quiz);
+	const size = $derived(quizSize(topic));
 
 	let questions = $state.raw<QuizQuestion[]>([]);
 	/** What was picked, question by question. */
@@ -47,7 +42,7 @@
 	const newTest = () => start(makeQuiz(topic, tuning.current, Math.random), false);
 
 	function next() {
-		if (index + 1 === questions.length && !practice && right >= QUIZ_PASS) onpass();
+		if (index + 1 === questions.length && !practice && right >= size.pass) onpass();
 		void show(index + 1);
 	}
 </script>
@@ -90,7 +85,7 @@
 		{/if}
 	{:else if finished}
 		<p class="score" tabindex="-1" bind:this={heading}>{text.result(right, questions.length)}</p>
-		<p>{(practice ? missed.length === 0 : right >= QUIZ_PASS) ? text.passed : text.failed}</p>
+		<p>{(practice ? missed.length === 0 : right >= size.pass) ? text.passed : text.failed}</p>
 		<div class="options">
 			{#if missed.length}
 				<button type="button" class="button primary" onclick={() => start(missed, true)}>
@@ -100,7 +95,7 @@
 			<button type="button" class="button" onclick={newTest}>{text.again}</button>
 		</div>
 	{:else}
-		<p>{text.intro(QUIZ_LENGTH, QUIZ_PASS)}</p>
+		<p>{text.intro(size.length, size.pass)}</p>
 		<button type="button" class="button primary" onclick={newTest}>{text.start}</button>
 	{/if}
 </div>

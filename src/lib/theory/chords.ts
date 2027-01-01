@@ -95,6 +95,11 @@ export function findQuality(id: string): ChordQuality | undefined {
 export function buildChord(root: string, qualityId: string, added: readonly string[] = []): Chord {
 	const quality = findQuality(qualityId);
 	if (!quality) throw new Error(`unknown chord quality: ${qualityId}`);
+	return chordOf(root, quality, added);
+}
+
+/** A chord from its intervals, which need not have a name of their own. */
+export function chordOf(root: string, quality: ChordQuality, added: readonly string[] = []): Chord {
 	const extra = ADDED_TONES.filter((t) => added.includes(t.id));
 	if (extra.length !== new Set(added).size)
 		throw new Error(`unknown added tone in ${added.join(',')}`);

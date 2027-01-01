@@ -14,12 +14,19 @@
 	import Question from './Question.svelte';
 	import SoundControl from './SoundControl.svelte';
 
+	const PAGES = {
+		scales: '/scales',
+		chords: '/chords',
+		arpeggios: '/arpeggios',
+		progressions: '/progressions'
+	} as const;
+
 	interface Props {
 		id: LessonId;
 		/** Index of the right answer to the prediction. */
 		prediction: number;
-		/** The Scales page with what the experiment shows; null = it cannot show it. */
-		explorer?: URLSearchParams | null;
+		/** A practice page with what the experiment shows; null = none can show it. */
+		explorer?: { page: keyof typeof PAGES; params: URLSearchParams } | null;
 		/** Said instead of the link when there is none. */
 		noExplorer?: string;
 		experiment: Snippet;
@@ -44,7 +51,7 @@
 	const previous = $derived(LESSONS[index - 1]);
 	const next = $derived(LESSONS[index + 1]);
 	const done = $derived(progress.current[id] === 'completed');
-	const explorerQuery = $derived(explorer ? withTuning(explorer).toString() : '');
+	const explorerQuery = $derived(explorer ? withTuning(explorer.params).toString() : '');
 </script>
 
 <svelte:head><title>{lesson.title} · FretNoesis</title></svelte:head>
@@ -62,8 +69,11 @@
 			<p>{lesson.use}</p>
 			{@render experiment()}
 			{#if explorer}
-				<a class="button" href="{resolve('/scales')}{explorerQuery ? `?${explorerQuery}` : ''}">
-					{shell.open}
+				<a
+					class="button"
+					href="{resolve(PAGES[explorer.page])}{explorerQuery ? `?${explorerQuery}` : ''}"
+				>
+					{shell.open[explorer.page]}
 					<ArrowRight size={16} aria-hidden="true" />
 				</a>
 			{:else if noExplorer}

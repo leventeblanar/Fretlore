@@ -80,20 +80,23 @@ export function createPlayer() {
 		stopAll();
 	}
 
-	/** The index moves even when muted, so the run can be followed by eye. */
-	async function start(midis: readonly number[], gap = 420): Promise<void> {
+	/**
+	 * Notes, or chords as arrays, `gap` milliseconds apart. The index moves even when muted,
+	 * so the run can be followed by eye.
+	 */
+	async function start(midis: readonly (number | readonly number[])[], gap = 420): Promise<void> {
 		stop();
 		const mine = run;
-		await prepare(midis);
+		await prepare(midis.flat());
 		if (mine !== run) return;
 		const next = (i: number) => {
-			const midi = midis[i];
-			if (midi === undefined) {
+			const sounds = midis[i];
+			if (sounds === undefined) {
 				index = -1;
 				return;
 			}
 			index = i;
-			playNote(midi);
+			for (const midi of [sounds].flat()) playNote(midi);
 			timer = setTimeout(() => next(i + 1), gap);
 		};
 		next(0);

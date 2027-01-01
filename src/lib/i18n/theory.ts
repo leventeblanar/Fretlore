@@ -1,6 +1,17 @@
 /** Texts of the Music Theory Basics course. Note names are written as on the fretboard: B, not H. */
 import { parseIntervalName, type IntervalInfo } from '../theory/intervals.ts';
-import type { QuizQuestion, QuizScale } from '../theory/quiz.ts';
+import type { QuizQuestion } from '../theory/quiz.ts';
+import {
+	askHarmonyEn,
+	askHarmonyHu,
+	explainHarmonyEn,
+	explainHarmonyHu,
+	harmonyEn,
+	harmonyHu,
+	optionHarmonyEn,
+	optionHarmonyHu
+} from './theory-harmony.ts';
+import { huNth, huThe, ordinalEn, scaleEn, scaleHu, semitonesEn } from './theory-words.ts';
 
 const EN_NUMBERS = [
 	'',
@@ -53,8 +64,6 @@ const HU_QUALITIES: Record<string, string> = {
 	d: 'szűkített'
 };
 
-const semitonesEn = (n: number) => `${n} ${n === 1 ? 'semitone' : 'semitones'}`;
-
 type Named = Pick<IntervalInfo, 'quality' | 'number'>;
 
 function intervalEn({ quality, number }: Named): string {
@@ -73,16 +82,6 @@ function intervalHu({ quality, number }: Named): string {
 /** '5P' → the words for it. */
 const namedEn = (name: string) => intervalEn(parseIntervalName(name));
 const namedHu = (name: string) => intervalHu(parseIntervalName(name));
-
-const scaleEn = (tonic: string, scale: QuizScale) =>
-	`${tonic} ${scale === 'major' ? 'major' : 'natural minor'}`;
-const scaleHu = (tonic: string, scale: QuizScale) =>
-	scale === 'major' ? `${tonic}-dúr` : `természetes ${tonic}-moll`;
-const ordinalEn = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n] ?? 'th'}`;
-/** The Hungarian article before a note: 'az E', 'a G'. */
-const huThe = (note: string) => `${/^[AEF]/.test(note) ? 'az' : 'a'} ${note}`;
-/** And before an ordinal up to 12: 'az 5.', 'a 6.'. */
-const huNth = (n: number) => `${n === 1 || n === 5 ? 'az' : 'a'} ${n}.`;
 
 function askEn(q: QuizQuestion): string {
 	switch (q.kind) {
@@ -118,6 +117,8 @@ function askEn(q: QuizQuestion): string {
 			return `Which note is not in ${scaleEn(q.tonic, q.scale)}?`;
 		case 'relative':
 			return `Which natural minor scale has the same notes as ${q.tonic} major?`;
+		default:
+			return askHarmonyEn(q);
 	}
 }
 
@@ -148,6 +149,8 @@ function explainEn(q: QuizQuestion): string {
 			return `The recipe is ${q.steps.join('-')}, and number ${q.step} in it is ${right}.`;
 		case 'relative':
 			return `The relative minor starts on the 6th note of the major scale: ${q.notes.join(' ')}.`;
+		default:
+			return explainHarmonyEn(q);
 	}
 }
 
@@ -179,6 +182,8 @@ function askHu(q: QuizQuestion): string {
 			return `Melyik hang nincs benne ebben a skálában: ${scaleHu(q.tonic, q.scale)}?`;
 		case 'relative':
 			return `Melyik természetes moll skála hangjai egyeznek meg ezzel: ${q.tonic}-dúr?`;
+		default:
+			return askHarmonyHu(q);
 	}
 }
 
@@ -209,19 +214,39 @@ function explainHu(q: QuizQuestion): string {
 			return `A recept ${q.steps.join('-')}, ebben ${huNth(q.step)} szám: ${right}.`;
 		case 'relative':
 			return `A párhuzamos moll a dúr skála 6. hangjáról indul: ${q.notes.join(' ')}.`;
+		default:
+			return explainHarmonyHu(q);
 	}
 }
+
+const BASIC_KINDS: ReadonlySet<string> = new Set([
+	'move',
+	'count',
+	'fret',
+	'enharmonic',
+	'build',
+	'size',
+	'degree',
+	'spelling',
+	'outsider'
+]);
 
 /** An answer as the learner reads it. */
 function optionEn(q: QuizQuestion, option: string): string {
 	if (q.kind === 'name' || q.kind === 'invert') return namedEn(option);
 	if (q.kind === 'step') return option === '2' ? 'Whole step' : 'Half step';
-	return q.kind === 'relative' ? `${option} minor` : option;
+	if (q.kind === 'relative') return `${option} minor`;
+	return BASIC_KINDS.has(q.kind)
+		? option
+		: optionHarmonyEn(q as Parameters<typeof optionHarmonyEn>[0], option);
 }
 function optionHu(q: QuizQuestion, option: string): string {
 	if (q.kind === 'name' || q.kind === 'invert') return namedHu(option);
 	if (q.kind === 'step') return option === '2' ? 'Egész lépés' : 'Fél lépés';
-	return q.kind === 'relative' ? `${option}-moll` : option;
+	if (q.kind === 'relative') return `${option}-moll`;
+	return BASIC_KINDS.has(q.kind)
+		? option
+		: optionHarmonyHu(q as Parameters<typeof optionHarmonyHu>[0], option);
 }
 
 export const theoryEn = {
@@ -231,7 +256,6 @@ export const theoryEn = {
 	how: 'Short lessons you can play with: change something, hear it, and see it on the neck. You do not need to read music.',
 	path: 'Lessons',
 	lesson: (n: number) => `Lesson ${n}`,
-	soon: 'soon',
 	progress: (done: number, all: number) => `${done} of ${all} lessons completed`,
 	status: { explored: 'Started', completed: 'Completed' },
 	home: {
@@ -258,7 +282,12 @@ export const theoryEn = {
 		previous: 'Previous lesson',
 		next: 'Next lesson',
 		all: 'All lessons',
-		open: 'Open in the Scales page'
+		open: {
+			scales: 'Open in the Scales page',
+			chords: 'Open in the Chords page',
+			arpeggios: 'Open in the Arpeggios page',
+			progressions: 'Open in the Progressions page'
+		}
 	},
 	sound: { mute: 'Mute', unmute: 'Unmute', volume: 'Lesson volume' },
 	play: 'Play',
@@ -471,7 +500,8 @@ export const theoryEn = {
 			formula: 'Major: 2-2-1-2-2-2-1 · natural minor: 2-1-2-2-1-2-2',
 			guitar:
 				'Play the recipe on one string: two frets for a whole step, one for a half. Then find the same notes across the strings.'
-		}
+		},
+		...harmonyEn.lessons
 	},
 	table: {
 		semitones: 'Semitones',
@@ -480,14 +510,8 @@ export const theoryEn = {
 		major: 'Major',
 		minor: 'Same notes: minor'
 	},
-	coming: {
-		degrees: 'Scale Degrees & Functions',
-		triads: 'Building Triads',
-		sevenths: 'Seventh Chords',
-		arpeggios: 'Arpeggios & Chord Tones',
-		keys: 'Keys & Diatonic Harmony',
-		playground: 'Put It Together'
-	}
+	chord: harmonyEn.chord,
+	degreeNames: harmonyEn.degreeNames
 };
 
 export const theoryHu: typeof theoryEn = {
@@ -497,7 +521,6 @@ export const theoryHu: typeof theoryEn = {
 	how: 'Rövid, kipróbálható leckék: változtass valamin, hallgasd meg, és nézd meg a nyakon. Kottát olvasni nem kell hozzá.',
 	path: 'Leckék',
 	lesson: (n) => `${n}. lecke`,
-	soon: 'hamarosan',
 	progress: (done, all) => `${done} / ${all} lecke kész`,
 	status: { explored: 'Elkezdve', completed: 'Kész' },
 	home: {
@@ -524,7 +547,12 @@ export const theoryHu: typeof theoryEn = {
 		previous: 'Előző lecke',
 		next: 'Következő lecke',
 		all: 'Összes lecke',
-		open: 'Megnyitás a Skálák oldalon'
+		open: {
+			scales: 'Megnyitás a Skálák oldalon',
+			chords: 'Megnyitás az Akkordok oldalon',
+			arpeggios: 'Megnyitás az Arpeggiók oldalon',
+			progressions: 'Megnyitás a Progressziók oldalon'
+		}
 	},
 	sound: { mute: 'Némítás', unmute: 'Hang bekapcsolása', volume: 'A leckék hangereje' },
 	play: 'Lejátszás',
@@ -745,7 +773,8 @@ export const theoryHu: typeof theoryEn = {
 			formula: 'Dúr: 2-2-1-2-2-2-1 · természetes moll: 2-1-2-2-1-2-2',
 			guitar:
 				'Játszd le a receptet egy húron: egész lépésre két bund, fél lépésre egy. Aztán keresd meg ugyanezeket a hangokat a többi húron is.'
-		}
+		},
+		...harmonyHu.lessons
 	},
 	table: {
 		semitones: 'Félhang',
@@ -754,12 +783,6 @@ export const theoryHu: typeof theoryEn = {
 		major: 'Dúr',
 		minor: 'Azonos hangú moll'
 	},
-	coming: {
-		degrees: 'Skálafokok és szerepük',
-		triads: 'Hármashangzatok építése',
-		sevenths: 'Szeptimakkordok',
-		arpeggios: 'Arpeggiók és akkordhangok',
-		keys: 'Hangnemek és diatonikus akkordok',
-		playground: 'Rakd össze'
-	}
+	chord: harmonyHu.chord,
+	degreeNames: harmonyHu.degreeNames
 };
